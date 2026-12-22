@@ -15,19 +15,25 @@ export function End({ away = false }: { away?: boolean }) {
     <footer id="end" className="frame end" aria-label="End">
       <Rules show="" />
       <div className="cols end-top">
-        <p className="title ab">Dhun is Hindi for a tune. Keep yours playing for {usd(quote.perMonthUsd)} a month.</p>
-        <nav className="c end-nav" aria-label="Footer">
+        <div className="ab end-say">
+          <p className="title">Dhun is Hindi for a tune. Keep yours playing for {usd(quote.perMonthUsd)} a month.</p>
+          <BuyLink plan={plan}>Get {quote.plan.label}</BuyLink>
+        </div>
+        <nav className="cd end-nav" aria-label="Footer">
+          <div>
           {SECTIONS.map((s) => away
             ? <Link key={s.id} to="/" hash={s.id} search={(prev) => prev}>{s.label}</Link>
             : <a key={s.id} href={`#${s.id}`}>{s.label}</a>)}
-          {!away && <Link to="/premium" search={(prev) => prev}>What you get</Link>}
-          {CONFIG.supportEmail && <a href={`mailto:${CONFIG.supportEmail}`}>{CONFIG.supportEmail}</a>}
-          <Link to="/side-b" search={(prev) => prev}>Side B, make a beat</Link>
+          <Link to="/premium" search={(prev) => prev}>What you get</Link>
+          </div>
+          <div>
+          <Link to="/side-b" search={(prev) => prev}>Side B</Link>
           <AccountLink />
-          <Link to="/privacy">What we keep and why</Link>
+          <Link to="/privacy">Privacy</Link>
+          {CONFIG.supportEmail && <a href={`mailto:${CONFIG.supportEmail}`}>{CONFIG.supportEmail}</a>}
           <button type="button" aria-pressed={sound} onClick={toggleSound}>Control sounds {sound ? "on" : "off"}</button>
+          </div>
         </nav>
-        <div className="d"><BuyLink plan={plan}>Get {quote.plan.label}</BuyLink></div>
       </div>
       <p className="end-word sunrise" aria-hidden="true">{CONFIG.brand}</p>
       <p className="end-legal">

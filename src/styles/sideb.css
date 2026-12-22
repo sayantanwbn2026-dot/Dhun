@@ -10,9 +10,10 @@
 .sb > :not(.sr-only) { position: absolute; }
 .sb button:not(.btn, .sb-power) { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; letter-spacing: inherit; text-align: left; touch-action: manipulation; }
 .sb :focus-visible { outline-offset: 3px; }
+.sb-brand::after { content: ""; position: absolute; inset: -0.6rem -0.5rem; } /* 44px target */
 .sb-brand { position: absolute; z-index: 10; left: var(--margin); top: calc(var(--top) / 2); transform: translateY(-50%); font-family: var(--mono); font-weight: 600; font-size: calc(40 * var(--u)); line-height: 1; letter-spacing: -0.08em; text-decoration: none; }
 .sb-top { position: absolute; z-index: 10; right: var(--margin); top: calc(var(--top) / 2); transform: translateY(-50%); display: flex; align-items: center; gap: var(--s4); font-size: var(--t-ui); letter-spacing: -0.02em; white-space: nowrap; }
-.sb-top .link { padding: 0.6rem 0; font-weight: 500; } .sb-top .sign { min-height: 2.5rem; }
+.sb-top .link { padding: 0.6rem 0; font-weight: 500; }
 .sb-ask { position: absolute; z-index: 10; right: calc(100% - var(--x1) + var(--gutter)); top: calc(var(--top) / 2); transform: translateY(-50%); min-height: 2.75rem; padding: 0; border: 0; background: none; font-size: var(--t-ui); letter-spacing: -0.02em; } .sb-ask:hover { color: var(--signal); }
 .sb-rules { inset: 0; pointer-events: none; }
 .sb-rules::before, .sb-rules::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: var(--rule-soft); }
@@ -227,5 +228,5 @@ p.sb-score { bottom: calc(50% + 40 * var(--u)); }
   .sb-reading { left: 0; } .sb-cassette { width: 210px; height: 133px; translate: -50% -66%; } .sb-cassette .btn { min-height: 40px; top: calc(100% + 8px); }
   .sb-drums { grid-template: auto minmax(0, 1fr) / 3rem 1.6fr 1fr; padding: 0; column-gap: var(--s3); } .sb-grid { grid-row: 2; grid-auto-rows: 1fr; } .sb-rows { grid-row: 2; } .sb-pads { grid-area: 2 / 3; grid-template-columns: 1fr 1fr; } .sb-grid button { height: auto; min-height: 0; }
 }
-/* no room for both up here: the logo still leads to the plans */
-@media (max-width: 359px), (orientation: landscape) and (min-width: 1024px) and (max-width: 1199px) { .sb-top .link { display: none; } }
+/* no room for both up here: the menu and the logo still lead to the plans */
+@media (max-width: 1023px), (orientation: portrait) and (max-width: 1366px), (min-width: 1024px) and (max-width: 1199px) { .sb-top > .link { display: none; } }

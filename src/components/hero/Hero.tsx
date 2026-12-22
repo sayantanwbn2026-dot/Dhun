@@ -1,16 +1,14 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useReducedMotion } from "framer-motion";
-import { CONFIG, PLAN_IDS, SECTIONS, SHOP } from "@/config";
+import { CONFIG, PLAN_IDS, SHOP } from "@/config";
 import { usd } from "@/lib/pricing";
 import { usePlaced } from "@/shop/ui";
 import { useCompact } from "@/sideb/media";
-import { SignButton } from "@/account/AccountLink";
+import { Corner, SiteLinks } from "@/components/ui/SiteBar";
 import { BuyLink } from "@/components/ui/BuyButton";
 import ColorField from "./ColorField";
-
-// three.js is the heaviest thing on the page, so it loads after first paint.
-const RecordScene = lazy(() => import("./RecordScene"));
+import { Record } from "./Record";
 
 /** One record, one line, three prices. Each price is a way straight into the checkout. */
 export default function Hero({ still = false, words }: { still?: boolean; words?: [string, string] }) {
@@ -30,12 +28,11 @@ export default function Hero({ still = false, words }: { still?: boolean; words?
 
       <Link className="logo" to="/" hash="top" aria-label={`${CONFIG.brand}, top of page`}>{CONFIG.brand}</Link>
       <nav className="nav" aria-label="Site">
-        {SECTIONS.filter((s) => s.id !== "plans").map((s) => <a key={s.id} href={`${still ? "/" : ""}#${s.id}`}>{s.label}</a>)}
-        <Link to="/side-b" search={(prev) => prev}>Side B</Link>
+        <SiteLinks />
       </nav>
-      <SignButton />
+      <Corner />
 
-      <div className="record-slot">{mounted && !(still && compact) && <Suspense fallback={null}><RecordScene reduced={reduced} /></Suspense>}</div>
+      <div className="record-slot">{!(still && compact) && <Record reduced={reduced} live={mounted} />}</div>
 
       <h1 className="headline">
         <span className="sr-only">Less pricey Spotify Premium, from India</span>

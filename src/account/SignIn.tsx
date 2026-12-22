@@ -1,11 +1,11 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useReducedMotion } from "framer-motion";
 import { SHOP } from "@/config";
 import ColorField from "@/components/hero/ColorField";
+import { Record } from "@/components/hero/Record";
 import { send } from "@/shop/api";
 
-const RecordScene = lazy(() => import("@/components/hero/RecordScene"));
 
 /** The split page: what you do on the left, whose place it is on the right. */
 function Split({ corner, children }: { corner: ReactNode; children: ReactNode }) {
@@ -23,7 +23,7 @@ function Split({ corner, children }: { corner: ReactNode; children: ReactNode })
       </div>
       <aside className="si-art" aria-label={`About ${SHOP.brand} accounts`}>
         <div className="si-color" aria-hidden="true">{art && <ColorField reduced={reduced} />}</div>
-        {art === "full" && <Suspense fallback={null}><RecordScene reduced={reduced} /></Suspense>}
+        {art === "full" && <Record reduced={reduced} />}
         <div className="si-say">
           <p className="op-word" aria-hidden="true"><span className="op-thin">come</span><span className="sunrise">Inside</span></p>
           <p className="si-line">Your orders and your beats, <span>kept in</span> one place.</p>

@@ -3,6 +3,7 @@
 @import "@fontsource-variable/geist-mono";
 @import "./tokens.css";
 @import "./base.css";
+@import "./bar.css";
 @import "./hero.css";
 @import "./sections.css";
 @import "./sideb.css";

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { SignButton } from "@/account/AccountLink";
+import { SiteBar } from "@/components/ui/SiteBar";
 import { Beats, Home, Orders, useBeats } from "@/account/Dashboard";
 import { Settings } from "@/account/Settings";
 import { VIEWS, type View } from "@/account/views";
@@ -19,11 +19,7 @@ function Account() {
   useEffect(() => { if (status === "out") void navigate({ to: "/sign-in", replace: true }); if (status === "in" && me && !me.complete) void navigate({ to: "/welcome", replace: true }); }, [status, me, navigate]);
   return (
     <div className="me">
-      <header className="me-bar">
-        <Link className="logo" to="/">{SHOP.brand}</Link>
-        <nav aria-label="Site"><Link to="/premium">What you get</Link><Link to="/side-b">Side B</Link></nav>
-        <SignButton />
-      </header>
+      <SiteBar className="me-bar" />
       {me?.complete ? <Inside me={me} /> : (
         <main className="me-main me-wait ac">
           {status === "down" ? <><h1 className="title">We couldn't load your account</h1><p className="quiet">Nothing is lost. It may be your connection or ours.</p><button type="button" className="btn" onClick={() => void loadMe(true)}>Try again</button></>

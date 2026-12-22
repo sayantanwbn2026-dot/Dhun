@@ -36,13 +36,13 @@ html:has(.co-sheet[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .co-name { font-size: 1.0625rem; font-weight: 500; line-height: 1.25; letter-spacing: -0.02em; }
 .co-plans [data-on] .co-name { color: var(--signal); }
 .co-name small { display: block; font-size: 0.8125rem; font-weight: 400; letter-spacing: 0; color: var(--muted); }
-.co-price { font-family: var(--mono); font-size: 1.1875rem; letter-spacing: -0.06em; }
+.co-price { font-size: 1.125rem; font-weight: 500; letter-spacing: -0.03em; }
 .co-change { position: absolute; right: 20px; top: 50%; translate: 0 -50%; z-index: 1; padding: 0; border: 0; background: none; font-size: 0.875rem; }
 .co-plans[data-folded] label:not([data-on]) { display: none; }
 .co-plans[data-folded] label { border-top: 0; padding-right: 92px; }
 
 .co-total { font-family: var(--mono); font-weight: 700; font-size: 44px; line-height: 1; letter-spacing: -0.06em; white-space: nowrap; }
-.co-total .odo-col { padding-inline: 0; margin-inline: 0; }
+.co-total .odo-col { padding-inline: 0; margin-inline: 0; } .co-total .odo-dot { margin-inline: -0.15em; }
 .co-sum { display: flex; align-items: center; justify-content: space-between; height: 76px; padding: 4px 20px 0; }
 .co-sum p { font-size: 1rem; } .co-sum small { display: block; font-size: 0.8125rem; color: var(--muted); }
 
@@ -70,7 +70,7 @@ html:has(.co-sheet[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .co-hint { color: var(--paper); } .co .link, .os .link { padding: 0; border: 0; background: none; font-size: inherit; letter-spacing: inherit; }
 .co-go { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 58px; margin-top: 14px; padding: 0 20px; border: 0; background: var(--signal); color: var(--ink); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
 .co-go:hover { background: #f4ff7a; } .co-go:active { transform: scale(0.99); } .co-go[aria-disabled="true"] { cursor: default; transform: none; }
-.co-go-total { font-family: var(--mono); letter-spacing: -0.06em; }
+.co-go-total { letter-spacing: -0.03em; }
 .co-note { padding-top: 10px; font-size: 0.875rem; color: var(--muted); }
 .co-working { display: inline-flex; gap: 4px; height: 14px; }
 .co-working i { width: 9px; background: currentColor; animation: co-fill 1.2s calc(var(--i) * 0.13s) steps(1) infinite; }
@@ -149,7 +149,7 @@ html:has(.co-sheet[open]) { overflow: hidden; scrollbar-gutter: stable; }
 
 /* ---------- the checkout and order pages ---------- */
 .co-page { background: var(--ink); }
-.co-page > .hero { display: none; }
+.co-page > .hero { display: none; } .co-page > .hero > .corner { display: none; } /* behind the order: nothing here to sign in to */
 .co-panel { min-height: 100svh; }
 .co-panel > .co { height: 100svh; }
 .co-noscript { padding: 20px; background: var(--signal); color: var(--ink); } .co-noscript a { color: inherit; text-decoration: underline; margin-right: 1em; }

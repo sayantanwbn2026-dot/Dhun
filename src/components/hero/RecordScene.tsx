@@ -19,6 +19,8 @@ type RecordMotion = {
 
 type Props = {
   reduced: boolean;
+  /** Called once, when the first frame is on screen. */
+  onReady?: () => void;
 };
 
 function makeChrome(env: THREE.Texture, extra?: THREE.MeshStandardMaterialParameters) {
@@ -285,7 +287,8 @@ const VIEW_B = { fov: 32.6, y: 2.355, z: 2.439 };
 const EDGE = Math.PI - Math.atan(VIEW_A.y / VIEW_A.z);
 const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255); };
 
-export default function RecordScene({ reduced }: Props) {
+export default function RecordScene({ reduced, onReady }: Props) {
+  const ready = useRef(onReady);
   const hitRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const glRef = useRef<HTMLCanvasElement>(null);
@@ -293,20 +296,19 @@ export default function RecordScene({ reduced }: Props) {
   const motion = useRef<RecordMotion>({
     opacity: reduced ? 1 : 0,
     sweep: reduced ? 0 : -25,
-    arm: reduced ? 0 : -9,
+    arm: 0,
     streak: 1,
     spin: !reduced,
   });
 
-  // Needle drop: light sweeps in, the arm swings over, the flares catch.
+  // The light sweeps in over the still picture, then the flares catch.
   useEffect(() => {
     if (reduced) return;
     const m = motion.current;
     const ease = [0.16, 1, 0.3, 1] as const;
     const runs = [
-      animate(0, 1, { duration: 1.15, ease, onUpdate: (v) => (m.opacity = v) }),
+      animate(0, 1, { duration: 0.5, ease, onUpdate: (v) => (m.opacity = v) }),
       animate(-25, 0, { duration: 1.4, ease, onUpdate: (v) => (m.sweep = v) }),
-      animate(-9, 0, { duration: 1, delay: 0.35, ease, onUpdate: (v) => (m.arm = v) }),
       animate(1, 1.45, { duration: 0.35, delay: 1.1, repeat: 1, repeatType: "reverse", onUpdate: (v) => (m.streak = v) }),
     ];
     return () => runs.forEach((r) => r.stop());
@@ -763,6 +765,7 @@ export default function RecordScene({ reduced }: Props) {
         );
         paintStreaks(flare, now / 1000, 1, false);
       }
+      if (ready.current && m.opacity > 0.9) { ready.current(); ready.current = undefined; }
     };
     raf = requestAnimationFrame(tick);
 

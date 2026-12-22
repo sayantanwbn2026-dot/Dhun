@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { CONFIG, SHOP } from "@/config";
-import { SignButton } from "@/account/AccountLink";
+import { Corner } from "@/components/ui/SiteBar";
 import { BuyLink } from "@/components/ui/BuyButton";
 
 // The instruments, the audio engine and Three.js are only for this page.
@@ -27,7 +27,7 @@ function Page() {
       <button type="button" className="sb-ask" onClick={() => dispatchEvent(new Event("sideb-guide"))}>Guide</button>
       <nav className="sb-top" aria-label="Site">
         <BuyLink plan={SHOP.defaultPlan} className="link">Get Premium</BuyLink>
-        <SignButton />
+        <Corner />
       </nav>
       {ready && <Suspense fallback={null}><SideB /></Suspense>}
     </main>

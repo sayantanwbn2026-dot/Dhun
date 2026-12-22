@@ -1,6 +1,8 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { CONFIG, SHOP } from "@/config";
 import { fill } from "@/shop/money";
+import { End } from "@/components/sections/End";
+import { SiteBar } from "@/components/ui/SiteBar";
 
 // Describes what this software does. Have it read by someone who knows the law where the business is, then set links.privacy in src/config.ts.
 export const Route = createFileRoute("/privacy")({
@@ -16,11 +18,14 @@ const PARTS: [string, string[]][] = [
 ];
 function Privacy() {
   return (
+    <>
+    <SiteBar />
     <main className="doc">
-      <header><Link className="flood-logo" to="/">{CONFIG.brand}</Link></header>
       <h1 className="head">What we keep and why</h1>
       {PARTS.map(([h, lines]) => <section key={h}><h2 className="title">{h}</h2><div>{lines.map((l) => <p key={l}>{l}</p>)}</div></section>)}
       <section><h2 className="title">Ask us</h2><div><p>{fill(SHOP.legalName, "business name")} runs this shop. Write to {fill(SHOP.support.channel, "support contact")} to see, correct or remove what we hold about you.</p></div></section>
     </main>
+    <End away />
+    </>
   );
 }

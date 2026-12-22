@@ -1,0 +1,33 @@
+/*
+  THE TOP BAR
+  One bar, one height, one set of links, on the page's own columns: the name on
+  the margin, the links after the first rule, the account on the far margin.
+*/
+.bar { position: relative; z-index: 30; grid-column: 1 / -1; display: grid; grid-template-columns: var(--x1) minmax(0, 1fr) auto; align-items: center; height: 5.25rem; padding-right: var(--margin); }
+.bar-logo { justify-self: start; display: inline-flex; align-items: center; min-height: 2.75rem; margin-left: var(--margin); font-family: var(--mono); font-weight: 600; font-size: 1.875rem; line-height: 1; letter-spacing: -0.08em; color: var(--paper); text-decoration: none; }
+.bar-links { display: flex; gap: var(--s8); padding-left: var(--gutter); }
+.bar-links a { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: var(--t-ui); letter-spacing: -0.02em; color: var(--paper); white-space: nowrap; text-decoration: none; }
+.bar-links a:hover { color: var(--signal); } .flood .bar-links a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
+.corner { position: relative; z-index: 30; display: flex; align-items: center; gap: var(--s2); }
+
+.menu-btn { position: relative; display: none; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; box-shadow: inset 0 0 0 1px var(--rule); }
+.flood .menu-btn { box-shadow: inset 0 0 0 1px currentColor; }
+.menu-btn i { position: absolute; left: 13px; right: 13px; top: 50%; height: 2px; margin-top: -1px; background: currentColor; translate: 0 -4px; } .menu-btn i + i { translate: 0 4px; }
+.menu-btn[data-close] i { translate: none; rotate: 45deg; } .menu-btn[data-close] i + i { rotate: -45deg; }
+
+.menu { --ink: #0d0d0f; --paper: #fcfcfc; --signal: #eafa42; --muted: #a3a3a8; --rule: rgb(255 255 255 / 0.22); --rule-soft: rgb(255 255 255 / 0.14); position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--ink); color: var(--paper); overflow-y: auto; overscroll-behavior: contain; }
+.menu[open] { animation: menu 380ms var(--ease); } .menu::backdrop { background: none; } @keyframes menu { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
+html:has(.menu[open]) { overflow: hidden; }
+.menu-in { display: flex; flex-direction: column; min-height: 100%; }
+.menu-bar { display: flex; align-items: center; justify-content: space-between; height: 4.75rem; padding-right: var(--margin); } .menu-bar .menu-btn { display: block; }
+.menu-links { display: grid; margin: var(--s4) 0 auto; padding: 0 var(--margin); }
+.menu-links a { display: flex; align-items: center; min-height: clamp(2.875rem, 8.6svh, 4.25rem); border-bottom: 1px solid var(--rule-soft); font-weight: 300; font-size: clamp(1.5rem, 4.1svh, 2.25rem); line-height: 1.1; letter-spacing: -0.04em; text-decoration: none; } .menu-links a:active { color: var(--signal); }
+.menu-foot { padding: var(--s6) var(--margin) max(var(--s6), env(safe-area-inset-bottom)); } .menu-foot p { display: flex; gap: var(--s6); margin: 0 0 var(--s3); } .menu-foot p a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--muted); text-decoration: none; }
+.menu .menu-foot .btn { justify-content: space-between; padding: 0 var(--s4); background: var(--paper); color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .menu[open] { animation: none; } }
+
+@media (max-width: 1023px), (orientation: portrait) and (max-width: 1366px) {
+  .menu-btn { display: block; } .bar-links { display: none; }
+  .bar { grid-template-columns: 1fr auto; height: 4.75rem; }
+}
+@media (orientation: landscape) and (max-height: 480px) { .bar, .menu-bar { height: 3.75rem; } .menu-links { grid-template-columns: 1fr 1fr; column-gap: calc(2 * var(--gutter)); margin-top: 0; } }

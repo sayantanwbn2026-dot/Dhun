@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { CONFIG, PLAN_IDS, type PlanId } from "@/config";
 import { Crate } from "@/components/product/Crate";
 import { Insert } from "@/components/product/Insert";
 import { Term } from "@/components/product/Term";
 import { End } from "@/components/sections/End";
-import { SignButton } from "@/account/AccountLink";
+import { SiteBar } from "@/components/ui/SiteBar";
 import { CountryPick } from "@/components/ui/CountryPick";
 import { BuyLink } from "@/components/ui/BuyButton";
 import { Odometer, Swap } from "@/components/ui/Odometer";
@@ -52,15 +52,7 @@ function Product() {
               transition={{ duration: 0.9, ease: [0.3, 0, 0.2, 1] }} />
           </AnimatePresence>
 
-          <header className="flood-bar">
-            <Link className="flood-logo" to="/" search={(prev) => prev} aria-label={`${CONFIG.brand}, front page`}>{CONFIG.brand}</Link>
-            <nav aria-label="Site">
-              <Link to="/" hash="how" search={(prev) => prev}>How it works</Link>
-              <Link to="/" hash="questions" search={(prev) => prev}>Questions</Link>
-              <Link to="/side-b" search={(prev) => prev}>Side B</Link>
-            </nav>
-            <SignButton />
-          </header>
+          <SiteBar />
 
           <Crate plan={plan} onChange={setPlan} />
 

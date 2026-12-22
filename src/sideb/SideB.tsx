@@ -1,7 +1,8 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion } from "framer-motion";
 import ColorField from "@/components/hero/ColorField";
 import { director } from "@/components/hero/director";
+import { Record } from "@/components/hero/Record";
 import { GROOVES, keyAt, LAYERS, STATIONS, VOICES, type StationId } from "./data";
 import { sb, useSideB } from "./engine/engine";
 import { Guide, guideSeen } from "./Guide";
@@ -10,7 +11,6 @@ import { STAGES } from "./stations";
 import { PAD_KEYS } from "./stations/drums";
 import { readLink } from "./share";
 
-const RecordScene = lazy(() => import("@/components/hero/RecordScene"));
 const LAYER = { record: "Record", drums: "Drums", lines: "Lines", waves: "Waves" };
 const LINE_KEYS = ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon"];
 const HINT: Partial<Record<StationId, string>> = {
@@ -87,7 +87,7 @@ export default function SideB() {
         {STATIONS.map((x) => <button key={x.id} type="button" aria-pressed={x.id === s.station} onClick={() => sb.go(x.id)}>{x.name}</button>)}
       </nav>
 
-      <div className="record-slot"><Suspense fallback={null}><RecordScene reduced={calm} /></Suspense></div>
+      <div className="record-slot"><Record reduced={calm} still={!calm && s.station === "vinyl"} /></div>
       <div className="sb-stage" data-stage="">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={s.station} className="sb-in" {...fold}><Stage /></motion.div>

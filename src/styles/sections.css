@@ -29,10 +29,10 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .platter[data-india] :is(.platter-label, .needle, .needle-face) { fill: var(--signal); }
 .platter[data-india] .groove.on { stroke: var(--signal); }
 .needle, .needle-face { fill: var(--lilac); transition: fill 0.5s; }
-.platter-price { font: 700 54px var(--mono); letter-spacing: -0.08em; text-anchor: middle; fill: var(--ink); }
+.platter-price { font: 600 56px var(--sans); letter-spacing: -0.045em; text-anchor: middle; fill: var(--ink); }
 .platter-unit { font: 500 30px var(--sans); letter-spacing: -0.02em; text-anchor: middle; fill: var(--ink); }
 .grooves-text { padding: 0 var(--margin) 0 calc(2.25 * var(--gutter)); } /* the prices are heavy, so they need more air after the rule than plain text does */
-.grooves { --stop: min(34svh, 19rem); --india: min(48svh, 26rem); }
+.grooves { --stop: min(27svh, 15rem); --india: min(44svh, 24rem); }
 .grooves-intro { display: flex; flex-direction: column; gap: var(--s4); padding-block: 18svh var(--s8); }
 /* The last stop reaches the middle of the screen just as the record lets go. */
 .stops { list-style: none; margin: 0; padding: 0 0 calc(50svh - var(--india) / 2); }
@@ -46,7 +46,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .stop-name { font-size: var(--t-title); line-height: 1.1; letter-spacing: -0.03em; }
 .stop-name .data { color: var(--signal); }
 .stop-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s4); }
-.stop-price > span:first-child { font-family: var(--mono); font-weight: 700; font-size: clamp(2.75rem, 5vw, 5.5rem); line-height: 1; letter-spacing: -0.09em; }
+.stop-price > span:first-child { font-family: var(--mono); font-weight: 700; font-size: clamp(2.75rem, 5vw, 5.5rem); line-height: 1; letter-spacing: -0.07em; word-spacing: -0.32em; }
 .stop-price > span:first-child:not(.sunrise) { color: var(--lilac); }
 .stop-price .dot { margin-inline: -0.13em -0.16em; }
 .stops .stop-india { min-height: var(--india); }
@@ -95,7 +95,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .steps-count i { height: 8px; background: var(--track); transition: background 0.4s; }
 .steps-count i[data-on] { background: var(--paper); }
 .steps-text { grid-column: 1; grid-row: 1; }
-.steps { --step: min(48svh, 27rem); --first: min(36svh, 20rem); }
+.steps { --step: min(38svh, 21rem); --first: min(32svh, 18rem); }
 .steps-text .head { padding: 18svh var(--gutter) 0 var(--margin); max-width: 11em; }
 .steps ol { list-style: none; margin: 0; padding: 0 0 calc(50svh - var(--step) / 2); }
 /* The number belongs to its text, so it sits right beside it, level with the title. */
@@ -111,7 +111,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 /* ---------- refunds ---------- */
 .refunds { padding-block: var(--section); }
 .refunds-top { align-items: last baseline; row-gap: var(--s6); }
-.tape, .fader { touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+.tape { touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
 .tape-wrap { padding: calc(var(--block) + 18px) var(--margin) 0; } /* 18px: the marker stands above the tape */
 .tape { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); height: clamp(6rem, 10vw, 10rem); }
 .tape i { margin-right: 4px; border: 1px solid var(--signal); background: rgb(234 250 66 / 0.1); transition: background 0.25s, border-color 0.25s; }
@@ -129,15 +129,9 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .fade-table { margin-top: var(--block); }
 .fade-row { align-items: baseline; padding-block: var(--s6); border-top: 1px solid var(--rule-soft); font-size: var(--t-lead); line-height: 1.35; letter-spacing: -0.02em; }
 .fade-heads { border-top: 0; padding-block: 0 var(--s4); }
-.fade .them { font-weight: calc(520 - 170 * var(--mix)); opacity: calc(1 - 0.42 * var(--mix)); }
-.fade .us { font-weight: calc(350 + 170 * var(--mix)); opacity: calc(0.58 + 0.42 * var(--mix)); }
+.fade .them { font-weight: 380; color: var(--muted); } .fade .us { font-weight: 480; }
 .fade-heads .us { color: var(--signal); }
 .fade-row .quiet { font-size: var(--t-body); }
-.fader { position: relative; height: 5rem; margin-top: var(--s8); padding: 0 !important; margin-inline: var(--gutter); }
-.fader-track { position: absolute; left: 0; right: 0; top: 50%; height: 26px; margin-top: -13px; background: linear-gradient(var(--track), var(--track)) center / 100% 4px no-repeat, repeating-linear-gradient(to right, #55555a 0 1px, transparent 1px calc((100% - 1px) / 20)); }
-.fader-cap { position: absolute; top: 50%; left: calc(var(--mix) * (100% - 44px)); width: 44px; height: 64px; margin-top: -32px; background: linear-gradient(to right, #2a2a2f, #77777f 14%, #c9c9d4 46%, #ececf3 50%, #c9c9d4 54%, #77777f 86%, #2a2a2f); }
-.fader-cap::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: var(--ink); box-shadow: inset 1px 0 var(--signal), inset -1px 0 var(--signal); }
-.fader input { position: absolute; inset: 0; width: 100%; height: 100%; }
 
 /* ---------- questions ---------- */
 .questions { padding-block: var(--section); }
@@ -153,10 +147,12 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .track-a p { margin: 0; padding: 0 0 var(--s8) calc(var(--t-title) * 0.55 + var(--s4)); max-width: 38em; color: #d3d3d8; }
 
 /* ---------- end ---------- */
+.end-say { display: grid; justify-items: start; gap: var(--s6); } .end-say .title { max-width: 17em; } .end-say .btn { min-width: 13rem; }
 .end { container-type: inline-size; overflow: clip; padding-top: var(--section); }
 .end-top { row-gap: var(--s8); align-items: start; }
-.end-nav { display: grid; justify-items: start; }
+.end-nav { display: grid; grid-template-columns: subgrid; } .end-nav > div { display: grid; justify-items: start; align-content: start; margin-top: -0.35rem; } .end-nav > div + div { padding-left: var(--gutter); }
 .end-nav :is(a, button) { padding: 0.35rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; letter-spacing: -0.02em; }
+.end-nav :is(a, button) { white-space: nowrap; }
 .end-nav :is(a, button):hover { color: var(--signal); }
 .end-word { margin: var(--block) 0 0; padding-left: calc(var(--margin) - 0.06em); font-size: calc((100cqw - 2 * var(--margin)) / 2.03); line-height: 0.82; padding-bottom: 0.02em; }
 .end-legal { margin: 0; padding: var(--s6) var(--margin) var(--s8); font-size: var(--t-data); color: var(--muted); max-width: 64rem; }

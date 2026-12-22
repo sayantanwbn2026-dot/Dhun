@@ -44,6 +44,7 @@
 /* ---- record ---- */
 .record-wrap { position: absolute; left: 50%; top: 43%; width: calc(961 * var(--u)); height: calc(760 * var(--u)); transform: translate(-50%, -50%); rotate: 2deg; z-index: 6; pointer-events: none; }
 .record-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.record-still { rotate: none; transition: opacity 0.45s 0.1s; } .record-still[data-gone] { opacity: 0; } .record-still img { position: absolute; left: -1.35%; top: -2.17%; width: 102.7%; max-width: none; height: auto; }
 .streak-canvas { mix-blend-mode: plus-lighter; pointer-events: none; }
 .record-hit { position: absolute; left: 16.2%; top: 26.6%; width: 67.6%; height: 47%; border-radius: 50%; pointer-events: auto; cursor: grab; touch-action: pan-y; }
 .record-hit[data-held] { cursor: grabbing; }
@@ -57,7 +58,7 @@
 
 /* the corner button: the same place on every page */
 .btn.sign { min-height: 2.75rem; padding: 0 var(--s4); }
-.hero > .sign { position: absolute; z-index: 10; right: calc((var(--gutter) + var(--margin)) / 2); top: var(--bar); transform: translateY(-50%); }
+.hero > .corner { position: absolute; z-index: 30; right: calc((var(--gutter) + var(--margin)) / 2); top: var(--bar); transform: translateY(-50%); }
 
 /* ---- the word ---- */
 .headline { position: absolute; left: var(--margin); bottom: var(--foot); z-index: 5; margin: 0; pointer-events: none; }
