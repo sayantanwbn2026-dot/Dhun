@@ -7,7 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 const AUTH = `
 create role anon; create role authenticated;
 create schema auth; grant usage on schema auth to anon, authenticated;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_app_meta_data jsonb);
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_app_meta_data jsonb, email_confirmed_at timestamptz);
 create table auth.identities (user_id uuid references auth.users on delete cascade, provider text, identity_data jsonb);
 create table auth.sessions (id int generated always as identity, user_id uuid references auth.users on delete cascade);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -19,8 +19,8 @@ test("account rules in the database", async (t) => {
   const db = new PGlite(), dir = new URL("../supabase/migrations/", import.meta.url);
   await db.exec(AUTH);
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
-  const join = async (email, { provider = "google", verified = true } = {}) => {
-    const { rows: [u] } = await db.query("insert into auth.users (email, raw_app_meta_data) values ($1, $2) returning id", [email, { provider }]);
+  const join = async (email, { provider = "google", verified = true, confirmed = true } = {}) => {
+    const { rows: [u] } = await db.query("insert into auth.users (email, raw_app_meta_data, email_confirmed_at) values ($1, $2, $3) returning id", [email, { provider }, confirmed ? new Date() : null]);
     await db.query("insert into auth.identities values ($1, $2, $3)", [u.id, provider, { email, email_verified: verified }]);
     await db.query("insert into auth.sessions (user_id) values ($1)", [u.id]);
     return u.id;
@@ -30,14 +30,30 @@ test("account rules in the database", async (t) => {
     await db.exec(`select set_config('request.jwt.claim.sub', '${id ?? ""}', false); set role ${id ? "authenticated" : "anon"}`);
     try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); }
   };
-  const refused = (p) => assert.rejects(p, /permission denied|row-level security|not_|blocked|violates|beat_limit|Google only/);
+  const refused = (p) => assert.rejects(p, /permission denied|row-level security|not_|blocked|violates|beat_limit|Google or an email/);
   await db.query("insert into private.owners values ('owner@example.com')");
   const a = await join("a@example.com"), b = await join("B@Example.com"), owner = await join("owner@example.com");
   const recipe = "A".repeat(60);
 
-  await t.test("only Google accounts can be made", async () => {
-    await refused(join("x@example.com", { provider: "email" }));
+  await t.test("accounts are made with Google or an email address, nothing else", async () => {
+    await refused(join("x@example.com", { provider: "phone" })); await refused(join("x@example.com", { provider: "github" })); await refused(join("", { provider: "email" }));
     await refused(db.query("insert into auth.users (email) values ('y@example.com')"));
+  });
+  await t.test("an email address counts only once it is confirmed", async () => {
+    const e = await join("e@example.com", { provider: "email", confirmed: false }), me = async () => (await as(e, "select public.me() as m"))[0]?.m ?? null;
+    assert.equal(await me(), null);
+    await refused(as(e, "insert into public.beats (name, recipe) values ('x', $1)", ["A".repeat(60)]));
+    await db.query("update auth.users set email = 'a2@example.com' where id = $1", [e]); assert.equal(await me(), null);
+    await db.query("update auth.users set email = 'e@example.com', email_confirmed_at = now() where id = $1", [e]);
+    assert.equal((await me()).email, "e@example.com");
+    await db.query("delete from auth.users where id = $1", [e]);
+  });
+  await t.test("the owner's address without the owner's Google sign-in has no powers", async () => {
+    await db.query("insert into private.owners values ('boss@example.com')");
+    const p = await join("boss@example.com", { provider: "email" });
+    assert.equal((await as(p, "select public.me() as m"))[0].m.owner, false);
+    assert.equal((await as(p, "select * from public.people()")).length, 0);
+    await db.query("delete from auth.users where id = $1", [p]);
   });
   await t.test("visitors see nothing", async () => {
     for (const sql of ["select * from public.profiles", "select * from public.beats", "select public.me()", "select * from public.people()", "select public.delete_me()", "select * from private.owners"]) await refused(as(null, sql));

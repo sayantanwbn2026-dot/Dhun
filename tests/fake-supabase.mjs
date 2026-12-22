@@ -7,7 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 const AUTH = `
 create role anon; create role authenticated;
 create schema auth; grant usage on schema auth to anon, authenticated;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_app_meta_data jsonb);
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_app_meta_data jsonb, email_confirmed_at timestamptz, password text);
 create table auth.identities (user_id uuid references auth.users on delete cascade, provider text, identity_data jsonb);
 create table auth.sessions (id uuid primary key, user_id uuid references auth.users on delete cascade);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;`;
@@ -19,7 +19,7 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
   await db.query("insert into private.owners values ($1)", [owner]);
   /** `next` is who Google says is signing in. */
-  const state = { on: true, life, next: { email: "asha@example.com", name: "Asha Rao" }, calls: [] }, codes = new Map(), refresh = new Map(), tokens = new Map();
+  const state = { on: true, email: true, autoconfirm: false, mail: true, inbox: new Map(), life, next: { email: "asha@example.com", name: "Asha Rao" }, calls: [] }, codes = new Map(), refresh = new Map(), tokens = new Map();
   let line = Promise.resolve();
   const as = (id, sql, params) => (line = line.catch(() => {}).then(async () => {
     await db.exec(`select set_config('request.jwt.claim.sub', '${id ?? ""}', false); set role ${id ? "authenticated" : "anon"}`);
@@ -37,7 +37,28 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
     const body = raw ? JSON.parse(raw) : {}, send = (s, b) => { res.writeHead(s, { "content-type": "application/json" }).end(b === undefined ? "" : JSON.stringify(b)); };
     state.calls.push(`${req.method} ${url.pathname}`);
     try {
-      if (url.pathname === "/auth/v1/settings") return send(200, { external: { google: state.on } });
+      if (url.pathname === "/auth/v1/settings") return send(200, { external: { google: state.on, email: state.email }, mailer_autoconfirm: state.autoconfirm });
+      const mail = (kind) => { const code = String(Math.floor(1e5 + Math.random() * 9e5)); state.inbox.set(`${kind}:${body.email.toLowerCase()}`, code); };
+      const person = async () => (await db.query("select * from auth.users where email = $1", [String(body.email).toLowerCase()])).rows[0];
+      if (["/auth/v1/signup", "/auth/v1/resend", "/auth/v1/recover"].includes(url.pathname)) {
+        if (!state.mail) return send(400, { error_code: "email_address_not_authorized" });
+        const u = await person();
+        if (url.pathname.endsWith("recover")) { if (u) mail("recovery"); return send(200, {}); }
+        if (!u && url.pathname.endsWith("signup")) await db.query("insert into auth.users (email, password, raw_app_meta_data) values ($1, $2, $3)", [body.email.toLowerCase(), body.password, { provider: "email" }]);
+        if (!u?.email_confirmed_at) mail("signup");
+        return send(200, {}); // the same answer when the address is taken
+      }
+      if (url.pathname === "/auth/v1/verify") {
+        const k = `${body.type}:${body.email.toLowerCase()}`;
+        if (!state.inbox.has(k) || state.inbox.get(k) !== body.token) return send(403, { error_code: "otp_expired" });
+        state.inbox.delete(k); await db.query("update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where email = $1", [body.email.toLowerCase()]);
+        return send(200, await session(await person()));
+      }
+      if (url.pathname === "/auth/v1/token" && p.get("grant_type") === "password") {
+        const u = await person();
+        if (!u?.password || u.password !== body.password) return send(400, { error_code: "invalid_credentials" });
+        return u.email_confirmed_at ? send(200, await session(u)) : send(400, { error_code: "email_not_confirmed" });
+      }
       if (url.pathname === "/auth/v1/authorize") { // Google says yes at once
         const code = randomUUID(); codes.set(code, { challenge: p.get("code_challenge"), who: state.next });
         res.writeHead(302, { location: `${p.get("redirect_to")}?code=${code}` }).end(); return;
@@ -47,7 +68,7 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
         if (!c || createHash("sha256").update(body.code_verifier ?? "").digest("base64url") !== c.challenge) return send(400, { error: "bad" });
         let [u] = (await db.query("select id, email from auth.users where email = $1", [c.who.email])).rows;
         if (!u) {
-          [u] = (await db.query("insert into auth.users (email, raw_app_meta_data) values ($1, $2) returning id, email", [c.who.email, { provider: "google" }])).rows;
+          [u] = (await db.query("insert into auth.users (email, raw_app_meta_data, email_confirmed_at) values ($1, $2, now()) returning id, email", [c.who.email, { provider: "google" }])).rows;
           await db.query("insert into auth.identities values ($1, 'google', $2)", [u.id, { email: u.email, email_verified: true }]);
         }
         return send(200, await session({ ...u, name: c.who.name }));
@@ -59,7 +80,8 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
       }
       const t = tokens.get((req.headers.authorization ?? "").replace("Bearer ", "")), id = t && t.until > Date.now() ? t.user.id : null;
       if (req.headers.authorization && !id) return send(401, { message: "JWT" });
-      if (url.pathname === "/auth/v1/logout") { await db.query("delete from auth.sessions where id = $1", [t?.sid]); return send(204); }
+      if (url.pathname === "/auth/v1/logout") { await db.query(p.get("scope") === "others" ? "delete from auth.sessions where user_id = (select user_id from auth.sessions where id = $1) and id <> $1" : "delete from auth.sessions where id = $1", [t?.sid]); return send(204); }
+      if (url.pathname === "/auth/v1/user" && req.method === "PUT") { await db.query("update auth.users set password = $1 where id = $2", [body.password, id]); return send(200, {}); }
       const eq = (k) => (p.get(k) ?? "").replace("eq.", "");
       if (url.pathname === "/rest/v1/rpc/me") return send(200, (await as(id, "select public.me() as m"))[0].m);
       if (url.pathname === "/rest/v1/rpc/people") return send(200, await as(id, "select * from public.people($1)", [body.find]));

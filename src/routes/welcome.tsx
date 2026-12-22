@@ -17,7 +17,7 @@ function Welcome() {
   return (
     <Page words={["nearly", "There"]} title="Three details and you're in">
       <ol className="ac-steps" aria-label="Making your account">
-        <li data-done=""><i aria-hidden="true" />Google<span className="sr-only">, done</span></li><li aria-current="step"><i aria-hidden="true" />Your details</li><li><i aria-hidden="true" />Ready</li>
+        <li data-done=""><i aria-hidden="true" />Signed in<span className="sr-only">, done</span></li><li aria-current="step"><i aria-hidden="true" />Your details</li><li><i aria-hidden="true" />Ready</li>
       </ol>
       {status === "down" ? <p>We couldn't load this. <button type="button" className="link" onClick={() => void loadMe()}>Try again</button></p>
         : me && !me.complete ? <><p className="quiet">Signed in as {me.email}. We use your phone number only when something about an order needs a call or a message.</p><Details me={me} save="Finish" onSaved={on} /></>

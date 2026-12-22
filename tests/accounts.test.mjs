@@ -97,6 +97,49 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
     assert.equal((await owner.post("/api/desk/people", { id: ben_id, blocked: false })).status, 200);
     assert.equal(await ben.signIn("ben@example.com"), "/account");
   });
+  await t.test("an account with an email address works only after the code from the email", async () => {
+    const c = browser(), email = "Cara@example.com", pass = "blue-tram-42", at = (o) => c.post("/api/auth/email", { email, stay: true, ...o }), code = (k) => sb.state.inbox.get(`${k}:cara@example.com`);
+    assert.equal((await at({ do: "up", password: "short" })).status, 400);
+    assert.deepEqual((await at({ do: "up", password: pass })).body, { sent: true });
+    assert.equal((await c.get("/api/me")).status, 401);
+    assert.equal((await at({ do: "in", password: pass })).body.error, "unconfirmed");
+    assert.equal((await at({ do: "code", code: "000000" })).body.error, "code"); assert.equal((await c.get("/api/me")).status, 401);
+    assert.equal((await at({ do: "code", code: code("signup"), next: "https://evil.example" })).body.to, "/welcome?next=%2Faccount");
+    assert.equal((await c.get("/api/me")).body.me.email, "cara@example.com");
+    await c.post("/api/me", { ...details, name: "Cara" });
+    assert.equal((await at({ do: "in", password: pass, next: "/side-b" })).body.to, "/side-b");
+    assert.equal((await c.get("/api/desk/people")).status, 403);
+  });
+  await t.test("a wrong password, an unknown address and a taken address give nothing away", async () => {
+    const c = browser(), at = (o) => c.post("/api/auth/email", { stay: true, ...o });
+    const a = await at({ do: "in", email: "cara@example.com", password: "wrong-one" }), b = await at({ do: "in", email: "nobody@example.com", password: "wrong-one" });
+    assert.deepEqual([a.status, a.body], [b.status, b.body]); assert.equal(a.body.error, "wrong");
+    for (const d of ["up", "forgot"]) assert.deepEqual(await at({ do: d, email: "cara@example.com", password: "another-pass" }), await at({ do: d, email: "new@example.com", password: "another-pass" }));
+    assert.equal((await at({ do: "in", email: "cara@example.com", password: "another-pass" })).body.error, "wrong");
+  });
+  await t.test("a new password needs the emailed code and ends every other session", async () => {
+    const old = browser(), c = browser(), email = "cara@example.com", at = (b, o) => b.post("/api/auth/email", { email, stay: true, ...o });
+    await at(old, { do: "in", password: "blue-tram-42" }); await at(c, { do: "forgot" });
+    assert.equal((await at(c, { do: "reset", code: "111111", password: "green-boat-7" })).body.error, "code");
+    assert.equal((await at(c, { do: "reset", code: sb.state.inbox.get(`recovery:${email}`), password: "green-boat-7" })).body.to, "/account");
+    old.jar.delete("dhun_at"); assert.equal((await old.get("/api/me")).status, 401);
+    assert.equal((await at(browser(), { do: "in", password: "blue-tram-42" })).body.error, "wrong");
+    assert.equal((await at(browser(), { do: "in", password: "green-boat-7" })).status, 200);
+  });
+  await t.test("without 'Keep me signed in' nothing outlives the browser, even after a renewal", async () => {
+    const c = browser(), mine = () => c.flags.filter((f) => /^dhun_(at|rt|in)=[^;]/.test(f));
+    sb.state.life = 1; await c.post("/api/auth/email", { do: "in", email: "cara@example.com", password: "green-boat-7", stay: false });
+    await sleep(1100); sb.state.life = 3600; assert.equal((await c.get("/api/me")).status, 200);
+    assert.ok(mine().length >= 6 && mine().every((f) => !/Max-Age/.test(f)));
+  });
+  await t.test("guessing at one account is stopped, wherever the guesses come from", async () => {
+    let last; for (let i = 0; i < 11; i++) last = await browser().post("/api/auth/email", { do: "in", email: "victim@example.com", password: `guess-${i}`, stay: true });
+    assert.equal(last.status, 429);
+    assert.equal((await browser().post("/api/auth/email", { do: "in", email: "a@example.com", password: "x", stay: true }, { origin: "https://evil.example" })).status, 403);
+  });
+  await t.test("people are told when the shop cannot send email yet", async () => {
+    sb.state.mail = false; assert.equal((await browser().post("/api/auth/email", { do: "up", email: "z@example.com", password: "blue-tram-42" })).body.error, "mail"); sb.state.mail = true;
+  });
   await t.test("a session renews itself once, even with several requests at the same moment", async () => {
     sb.state.life = 1; await asha.signIn("asha@example.com"); await sleep(1100); sb.state.life = 3600;
     const jar = new Map(asha.jar), all = await Promise.all(Array.from({ length: 6 }, () => asha.get("/api/me")));
@@ -118,9 +161,20 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
   });
   await t.test("with Google switched off or Supabase away, people are told and shopping goes on", async () => {
     await sb.close();
+    assert.equal((await browser().post("/api/auth/email", { do: "forgot", email: "q@example.com" })).status, 503);
     const r = await browser().go("/api/auth/google"); assert.ok(/problem=down|127\.0\.0\.1/.test(r.headers.get("location")));
     assert.equal((await owner.get("/api/me")).status, 503);
     assert.equal((await owner.post("/api/checkout", { plan: "yearly", currency: "USD", email: "still@example.com", key: key() })).status, 200);
   });
   assert.ok(!/@example\.com|eyJ/.test(log), "no emails or tokens in the log");
+});
+
+test("email sign-in stays shut when Supabase doesn't confirm addresses", { skip: !built }, async (t) => {
+  const sb = await fake(), PORT = 4750 + Math.floor(Math.random() * 200), BASE = `http://localhost:${PORT}`; sb.state.autoconfirm = true;
+  const app = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, DIST_DIR: join(process.cwd(), DIST), PORT: String(PORT), SITE_URL: BASE, SUPABASE_URL: sb.url, DATA_DIR: mkdtempSync(join(tmpdir(), "dhun-")), DATABASE_URL: "" } });
+  t.after(async () => { app.kill(); await sb.close(); });
+  for (let i = 0; i < 80; i++) { try { await fetch(`${BASE}/api/shop`); break; } catch { await sleep(150); } }
+  const r = await fetch(`${BASE}/api/auth/email`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ do: "up", email: "a@example.com", password: "blue-tram-42" }) });
+  assert.deepEqual([r.status, (await r.json()).error], [503, "off"]);
+  assert.ok(!sb.state.calls.includes("POST /auth/v1/signup"));
 });

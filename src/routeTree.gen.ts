@@ -28,6 +28,7 @@ import { Route as ApiNotifyRouteImport } from './routes/api/notify'
 import { Route as ApiShopRouteImport } from './routes/api/shop'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
+import { Route as ApiAuthEmailRouteImport } from './routes/api/auth/email'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiAuthOutRouteImport } from './routes/api/auth/out'
 import { Route as ApiDeskIndexRouteImport } from './routes/api/desk/index'
@@ -134,6 +135,11 @@ const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
   path: '/api/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthEmailRoute = ApiAuthEmailRouteImport.update({
+  id: '/api/auth/email',
+  path: '/api/auth/email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthGoogleRoute = ApiAuthGoogleRouteImport.update({
   id: '/api/auth/google',
   path: '/api/auth/google',
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/api/shop': typeof ApiShopRoute
   '/order/$id': typeof OrderIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/email': typeof ApiAuthEmailRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
@@ -236,6 +243,7 @@ export interface FileRoutesByTo {
   '/api/shop': typeof ApiShopRoute
   '/order/$id': typeof OrderIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/email': typeof ApiAuthEmailRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   '/api/shop': typeof ApiShopRoute
   '/order/$id': typeof OrderIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/email': typeof ApiAuthEmailRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
@@ -301,6 +310,7 @@ export interface FileRouteTypes {
     | '/api/shop'
     | '/order/$id'
     | '/api/auth/callback'
+    | '/api/auth/email'
     | '/api/auth/google'
     | '/api/auth/out'
     | '/api/desk/login'
@@ -332,6 +342,7 @@ export interface FileRouteTypes {
     | '/api/shop'
     | '/order/$id'
     | '/api/auth/callback'
+    | '/api/auth/email'
     | '/api/auth/google'
     | '/api/auth/out'
     | '/api/desk/login'
@@ -363,6 +374,7 @@ export interface FileRouteTypes {
     | '/api/shop'
     | '/order/$id'
     | '/api/auth/callback'
+    | '/api/auth/email'
     | '/api/auth/google'
     | '/api/auth/out'
     | '/api/desk/login'
@@ -395,6 +407,7 @@ export interface RootRouteChildren {
   ApiShopRoute: typeof ApiShopRoute
   OrderIdRoute: typeof OrderIdRoute
   ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
+  ApiAuthEmailRoute: typeof ApiAuthEmailRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiAuthOutRoute: typeof ApiAuthOutRoute
   ApiDeskLoginRoute: typeof ApiDeskLoginRoute
@@ -542,6 +555,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/email': {
+      id: '/api/auth/email'
+      path: '/api/auth/email'
+      fullPath: '/api/auth/email'
+      preLoaderRoute: typeof ApiAuthEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/google': {
       id: '/api/auth/google'
       path: '/api/auth/google'
@@ -635,6 +655,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiShopRoute: ApiShopRoute,
   OrderIdRoute: OrderIdRoute,
   ApiAuthCallbackRoute: ApiAuthCallbackRoute,
+  ApiAuthEmailRoute: ApiAuthEmailRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiAuthOutRoute: ApiAuthOutRoute,
   ApiDeskLoginRoute: ApiDeskLoginRoute,
