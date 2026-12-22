@@ -5,16 +5,30 @@ type Paint = (c: CanvasRenderingContext2D, t: number) => void;
 
 const play: Paint = (c, t) => {
   for (let i = 0; i < 12; i++) {
-    const h = 5 + Math.abs(Math.sin(t * 2.1 + i * 0.9) * Math.cos(t * 1.3 + i * 0.4)) * 26;
-    c.fillRect(2 + i * 4 - 1, H - 4 - h, 3, h);
+    // Whole dots either side of the middle, so it never leans to one side.
+    const half = Math.round(2 + Math.abs(Math.sin(t * 2.1 + i * 0.9) * Math.cos(t * 1.3 + i * 0.4)) * 13);
+    c.fillRect(1 + i * 4, H / 2 - half, 2, half * 2);
   }
 };
+const ON = 110;
+/** First and last lit dot each way. */
+function extent(px: Uint8ClampedArray) {
+  const b = { x: W, x2: -1, y: H, y2: -1 };
+  for (let i = 0; i < W * H; i++) if (px[i * 4 + 3] > ON) { const x = i % W, y = (i / W) | 0; b.x = Math.min(b.x, x); b.x2 = Math.max(b.x2, x); b.y = Math.min(b.y, y); b.y2 = Math.max(b.y2, y); }
+  return b;
+}
 const shapes = (months: number): Paint[] => [
   (c) => {
-    c.font = '700 34px "Geist Mono Variable", monospace';
     c.textAlign = "center";
     c.textBaseline = "alphabetic";
-    c.fillText(String(months), W / 2, 32);
+    // A digit an odd number of dots wide can't sit in the middle of an even grid, so take the first size that can.
+    for (const [size, x] of [34, 35, 33, 36, 32].flatMap((n) => [[n, 0], [n, 0.5]])) {
+      c.font = `700 ${size}px "Geist Mono Variable", monospace`;
+      const put = (dx: number, dy: number) => { c.clearRect(0, 0, W, H); c.fillText(String(months), W / 2 + x + dx, 32 + dy); return extent(c.getImageData(0, 0, W, H).data); };
+      const b = put(0, 0), even = (b.x + b.x2) % 2 === 1 && (b.y + b.y2) % 2 === 1;
+      put(Math.round((W - 1 - b.x - b.x2) / 2), Math.round((H - 1 - b.y - b.y2) / 2));
+      if (even) break;
+    }
   },
   (c) => {
     c.fillRect(5, 7, 38, 26);
@@ -25,7 +39,7 @@ const shapes = (months: number): Paint[] => [
   (c) => {
     c.lineWidth = 2.4;
     c.strokeStyle = "#fff";
-    c.strokeRect(6, 8, 36, 25);
+    c.strokeRect(6, 8, 36, 24);
     c.beginPath();
     c.moveTo(6, 9);
     c.lineTo(24, 23);
@@ -55,9 +69,9 @@ export function DotScreen({ step, months, reduced }: { step: number; months: num
     let raf = 0, last = performance.now(), seen = true, painted = "";
 
     const move = (e: PointerEvent) => {
-      const r = canvas.getBoundingClientRect();
-      mouse.x = ((e.clientX - r.left) / r.width) * W;
-      mouse.y = ((e.clientY - r.top) / r.height) * H;
+      const r = canvas.getBoundingClientRect(), cell = Math.min(r.width / W, r.height / (H - 6));
+      mouse.x = (e.clientX - r.left - r.width / 2) / cell + W / 2;
+      mouse.y = (e.clientY - r.top - r.height / 2) / cell + H / 2;
     };
     const out = () => (mouse.x = mouse.y = -99);
     const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
@@ -75,7 +89,7 @@ export function DotScreen({ step, months, reduced }: { step: number; months: num
         s.fillStyle = "#fff";
         shapes(mo)[st](s, reduced ? 1 : now / 1000);
         const px = s.getImageData(0, 0, W, H).data;
-        for (let i = 0; i < goal.length; i++) goal[i] = px[i * 4 + 3] > 110 ? 1 : 0;
+        for (let i = 0; i < goal.length; i++) goal[i] = px[i * 4 + 3] > ON ? 1 : 0;
         painted = key;
       }
       const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -85,7 +99,8 @@ export function DotScreen({ step, months, reduced }: { step: number; months: num
         canvas.height = ch;
       }
       ctx.clearRect(0, 0, cw, ch);
-      const cell = cw / W;
+      // The grid is centred both ways. When there isn't room for all of it, every side gives up the same.
+      const cell = Math.min(cw / W, ch / (H - 6)), ox = (cw - cell * W) / 2, oy = (ch - cell * H) / 2;
       const g = ctx.createLinearGradient(0, ch, 0, 0);
       g.addColorStop(0.08, "#fca272");
       g.addColorStop(0.32, "#fae65d");
@@ -99,10 +114,15 @@ export function DotScreen({ step, months, reduced }: { step: number; months: num
         const near = Math.max(0, 1 - Math.hypot(cx + 0.5 - mouse.x, cy + 0.5 - mouse.y) / 5);
         const v = Math.min(1, val[i] + near * 0.45);
         const rad = cell * (0.07 + v * 0.37);
-        const x = (cx + 0.5) * cell, y = (cy + 0.5) * cell;
+        const x = ox + (cx + 0.5) * cell, y = oy + (cy + 0.5) * cell;
         const p = v > 0.06 ? lit : dim;
         p.moveTo(x + rad, y);
         p.arc(x, y, rad, 0, 6.2832);
+      }
+      // Quiet dots carry on into any space beside the grid.
+      for (let k = 1; ox - (k - 0.5) * cell > 0; k++) for (let j = 0; j < H; j++) for (const x of [ox - (k - 0.5) * cell, cw - ox + (k - 0.5) * cell]) {
+        const y = oy + (j + 0.5) * cell, rad = cell * 0.07;
+        dim.moveTo(x + rad, y); dim.arc(x, y, rad, 0, 6.2832);
       }
       ctx.fillStyle = "rgba(255,255,255,0.22)";
       ctx.fill(dim);

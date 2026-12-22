@@ -171,7 +171,7 @@
 
   /* pinned record: larger than the screen, bleeding off the left edge */
   .grooves-in, .steps-in { grid-template-columns: minmax(0, 1fr); }
-  .grooves-stage, .steps-stage { grid-column: 1; grid-row: auto; z-index: 2; height: auto; background: var(--ink); border-bottom: 1px solid var(--rule); }
+  .grooves-stage, .steps-stage { grid-column: 1; grid-row: auto; z-index: 2; height: auto; background: var(--ink); border-bottom: 1px solid var(--rule); } .steps-stage::before { display: none; }
   .grooves-stage { --w: min(122vw, 60svh); height: min(100vw, 48svh); overflow: clip; place-items: start; }
   .platter { width: var(--w); margin: calc(var(--w) * -0.05) 0 0 calc(100vw - var(--s2) - 0.95 * var(--w)); }
   .grooves-text { padding: 0 var(--margin); }
@@ -182,7 +182,7 @@
   .stop-india .stop-price > span:first-child { font-size: var(--t-price); }
 
   /* steps: the number beside its title and text, as on larger screens */
-  .steps-stage { padding: var(--s6) var(--margin) var(--s4); gap: var(--s4); align-items: center; }
+  .steps-stage { padding: var(--s6) var(--margin) var(--s4); gap: var(--s6); align-items: center; }
   .dotscreen { width: min(100%, 46svh); }
   .steps-count { width: 100%; }
   .steps-text { grid-column: 1; grid-row: auto; }

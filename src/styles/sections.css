@@ -88,7 +88,8 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 
 /* ---------- how: sticky dot screen, steps scroll past ---------- */
 .steps-in { display: grid; grid-template-columns: var(--x2) minmax(0, 1fr); }
-.steps-stage { grid-column: 2; grid-row: 1; position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; justify-content: center; gap: var(--s6); padding: 0 var(--margin) 0 var(--gutter); }
+.steps-stage { grid-column: 2; grid-row: 1; position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; justify-content: center; gap: var(--s6); padding: 0 var(--margin); }
+.steps-stage::before { content: ""; height: 8px; } /* as tall as the count below, so the picture is in the exact middle */
 .dotscreen { width: 100%; aspect-ratio: 48 / 40; max-height: 74svh; display: block; object-fit: contain; }
 .steps-count { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
 .steps-count i { height: 8px; background: var(--track); transition: background 0.4s; }
