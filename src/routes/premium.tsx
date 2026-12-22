@@ -6,6 +6,7 @@ import { Crate } from "@/components/product/Crate";
 import { Insert } from "@/components/product/Insert";
 import { Term } from "@/components/product/Term";
 import { End } from "@/components/sections/End";
+import { SignButton } from "@/account/AccountLink";
 import { CountryPick } from "@/components/ui/CountryPick";
 import { BuyLink } from "@/components/ui/BuyButton";
 import { Odometer, Swap } from "@/components/ui/Odometer";
@@ -58,6 +59,7 @@ function Product() {
               <Link to="/" hash="questions" search={(prev) => prev}>Questions</Link>
               <Link to="/side-b" search={(prev) => prev}>Side B</Link>
             </nav>
+            <SignButton />
           </header>
 
           <Crate plan={plan} onChange={setPlan} />

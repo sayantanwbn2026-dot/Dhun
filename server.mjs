@@ -29,7 +29,7 @@ const policy = (html) => [
 const guard = (path) => ({
   "x-content-type-options": "nosniff", "x-frame-options": "DENY",
   // The key to an order is in its address, so that address is never passed on.
-  "referrer-policy": /^\/(order|desk|checkout)/.test(path) ? "no-referrer" : "strict-origin-when-cross-origin",
+  "referrer-policy": /^\/(order|desk|checkout|account|welcome|sign-in|api)/.test(path) ? "no-referrer" : "strict-origin-when-cross-origin",
   "permissions-policy": `camera=(), geolocation=(), microphone=(), payment=(self${CSP_PAYMENT.frame ? ` "${CSP_PAYMENT.frame}"` : ""})`,
   ...(SECURE ? { "strict-transport-security": "max-age=31536000; includeSubDomains" } : {}),
 });

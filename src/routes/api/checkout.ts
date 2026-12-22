@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PLAN_IDS } from "@/config";
+import { session, withCookies } from "@/server/auth.server";
 import { TEST, env } from "@/server/env.server";
 import { countryOf, email, ipOf, json, read, safely, z } from "@/server/http.server";
 import { checkout } from "@/server/orders.server";
@@ -12,7 +13,9 @@ export const Route = createFileRoute("/api/checkout")({
   server: { handlers: { POST: ({ request }) => safely("checkout", async () => {
     const input = await read(request, Shape);
     if (input instanceof Response) return input;
-    const out = await checkout(input, { ip: ipOf(request), country: countryOf(request), limited: !(TEST && env("RATE_LIMIT") === "off") });
-    return json(out, out.ok ? 200 : CODE[out.error]);
+    // Being signed in only adds the order to their account. If that can't be checked, the sale goes on.
+    const s = request.headers.get("cookie")?.includes("dhun_") ? await session(request).catch(() => null) : null;
+    const out = await checkout(input, { ip: ipOf(request), country: countryOf(request), limited: !(TEST && env("RATE_LIMIT") === "off"), userId: s?.me.id });
+    return withCookies(json(out, out.ok ? 200 : CODE[out.error]), s?.set ?? []);
   }) } },
 });

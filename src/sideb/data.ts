@@ -96,5 +96,24 @@ export function chordNote(g: Groove, bar: number, i: number) {
   for (let n = g.root; notes.length <= i; n++) if (pcs.includes(n % 12)) notes.push(n);
   return notes[i];
 }
+/** Where each kind of chord lands in a bar. The rest are held for the whole bar. */
+export const STRIKES: Partial<Record<Groove["timbre"], number[]>> = { keys: [0, 7], stab: [0, 3, 6, 10, 13], skank: [2, 6, 10, 14], nylon: [0, 3, 6, 10, 13] };
+/** The bass of one bar. It sits in MIDI 28 to 39 whatever the chord. */
+export function bassLine(g: Groove, bar: number) {
+  let root = Math.min(...g.chords[bar % 4]);
+  while (root > 39) root -= 12;
+  while (root < 28) root += 12;
+  return [...g.bass].flatMap((c, step) => {
+    if (c === ".") return [];
+    let gap = 1;
+    while (gap < 8 && g.bass[(step + gap) % 16] === ".") gap++;
+    return [{ step, gap, midi: root + (c === "5" ? 7 : c === "o" ? 12 : 0) }];
+  });
+}
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 export const noteName = (m: number) => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+/** The key being heard. A record played faster is also higher, sometimes by less than a whole note. */
+export function keyAt(g: Groove, rate: number) {
+  const [note, ...mode] = g.key.split(" "), up = 12 * Math.log2(rate), shift = Math.round(up), cents = Math.round((up - shift) * 100);
+  return { shift, name: `${NAMES[(((NAMES.indexOf(note) + shift) % 12) + 12) % 12]} ${mode.join(" ")}`, cents };
+}

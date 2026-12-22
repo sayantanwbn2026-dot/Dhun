@@ -10,10 +10,15 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as DeskRouteImport } from './routes/desk'
 import { Route as PremiumRouteImport } from './routes/premium'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SideBRouteImport } from './routes/side-b'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as ApiBeatsRouteImport } from './routes/api/beats'
 import { Route as ApiCheckoutRouteImport } from './routes/api/checkout'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiJobsRouteImport } from './routes/api/jobs'
@@ -22,8 +27,14 @@ import { Route as ApiMockRouteImport } from './routes/api/mock'
 import { Route as ApiNotifyRouteImport } from './routes/api/notify'
 import { Route as ApiShopRouteImport } from './routes/api/shop'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
+import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
+import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
+import { Route as ApiAuthOutRouteImport } from './routes/api/auth/out'
 import { Route as ApiDeskIndexRouteImport } from './routes/api/desk/index'
 import { Route as ApiDeskLoginRouteImport } from './routes/api/desk/login'
+import { Route as ApiDeskPeopleRouteImport } from './routes/api/desk/people'
+import { Route as ApiMeIndexRouteImport } from './routes/api/me/index'
+import { Route as ApiMeDeleteRouteImport } from './routes/api/me/delete'
 import { Route as ApiOrderIdRouteImport } from './routes/api/order/$id'
 import { Route as ApiWebhooksPaymentRouteImport } from './routes/api/webhooks/payment'
 import { Route as ApiOrderIdActRouteImport } from './routes/api/order/$id_.$act'
@@ -31,6 +42,11 @@ import { Route as ApiOrderIdActRouteImport } from './routes/api/order/$id_.$act'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CheckoutRoute = CheckoutRouteImport.update({
@@ -48,9 +64,29 @@ const PremiumRoute = PremiumRouteImport.update({
   path: '/premium',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SideBRoute = SideBRouteImport.update({
   id: '/side-b',
   path: '/side-b',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBeatsRoute = ApiBeatsRouteImport.update({
+  id: '/api/beats',
+  path: '/api/beats',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCheckoutRoute = ApiCheckoutRouteImport.update({
@@ -93,6 +129,21 @@ const OrderIdRoute = OrderIdRouteImport.update({
   path: '/order/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
+  id: '/api/auth/callback',
+  path: '/api/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthGoogleRoute = ApiAuthGoogleRouteImport.update({
+  id: '/api/auth/google',
+  path: '/api/auth/google',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthOutRoute = ApiAuthOutRouteImport.update({
+  id: '/api/auth/out',
+  path: '/api/auth/out',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDeskIndexRoute = ApiDeskIndexRouteImport.update({
   id: '/api/desk/',
   path: '/api/desk/',
@@ -101,6 +152,21 @@ const ApiDeskIndexRoute = ApiDeskIndexRouteImport.update({
 const ApiDeskLoginRoute = ApiDeskLoginRouteImport.update({
   id: '/api/desk/login',
   path: '/api/desk/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDeskPeopleRoute = ApiDeskPeopleRouteImport.update({
+  id: '/api/desk/people',
+  path: '/api/desk/people',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMeIndexRoute = ApiMeIndexRouteImport.update({
+  id: '/api/me/',
+  path: '/api/me/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMeDeleteRoute = ApiMeDeleteRouteImport.update({
+  id: '/api/me/delete',
+  path: '/api/me/delete',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiOrderIdRoute = ApiOrderIdRouteImport.update({
@@ -121,10 +187,15 @@ const ApiOrderIdActRoute = ApiOrderIdActRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/checkout': typeof CheckoutRoute
   '/desk': typeof DeskRoute
   '/premium': typeof PremiumRoute
+  '/privacy': typeof PrivacyRoute
   '/side-b': typeof SideBRoute
+  '/sign-in': typeof SignInRoute
+  '/welcome': typeof WelcomeRoute
+  '/api/beats': typeof ApiBeatsRoute
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/health': typeof ApiHealthRoute
   '/api/jobs': typeof ApiJobsRoute
@@ -133,18 +204,29 @@ export interface FileRoutesByFullPath {
   '/api/notify': typeof ApiNotifyRoute
   '/api/shop': typeof ApiShopRoute
   '/order/$id': typeof OrderIdRoute
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/google': typeof ApiAuthGoogleRoute
+  '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
+  '/api/desk/people': typeof ApiDeskPeopleRoute
+  '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/order/$id': typeof ApiOrderIdRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
   '/api/desk/': typeof ApiDeskIndexRoute
+  '/api/me/': typeof ApiMeIndexRoute
   '/api/order/$id/$act': typeof ApiOrderIdActRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/checkout': typeof CheckoutRoute
   '/desk': typeof DeskRoute
   '/premium': typeof PremiumRoute
+  '/privacy': typeof PrivacyRoute
   '/side-b': typeof SideBRoute
+  '/sign-in': typeof SignInRoute
+  '/welcome': typeof WelcomeRoute
+  '/api/beats': typeof ApiBeatsRoute
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/health': typeof ApiHealthRoute
   '/api/jobs': typeof ApiJobsRoute
@@ -153,19 +235,30 @@ export interface FileRoutesByTo {
   '/api/notify': typeof ApiNotifyRoute
   '/api/shop': typeof ApiShopRoute
   '/order/$id': typeof OrderIdRoute
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/google': typeof ApiAuthGoogleRoute
+  '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
+  '/api/desk/people': typeof ApiDeskPeopleRoute
+  '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/order/$id': typeof ApiOrderIdRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
   '/api/desk': typeof ApiDeskIndexRoute
+  '/api/me': typeof ApiMeIndexRoute
   '/api/order/$id/$act': typeof ApiOrderIdActRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/checkout': typeof CheckoutRoute
   '/desk': typeof DeskRoute
   '/premium': typeof PremiumRoute
+  '/privacy': typeof PrivacyRoute
   '/side-b': typeof SideBRoute
+  '/sign-in': typeof SignInRoute
+  '/welcome': typeof WelcomeRoute
+  '/api/beats': typeof ApiBeatsRoute
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/health': typeof ApiHealthRoute
   '/api/jobs': typeof ApiJobsRoute
@@ -174,20 +267,31 @@ export interface FileRoutesById {
   '/api/notify': typeof ApiNotifyRoute
   '/api/shop': typeof ApiShopRoute
   '/order/$id': typeof OrderIdRoute
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/google': typeof ApiAuthGoogleRoute
+  '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
+  '/api/desk/people': typeof ApiDeskPeopleRoute
+  '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/order/$id': typeof ApiOrderIdRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
   '/api/desk/': typeof ApiDeskIndexRoute
+  '/api/me/': typeof ApiMeIndexRoute
   '/api/order/$id_/$act': typeof ApiOrderIdActRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
     | '/checkout'
     | '/desk'
     | '/premium'
+    | '/privacy'
     | '/side-b'
+    | '/sign-in'
+    | '/welcome'
+    | '/api/beats'
     | '/api/checkout'
     | '/api/health'
     | '/api/jobs'
@@ -196,18 +300,29 @@ export interface FileRouteTypes {
     | '/api/notify'
     | '/api/shop'
     | '/order/$id'
+    | '/api/auth/callback'
+    | '/api/auth/google'
+    | '/api/auth/out'
     | '/api/desk/login'
+    | '/api/desk/people'
+    | '/api/me/delete'
     | '/api/order/$id'
     | '/api/webhooks/payment'
     | '/api/desk/'
+    | '/api/me/'
     | '/api/order/$id/$act'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/checkout'
     | '/desk'
     | '/premium'
+    | '/privacy'
     | '/side-b'
+    | '/sign-in'
+    | '/welcome'
+    | '/api/beats'
     | '/api/checkout'
     | '/api/health'
     | '/api/jobs'
@@ -216,18 +331,29 @@ export interface FileRouteTypes {
     | '/api/notify'
     | '/api/shop'
     | '/order/$id'
+    | '/api/auth/callback'
+    | '/api/auth/google'
+    | '/api/auth/out'
     | '/api/desk/login'
+    | '/api/desk/people'
+    | '/api/me/delete'
     | '/api/order/$id'
     | '/api/webhooks/payment'
     | '/api/desk'
+    | '/api/me'
     | '/api/order/$id/$act'
   id:
     | '__root__'
     | '/'
+    | '/account'
     | '/checkout'
     | '/desk'
     | '/premium'
+    | '/privacy'
     | '/side-b'
+    | '/sign-in'
+    | '/welcome'
+    | '/api/beats'
     | '/api/checkout'
     | '/api/health'
     | '/api/jobs'
@@ -236,19 +362,30 @@ export interface FileRouteTypes {
     | '/api/notify'
     | '/api/shop'
     | '/order/$id'
+    | '/api/auth/callback'
+    | '/api/auth/google'
+    | '/api/auth/out'
     | '/api/desk/login'
+    | '/api/desk/people'
+    | '/api/me/delete'
     | '/api/order/$id'
     | '/api/webhooks/payment'
     | '/api/desk/'
+    | '/api/me/'
     | '/api/order/$id_/$act'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
   CheckoutRoute: typeof CheckoutRoute
   DeskRoute: typeof DeskRoute
   PremiumRoute: typeof PremiumRoute
+  PrivacyRoute: typeof PrivacyRoute
   SideBRoute: typeof SideBRoute
+  SignInRoute: typeof SignInRoute
+  WelcomeRoute: typeof WelcomeRoute
+  ApiBeatsRoute: typeof ApiBeatsRoute
   ApiCheckoutRoute: typeof ApiCheckoutRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiJobsRoute: typeof ApiJobsRoute
@@ -257,10 +394,16 @@ export interface RootRouteChildren {
   ApiNotifyRoute: typeof ApiNotifyRoute
   ApiShopRoute: typeof ApiShopRoute
   OrderIdRoute: typeof OrderIdRoute
+  ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
+  ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
+  ApiAuthOutRoute: typeof ApiAuthOutRoute
   ApiDeskLoginRoute: typeof ApiDeskLoginRoute
+  ApiDeskPeopleRoute: typeof ApiDeskPeopleRoute
+  ApiMeDeleteRoute: typeof ApiMeDeleteRoute
   ApiOrderIdRoute: typeof ApiOrderIdRoute
   ApiWebhooksPaymentRoute: typeof ApiWebhooksPaymentRoute
   ApiDeskIndexRoute: typeof ApiDeskIndexRoute
+  ApiMeIndexRoute: typeof ApiMeIndexRoute
   ApiOrderIdActRoute: typeof ApiOrderIdActRoute
 }
 
@@ -271,6 +414,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/checkout': {
@@ -294,11 +444,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PremiumRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/side-b': {
       id: '/side-b'
       path: '/side-b'
       fullPath: '/side-b'
       preLoaderRoute: typeof SideBRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/beats': {
+      id: '/api/beats'
+      path: '/api/beats'
+      fullPath: '/api/beats'
+      preLoaderRoute: typeof ApiBeatsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/checkout': {
@@ -357,6 +535,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/callback': {
+      id: '/api/auth/callback'
+      path: '/api/auth/callback'
+      fullPath: '/api/auth/callback'
+      preLoaderRoute: typeof ApiAuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/google': {
+      id: '/api/auth/google'
+      path: '/api/auth/google'
+      fullPath: '/api/auth/google'
+      preLoaderRoute: typeof ApiAuthGoogleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/out': {
+      id: '/api/auth/out'
+      path: '/api/auth/out'
+      fullPath: '/api/auth/out'
+      preLoaderRoute: typeof ApiAuthOutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/desk/': {
       id: '/api/desk/'
       path: '/api/desk'
@@ -369,6 +568,27 @@ declare module '@tanstack/react-router' {
       path: '/api/desk/login'
       fullPath: '/api/desk/login'
       preLoaderRoute: typeof ApiDeskLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/desk/people': {
+      id: '/api/desk/people'
+      path: '/api/desk/people'
+      fullPath: '/api/desk/people'
+      preLoaderRoute: typeof ApiDeskPeopleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/me/': {
+      id: '/api/me/'
+      path: '/api/me'
+      fullPath: '/api/me/'
+      preLoaderRoute: typeof ApiMeIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/me/delete': {
+      id: '/api/me/delete'
+      path: '/api/me/delete'
+      fullPath: '/api/me/delete'
+      preLoaderRoute: typeof ApiMeDeleteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/order/$id': {
@@ -397,10 +617,15 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
   CheckoutRoute: CheckoutRoute,
   DeskRoute: DeskRoute,
   PremiumRoute: PremiumRoute,
+  PrivacyRoute: PrivacyRoute,
   SideBRoute: SideBRoute,
+  SignInRoute: SignInRoute,
+  WelcomeRoute: WelcomeRoute,
+  ApiBeatsRoute: ApiBeatsRoute,
   ApiCheckoutRoute: ApiCheckoutRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiJobsRoute: ApiJobsRoute,
@@ -409,10 +634,16 @@ const rootRouteChildren: RootRouteChildren = {
   ApiNotifyRoute: ApiNotifyRoute,
   ApiShopRoute: ApiShopRoute,
   OrderIdRoute: OrderIdRoute,
+  ApiAuthCallbackRoute: ApiAuthCallbackRoute,
+  ApiAuthGoogleRoute: ApiAuthGoogleRoute,
+  ApiAuthOutRoute: ApiAuthOutRoute,
   ApiDeskLoginRoute: ApiDeskLoginRoute,
+  ApiDeskPeopleRoute: ApiDeskPeopleRoute,
+  ApiMeDeleteRoute: ApiMeDeleteRoute,
   ApiOrderIdRoute: ApiOrderIdRoute,
   ApiWebhooksPaymentRoute: ApiWebhooksPaymentRoute,
   ApiDeskIndexRoute: ApiDeskIndexRoute,
+  ApiMeIndexRoute: ApiMeIndexRoute,
   ApiOrderIdActRoute: ApiOrderIdActRoute,
 }
 export const routeTree = rootRouteImport

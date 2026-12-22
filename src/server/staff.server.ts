@@ -1,3 +1,4 @@
+import { session } from "./auth.server";
 import { q } from "./db.server";
 import { TEST, env, hash, same, sign, siteUrl } from "./env.server";
 import { enqueue } from "./outbox.server";
@@ -20,4 +21,11 @@ export async function enter(link: string) {
   const used = await q("insert into limits (key, hits, until) values ($1, 1, now() + interval '20 minutes') on conflict (key) do nothing returning key", [hash(`login:${link}`)]);
   return used.length ? { who, cookie: `desk=${pack("desk", who, 720)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200${TEST ? "" : "; Secure"}` } : null;
 }
-export const whoIs = (r: Request) => unpack("desk", /(?:^|;\s*)desk=([^;]+)/.exec(r.headers.get("cookie") ?? "")?.[1]);
+/** Staff by sign-in link, or the owner by Google. `set` holds renewed cookies to send back. */
+export async function staffOf(r: Request): Promise<{ who: string; owner: boolean; set: string[] } | null> {
+  const s = await session(r).catch(() => null);
+  if (s?.me.owner) return { who: s.me.email, owner: true, set: s.set };
+  const who = whoIs(r);
+  return who ? { who, owner: false, set: s?.set ?? [] } : null;
+}
+const whoIs = (r: Request) => unpack("desk", /(?:^|;\s*)desk=([^;]+)/.exec(r.headers.get("cookie") ?? "")?.[1]);

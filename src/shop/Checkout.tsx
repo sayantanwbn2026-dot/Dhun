@@ -4,6 +4,7 @@ import { SHOP, type PlanId } from "@/config";
 import { Odometer } from "@/components/ui/Odometer";
 import { useShop } from "@/lib/shop";
 import { getOrder, send, type Ref } from "./api";
+import { useMe } from "@/lib/me";
 import { emailProblem, meant, tidy } from "./email";
 import { fill, perMonth, planOf, price, saving } from "./money";
 import { OrderStatus } from "./OrderStatus";
@@ -63,6 +64,10 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
     return () => { alive.current = false; shopUi.set({ locked: false, placed: false }); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Signed in: their address is already known. They can still change it.
+  const { me } = useMe();
+  useEffect(() => { if (me && email.current && !email.current.value) { email.current.value = me.email; memory.patch({ email: me.email }); } }, [me]);
 
   const showCard = useCallback((focus: boolean) => {
     setCard(true); setFolded(true);

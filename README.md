@@ -30,6 +30,24 @@ Every business value is in `src/config.ts`. Anything still empty shows in square
 4. Set `provider: "live"` and `mode: "live"`, build, and open `/api/health`. `payments` should say `up`.
 5. Buy one plan yourself, deliver it from the desk, and refund it.
 
+## Accounts: turn on Google sign-in
+
+Buying never needs an account. An account keeps someone's orders and Side B beats together.
+The tables are already in the Supabase project `dhun` (`supabase/migrations`). Four steps are left, and only the owner can do them:
+
+1. **Google.** In Google Cloud Console, set up the OAuth consent screen (External, scopes `openid`, `email`, `profile`), then create an OAuth client of type *Web application*.
+   Authorised redirect URI: `https://tqjkqhgzcxggsxnumlox.supabase.co/auth/v1/callback`. Publish the consent screen, or only listed test users can sign in.
+2. **Supabase, Authentication, Sign In / Providers, Google.** Switch it on and paste the client ID and secret there. They never go in this code. Switch *Email* off in the same list: the database refuses such accounts anyway.
+3. **Supabase, Authentication, URL Configuration.** Site URL: your site. Redirect URLs: `https://your-domain/api/auth/callback` and `http://localhost:5174/api/auth/callback`.
+4. **Make yourself the owner.** In the Supabase SQL editor, with your own Gmail in small letters:
+   `insert into private.owners (email) values ('you@gmail.com');`
+   Then sign in on the site and open `/desk`. You get orders and customers; nobody else does.
+
+Until steps 1 to 3 are done, the sign-in page says that sign-in isn't open yet.
+
+How it is kept safe: tokens stay in cookies that scripts can't read, the database itself decides who sees which row, the owner list can't be reached from the website, and the server holds no secret Supabase key.
+`/privacy` says what is kept and why. Have it checked against the law where you sell.
+
 ## Build and serve
 
 ```

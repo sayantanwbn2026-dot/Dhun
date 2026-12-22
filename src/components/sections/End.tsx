@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { CONFIG, SECTIONS } from "@/config";
+import { AccountLink } from "@/account/AccountLink";
 import { BuyLink } from "@/components/ui/BuyButton";
 import { Rules } from "@/components/ui/Frame";
 import { usd } from "@/lib/pricing";
@@ -21,7 +22,9 @@ export function End({ away = false }: { away?: boolean }) {
             : <a key={s.id} href={`#${s.id}`}>{s.label}</a>)}
           {!away && <Link to="/premium" search={(prev) => prev}>What you get</Link>}
           {CONFIG.supportEmail && <a href={`mailto:${CONFIG.supportEmail}`}>{CONFIG.supportEmail}</a>}
-          <Link to="/side-b" search={(prev) => prev}>Side B, play the record</Link>
+          <Link to="/side-b" search={(prev) => prev}>Side B, make a beat</Link>
+          <AccountLink />
+          <Link to="/privacy">What we keep and why</Link>
           <button type="button" aria-pressed={sound} onClick={toggleSound}>Control sounds {sound ? "on" : "off"}</button>
         </nav>
         <div className="d"><BuyLink plan={plan}>Get {quote.plan.label}</BuyLink></div>

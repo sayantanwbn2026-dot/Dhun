@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { GROOVES, LAYERS, MONSOON, SIDE_B, VOICES, chordNote, gridOf, hz, scaleNote, type Groove, type Layer, type StationId, type Voice } from "../data";
+import { GROOVES, keyAt, LAYERS, MONSOON, SIDE_B, VOICES, chordNote, gridOf, hz, scaleNote, type Groove, type Layer, type StationId, type Voice } from "../data";
 import { Deck } from "./deck";
 import { Lead, drum, impulse, loopLength, makeNoise, pluck, press, stepPos, type Hit, type LeadKind } from "./synth";
-import { encodeWav, findPeaks, type Take } from "./wav";
-import { loadWorklets } from "./worklets";
+import { makeMidi } from "./midi";
+import { encodeWav, findPeaks, pcm16, wavBytes, type Take } from "./wav";
+import { zip } from "./zip";
+import { loadWorklets, warmWorklets } from "./worklets";
 
 export type Status = "asleep" | "starting" | "playing" | "paused" | "blocked" | "unsupported";
 export type LineNote = { s: number; i: number; v: number; p: number; born: number };
@@ -22,6 +24,8 @@ const PATH_STEPS = 32;
 type State = {
   status: Status; station: StationId; played: Partial<Record<StationId, true>>;
   groove: number; volume: number; muteAll: boolean; mutes: Record<Layer, boolean>;
+  /** The tempo set by hand, or null for the record's own. `asked` is one still being pressed. */
+  tempo: number | null; asked: number | null; click: boolean;
   fast: boolean; pitch: number; cut: boolean; beat: boolean; braked: boolean;
   grid: Uint8Array; edited: boolean; keepBeat: boolean; undo: Uint8Array | null;
   write: boolean; swing: number; kit: 0 | 1 | 2; roll: boolean;
@@ -34,6 +38,23 @@ type State = {
   say: string;
 };
 
+/** The two levellers every sound goes through last. */
+function levels(ctx: BaseAudioContext) {
+  const comp = ctx.createDynamicsCompressor(), lim = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = 0.008; comp.release.value = 0.16;
+  lim.threshold.value = -2; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.06;
+  comp.connect(lim);
+  return { comp, lim };
+}
+/** They look ahead, by an amount each browser picks, so it is measured with a single click. */
+async function lagOf(sr: number) {
+  const ctx = new OfflineAudioContext(1, 4096, sr), { comp, lim } = levels(ctx), b = ctx.createBuffer(1, 1, sr), s = ctx.createBufferSource();
+  b.getChannelData(0)[0] = 0.5; s.buffer = b; s.connect(comp); lim.connect(ctx.destination); s.start();
+  const d = (await ctx.startRendering()).getChannelData(0);
+  let at = 0; for (let i = 1; i < d.length; i++) if (Math.abs(d[i]) > Math.abs(d[at])) at = i;
+  return at;
+}
+
 /**
  * The sound of Side B, kept outside React. One instance for the page.
  *
@@ -44,6 +65,7 @@ class Engine {
   s: State = {
     status: "asleep", station: "vinyl", played: {}, groove: SIDE_B.startGroove, volume: SIDE_B.defaultVolume, muteAll: false,
     mutes: { record: false, drums: false, lines: false, waves: false },
+    tempo: null, asked: null, click: false,
     fast: false, pitch: 0, cut: false, beat: true, braked: false,
     grid: gridOf(GROOVES[SIDE_B.startGroove]), edited: false, keepBeat: true, undo: null,
     write: false, swing: GROOVES[SIDE_B.startGroove].swing, kit: 1, roll: false,
@@ -65,7 +87,7 @@ class Engine {
   private queue: SoundEvent[] = [];
   private raf = 0;
   private lastFrame = 0;
-  private presses = new Map<number, Promise<AudioBuffer>>();
+  private presses = new Map<string, Promise<AudioBuffer>>();
   private pressRate = SR;
   private worklet = false;
   private booting: Promise<void> | null = null;
@@ -79,12 +101,14 @@ class Engine {
   private black!: GainNode; private tapeGain!: GainNode; private duck!: GainNode; private master!: GainNode; private out!: AudioNode;
   private mixAn!: AnalyserNode;
   private tap: AudioWorkletNode | ScriptProcessorNode | null = null;
+  private partTaps: AudioWorkletNode[] = [];
+  private partChunks: Record<Layer, { frame: number; pcm: Int16Array }[]> = { record: [], drums: [], lines: [], waves: [] };
   private chunks: { frame: number; l: Float32Array; r: Float32Array }[] = [];
 
   private nextStep = 0;
   /** Added to a deck's own step count, so two-bar loops keep their place when the record changes. */
   private songBase = 0;
-  private pending: { deck: Deck; at: number; groove: number; grid: Uint8Array | null; swing: number; song: number; track: State["track"] } | null = null;
+  private pending: { deck: Deck; at: number; groove: number; grid: Uint8Array | null; swing: number; song: number; track: State["track"]; tempo: number | null } | null = null;
   private hits: (Hit & { step: number })[] = [];
   private openHat: Hit | null = null;
   private skip = new Set<string>();
@@ -115,21 +139,40 @@ class Engine {
   }
   get groove(): Groove { return GROOVES[this.s.groove]; }
   get rate() { return (this.s.fast ? 1.35 : 1) * (1 + this.s.pitch / 100); }
-  get bpm() { return (this.s.track?.bpm ?? this.groove.bpm) * this.rate; }
+  get bpm() { return (this.s.track?.bpm ?? this.s.tempo ?? this.groove.bpm) * this.rate; }
   get on() { return this.s.status === "playing"; }
 
   /* ---------- records ---------- */
   /** Render a groove in the background. Needs no press, so it can happen early. */
-  press(i: number) {
-    let p = this.presses.get(i);
+  press(i: number, bpm: number | null = null) {
+    const id = `${i}:${bpm ?? ""}`;
+    let p = this.presses.get(id);
     if (!p) {
-      p = press(GROOVES[i], this.pressRate).then((b) => {
-        const ready = [...this.s.ready]; ready[i] = true; this.set({ ready });
+      p = press(bpm ? { ...GROOVES[i], bpm } : GROOVES[i], this.pressRate).then((b) => {
+        if (!bpm) { const ready = [...this.s.ready]; ready[i] = true; this.set({ ready }); }
         return b;
       });
-      this.presses.set(i, p);
+      // A pressing at another tempo is several megabytes, so only the newest is kept.
+      if (bpm) for (const k of this.presses.keys()) if (!k.endsWith(":")) this.presses.delete(k);
+      this.presses.set(id, p);
     }
     return p;
+  }
+  private retimer = 0;
+  /** A new tempo in the same key: the record is pressed again and swapped in at the next bar. */
+  setTempo(v: number) {
+    if (this.s.track || this.s.rec.phase !== "idle") return;
+    const bpm = Math.max(60, Math.min(180, Math.round(v))), i = this.s.groove, tempo = bpm === GROOVES[i].bpm ? null : bpm;
+    if (!this.ctx) { this.set({ tempo }); return; }
+    this.set({ asked: bpm });
+    clearTimeout(this.retimer);
+    this.retimer = window.setTimeout(async () => {
+      const id = ++this.pullId, buffer = await this.press(i, tempo);
+      await this.booting;
+      if (id !== this.pullId) return;
+      this.waiting = { buffer, groove: i, track: null, tempo, same: true };
+      this.commit();
+    }, 220);
   }
 
   /* ---------- power ---------- */
@@ -163,7 +206,8 @@ class Engine {
     if (ctx.sampleRate !== this.pressRate) { this.pressRate = ctx.sampleRate; this.presses.clear(); }
     try { await loadWorklets(ctx); this.worklet = true; } catch { this.worklet = false; }
     this.addTap(ctx);
-    const i = this.s.groove, buf = await this.press(i);
+    void lagOf(ctx.sampleRate).then((n) => (this.lag = n), () => {});
+    const i = this.s.groove, buf = await this.press(i, this.s.tempo);
     const g = GROOVES[i];
     const d = new Deck(ctx, buf, this.cutGain, this.worklet, buf.length / 64, g.swing);
     d.start(this.rate);
@@ -214,6 +258,7 @@ class Engine {
   private ready: { sr: number; noise: AudioBuffer; room: AudioBuffer } | null = null;
   /** Everything slow that does not need a press, done before one. */
   prepare(sampleRate = SR) {
+    if (!this.ready) warmWorklets();
     if (this.ready?.sr !== sampleRate) this.ready = { sr: sampleRate, noise: makeNoise({ sampleRate }), room: impulse({ sampleRate }) };
   }
   private build(ctx: AudioContext) {
@@ -255,10 +300,8 @@ class Engine {
     ns.connect(nb).connect(this.hiss).connect(this.black); ns.start();
     this.whistle = ctx.createOscillator(); this.whistle.connect(this.whistleGain).connect(this.black); this.whistle.start();
 
-    const comp = ctx.createDynamicsCompressor(), lim = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = 0.008; comp.release.value = 0.16;
-    lim.threshold.value = -2; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.06;
-    this.black.connect(comp).connect(lim);
+    const { comp, lim } = levels(ctx);
+    this.black.connect(comp);
     this.out = lim;
     this.mixAn = ctx.createAnalyser(); this.mixAn.fftSize = 2048; this.mixAn.smoothingTimeConstant = 0;
     this.duck = gain(this.onView ? 1 : 0.4); this.master = gain(this.s.muteAll ? 0 : this.s.volume); this.tapeGain = gain(1);
@@ -276,6 +319,19 @@ class Engine {
       n.port.onmessage = ({ data }) => take(data.frame, data.l, data.r);
       this.out.connect(n); n.connect(ctx.destination); // silent; keeps it running
       this.tap = n;
+      // The same again for each part on its own, before the effects.
+      for (const layer of LAYERS) {
+        const p = new AudioWorkletNode(ctx, "tap", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: "explicit" });
+        p.port.onmessage = ({ data }) => {
+          if (this.s.rec.phase === "idle") return;
+          const pcm = new Int16Array(data.l.length * 2);
+          // Half volume, the level each part has in the mix.
+          for (let i = 0; i < data.l.length; i++) { pcm[i * 2] = pcm16(data.l[i] * 0.5); pcm[i * 2 + 1] = pcm16(data.r[i] * 0.5); }
+          this.partChunks[layer].push({ frame: data.frame, pcm });
+        };
+        this.layer[layer].connect(p); p.connect(ctx.destination);
+        this.partTaps.push(p);
+      }
     } else {
       const n = ctx.createScriptProcessor(4096, 2, 2);
       n.onaudioprocess = (e) => take(Math.round((e.playbackTime - e.inputBuffer.duration) * ctx.sampleRate), e.inputBuffer.getChannelData(0).slice(), e.inputBuffer.getChannelData(1).slice());
@@ -387,6 +443,7 @@ class Engine {
     const next = this.pending && d === this.pending.deck ? this.pending : null;
     const grid = next?.grid ?? this.s.grid, track = next ? next.track : this.s.track;
     const col = ((step % 16) + 16) % 16, song = this.song(step), gi = next?.groove ?? this.s.groove;
+    if (this.s.click && col % 4 === 0 && (!track || track.bpm)) this.tick(t, col === 0);
     const drums = this.s.beat && (!track || track.bpm);
     if (drums) VOICES.forEach((voice, r) => {
       const v = grid[r * 16 + col];
@@ -409,6 +466,17 @@ class Engine {
       for (const q of p.pts) if (Math.floor(q.s) === rel) { const at = t + (q.s - rel) * dur; lead.pitch(this.waveHz(q.y, gi), at); lead.cut(this.waveCut(q.x), at); }
       if (Math.floor(p.len) === rel) { lead.stop(t + (p.len - rel) * dur); this.pathLeads.delete(p.id); }
     }
+  }
+
+  private lastTick = 0;
+  /** The metronome. It joins after the tape, so it is heard and never recorded. */
+  private tick(t: number, one: boolean) {
+    if (Math.abs(t - this.lastTick) < 0.1) return;
+    this.lastTick = t;
+    const ctx = this.ctx!, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "square"; o.frequency.value = one ? 1760 : 1175;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.001); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.045);
+    o.connect(g).connect(this.duck); o.start(t); o.stop(t + 0.05); o.onended = () => g.disconnect();
   }
 
   /** After a change of speed, take back what was scheduled at the old speed. */
@@ -597,17 +665,18 @@ class Engine {
   mute(l: Layer) { this.set({ mutes: { ...this.s.mutes, [l]: !this.s.mutes[l] } }); this.layer[l]?.gain.setTargetAtTime(this.s.mutes[l] ? 0 : 1, this.ctx!.currentTime, RAMP); }
 
   /* ---------- changing the record ---------- */
-  private waiting: { buffer: AudioBuffer; groove: number; track: State["track"] } | null = null;
+  private waiting: { buffer: AudioBuffer; groove: number; track: State["track"]; tempo: number | null; same?: boolean } | null = null;
   private pullId = 0;
   async pull(i: number) {
     this.touch("crates");
     const id = ++this.pullId;
-    this.set({ pulling: i });
+    clearTimeout(this.retimer);
+    this.set({ pulling: i, asked: null });
     if (!this.ctx) this.power();
     const buffer = await this.press(i);
     await this.booting;
     if (id !== this.pullId) return;
-    this.waiting = { buffer, groove: i, track: null };
+    this.waiting = { buffer, groove: i, track: null, tempo: null };
     this.commit();
   }
   /** Hand over at the next bar line, through a short crossfade. */
@@ -616,12 +685,12 @@ class Engine {
     if (!w || !ctx || !old) return;
     if (old.held) return; // not out from under someone's hand
     if (this.pending) { window.setTimeout(() => this.commit(), 60); return; }
-    const g = GROOVES[w.groove], swing = w.track ? 0.5 : g.swing;
+    const g = GROOVES[w.groove], baked = w.track ? 0.5 : g.swing, swing = w.same ? this.s.swing : baked;
     const stopped = this.s.braked || ctx.state !== "running" || Math.abs(old.motorAt(ctx.currentTime) - this.rate) > 0.004;
     if (stopped && !this.s.braked && ctx.state === "running") { window.setTimeout(() => this.commit(), 60); return; }
     this.waiting = null;
-    const grid = this.s.edited && this.s.keepBeat ? null : gridOf(g);
-    const next = new Deck(ctx, w.buffer, this.cutGain, this.worklet, w.track ? loopLength(g.bpm, ctx.sampleRate) / 64 : w.buffer.length / 64, swing);
+    const grid = w.same || (this.s.edited && this.s.keepBeat) ? null : gridOf(g);
+    const next = new Deck(ctx, w.buffer, this.cutGain, this.worklet, w.track ? loopLength(g.bpm, ctx.sampleRate) / 64 : w.buffer.length / 64, baked);
     const LEAD = 0.06;
     let at: number, song = 0;
     if (stopped) { at = ctx.currentTime + LEAD + 0.02; }
@@ -635,7 +704,7 @@ class Engine {
     old.gain.gain.setValueAtTime(1, at - LEAD); old.gain.gain.linearRampToValueAtTime(0, at + LEAD);
     next.cue(this.rate, at, LEAD);
     if (this.s.braked) next.setMotor(0);
-    this.pending = { deck: next, at, groove: w.groove, grid, swing, song, track: w.track };
+    this.pending = { deck: next, at, groove: w.groove, grid, swing, song, track: w.track, tempo: w.tempo };
     this.usingNext = false;
     this.queue.push({ t: at, kind: "groove" });
     if (this.s.braked) this.resume();
@@ -646,8 +715,8 @@ class Engine {
     if (!this.usingNext) { this.nextStep = 0; }
     this.usingNext = false; this.pending = null; this.deck = p.deck; this.songBase = p.song;
     this.light.colors = GROOVES[p.groove].light;
-    this.set({ groove: p.groove, swing: p.swing, track: p.track, pulling: null, ...(p.grid ? { grid: p.grid, edited: false } : {}), beat: p.track ? this.s.beat : true,
-      say: p.track ? `Playing ${p.track.name}` : `Now playing ${GROOVES[p.groove].name}` });
+    this.set({ groove: p.groove, swing: p.swing, track: p.track, tempo: p.tempo, asked: null, pulling: null, ...(p.grid ? { grid: p.grid, edited: false } : {}), beat: p.track ? this.s.beat : true,
+      say: p.track ? `Playing ${p.track.name}` : p.groove === this.s.groove && !this.s.track ? `${Math.round((p.tempo ?? GROOVES[p.groove].bpm) * this.rate)} beats a minute` : `Now playing ${GROOVES[p.groove].name}` });
     this.setEcho();
     if (this.s.station === "lines") this.warmStrings();
   }
@@ -663,7 +732,7 @@ class Engine {
       for (let c = 0; c < ch; c++) buffer.copyToChannel(all.getChannelData(c).subarray(0, n), c);
       await this.booting;
       this.touch("vinyl");
-      this.waiting = { buffer, groove: this.s.groove, track: { name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), bpm: null } };
+      this.waiting = { buffer, groove: this.s.groove, track: { name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), bpm: null }, tempo: null };
       this.commit();
     } catch { this.set({ trackError: "That file would not play. Try MP3 or WAV." }); }
   }
@@ -716,37 +785,81 @@ class Engine {
     if (rec.phase === "armed") { this.tapOn(false); this.set({ rec: { ...rec, phase: "idle" }, say: "Recording cancelled" }); return; }
     if (rec.phase === "rolling") { const t1 = Math.min(rec.t1, this.nextBar()); this.set({ rec: { ...rec, t1 } }); return; }
     this.stopTape();
-    this.chunks = []; this.used = new Set();
+    // A new record or tempo on its way in goes first, so a take never changes halfway.
+    if (this.s.asked !== null || this.s.pulling !== null || this.waiting || this.pending) {
+      this.set({ rec: { ...rec, phase: "armed", t0: Infinity, t1: Infinity }, say: "Recording from the next bar after the change" });
+      const wait = window.setInterval(() => {
+        if (this.s.rec.phase !== "armed" || this.s.rec.t0 !== Infinity) return clearInterval(wait);
+        if (this.s.asked !== null || this.s.pulling !== null || this.waiting || this.pending) return;
+        clearInterval(wait); this.arm();
+      }, 40);
+      return;
+    }
+    this.arm();
+  }
+  private arm() {
+    const { rec } = this.s;
+    this.chunks = []; this.used = new Set(); for (const l of LAYERS) this.partChunks[l] = [];
     const t0 = this.nextBar(0.35), t1 = t0 + rec.bars * 16 * this.stepDur;
     this.tapOn(true);
     this.set({ rec: { ...rec, phase: "armed", t0, t1 }, say: `Recording ${rec.bars} bars from the next bar` });
   }
   used = new Set<StationId>();
-  private tapOn(v: boolean) { if (this.tap instanceof AudioWorkletNode) this.tap.port.postMessage(v); }
+  private tapOn(v: boolean) { if (this.tap instanceof AudioWorkletNode) this.tap.port.postMessage(v); this.partTaps.forEach((p) => p.port.postMessage(v)); }
   private checkRec() {
     const { rec } = this.s, now = this.ctx!.currentTime;
     if (rec.phase === "armed" && now >= rec.t0) this.set({ rec: { ...rec, phase: "rolling" } });
     if (rec.phase === "rolling") {
       this.used.add(this.s.station);
       const last = this.chunks[this.chunks.length - 1];
-      if (last && (last.frame + last.l.length) / this.ctx!.sampleRate >= rec.t1) this.finish();
+      if (last && (last.frame + last.l.length) / this.ctx!.sampleRate >= rec.t1 && !this.closing) this.closing = window.setTimeout(() => { this.closing = 0; if (this.s.rec.phase === "rolling") this.finish(); }, 90); // the parts arrive on their own lines
     }
+  }
+  private closing = 0;
+  /** How late the mix leaves the levellers, in frames. A take is moved back by it, so it starts on the beat with its parts. */
+  private lag = 0;
+  /** The notes as they stand, with the key they are heard in. */
+  midi() {
+    const { track } = this.s, k = keyAt(this.groove, this.rate);
+    return makeMidi({ groove: this.groove, bpm: this.bpm, shift: k.shift, swing: this.s.swing, grid: this.s.grid, lines: this.s.lines, paths: this.s.paths, string: (i, bar) => this.stringMidi(i, bar), own: !!track });
+  }
+  /** Everything for a music program in one file. */
+  pack() {
+    const t = this.s.take, p = t?.pack;
+    if (!t || !p) return null;
+    const NAME: Record<Layer, string> = { record: "record", drums: "drums", lines: "strings", waves: "melody" }, enc = new TextEncoder();
+    const parts = LAYERS.flatMap((l) => (p.parts[l] ? [{ name: `${NAME[l]}.wav`, data: wavBytes(p.parts[l]!, t.sr) }] : []));
+    const facts = [t.name, "", `Tempo: ${+p.bpm.toFixed(2)} BPM`, p.key && `Key: ${p.key}`, `Length: ${p.bars} bars of 4/4`, `Audio: WAV, 16 bit, ${t.sr / 1000} kHz`, "", "mix.wav is what you heard.", "The other WAV files are the parts alone, without echo or reverb. Start them together and they line up.", "notes.mid is four bars of the notes."].filter((x) => x !== null);
+    return zip([{ name: "mix.wav", data: encodeWav(t) }, ...parts, { name: "notes.mid", data: p.midi }, { name: "about.txt", data: enc.encode(facts.join("\r\n")) }]);
   }
   private finish() {
     const { rec } = this.s, sr = this.ctx!.sampleRate, a = Math.round(rec.t0 * sr), n = Math.max(1, Math.round((rec.t1 - rec.t0) * sr));
     const l = new Float32Array(n), r = new Float32Array(n);
     for (const c of this.chunks) {
-      const off = c.frame - a, from = Math.max(0, -off), to = Math.min(c.l.length, n - off);
+      const off = c.frame - a - this.lag, from = Math.max(0, -off), to = Math.min(c.l.length, n - off);
       if (to > from) { l.set(c.l.subarray(from, to), off + from); r.set(c.r.subarray(from, to), off + from); }
     }
     const f = Math.floor(sr * 0.005);
     for (let i = 0; i < f; i++) { const g = i / f; l[i] *= g; r[i] *= g; l[n - 1 - i] *= g; r[n - 1 - i] *= g; }
     this.chunks = []; this.tapOn(false);
+    const parts: Partial<Record<Layer, Int16Array<ArrayBuffer>>> = {};
+    if (this.partTaps.length) for (const layer of LAYERS) {
+      const out = new Int16Array(n * 2);
+      let loud = 0;
+      for (const c of this.partChunks[layer]) {
+        const off = c.frame - a, from = Math.max(0, -off), to = Math.min(c.pcm.length / 2, n - off);
+        if (to > from) { const bit = c.pcm.subarray(from * 2, to * 2); out.set(bit, (off + from) * 2); for (let i = 0; i < bit.length; i += 8) loud = Math.max(loud, Math.abs(bit[i])); }
+      }
+      this.partChunks[layer] = [];
+      if (loud > 30) parts[layer] = out; // a silent part is left out
+    }
+    const key = keyAt(this.groove, this.rate), bars = Math.round((rec.t1 - rec.t0) / (this.stepDur * 16));
+    const pack = { bpm: this.bpm, key: this.s.track ? null : key.name + (Math.abs(key.cents) > 2 ? `, ${Math.abs(key.cents)} cents ${key.cents > 0 ? "sharp" : "flat"}` : ""), bars, midi: this.midi(), parts };
     const NAMES: Partial<Record<StationId, string>> = { vinyl: "Scratched", drums: "Hands On", lines: "Strung", waves: "Drawn", tempo: "In the Dark", india: "Tuned In" };
     const how = [...this.used].map((u) => NAMES[u]).filter(Boolean).pop() ?? "Untouched";
     const name = `${this.s.track?.name ?? this.groove.name}, ${how}`.slice(0, 28);
     this.touch("tape"); this.tapePos = 0;
-    this.set({ take: { l, r, sr, seconds: n / sr, name, peaks: findPeaks(l, r, 220), file: this.groove.name }, rec: { ...rec, phase: "idle" }, station: "tape", say: `Recorded ${Math.round(n / sr)} seconds` });
+    this.set({ take: { l, r, sr, seconds: n / sr, name, peaks: findPeaks(l, r, 220), file: this.groove.name, ...(this.partTaps.length ? { pack } : {}) }, rec: { ...rec, phase: "idle" }, station: "tape", say: `Recorded ${Math.round(n / sr)} seconds` });
   }
   playTape() {
     const { take } = this.s, ctx = this.ctx;
@@ -781,7 +894,7 @@ class Engine {
     this.tapePos = Math.max(0, Math.min(take.seconds, this.tapePos + seconds));
     if (this.on && Math.abs(seconds) > 0.01) this.knock(3800, Math.min(0.12, Math.abs(seconds) * 0.4), 0.03);
   }
-  wav() { return this.s.take ? encodeWav(this.s.take) : null; }
+  wav() { return this.s.take ? new Blob([encodeWav(this.s.take)], { type: "audio/wav" }) : null; }
 
   go(station: StationId) {
     if (station === this.s.station) return;

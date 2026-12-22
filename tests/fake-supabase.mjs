@@ -1,0 +1,81 @@
+// A stand-in for Supabase and Google on this computer: the real account rules, on a throwaway database.
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import { createServer } from "node:http";
+import { PGlite } from "@electric-sql/pglite";
+
+const AUTH = `
+create role anon; create role authenticated;
+create schema auth; grant usage on schema auth to anon, authenticated;
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_app_meta_data jsonb);
+create table auth.identities (user_id uuid references auth.users on delete cascade, provider text, identity_data jsonb);
+create table auth.sessions (id uuid primary key, user_id uuid references auth.users on delete cascade);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;`;
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+
+export async function fake({ port = 0, owner = "owner@example.com", life = 3600 } = {}) {
+  const db = new PGlite(), dir = new URL("../supabase/migrations/", import.meta.url);
+  await db.exec(AUTH);
+  for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
+  await db.query("insert into private.owners values ($1)", [owner]);
+  /** `next` is who Google says is signing in. */
+  const state = { on: true, life, next: { email: "asha@example.com", name: "Asha Rao" }, calls: [] }, codes = new Map(), refresh = new Map(), tokens = new Map();
+  let line = Promise.resolve();
+  const as = (id, sql, params) => (line = line.catch(() => {}).then(async () => {
+    await db.exec(`select set_config('request.jwt.claim.sub', '${id ?? ""}', false); set role ${id ? "authenticated" : "anon"}`);
+    try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); }
+  }));
+  const session = async (user, sid = randomUUID()) => {
+    const access_token = `${b64({ alg: "none" })}.${b64({ sub: user.id, exp: Math.floor(Date.now() / 1000) + state.life, user_metadata: { full_name: user.name } })}.${randomBytes(8).toString("hex")}`, refresh_token = randomBytes(12).toString("hex");
+    await db.query("insert into auth.sessions values ($1, $2) on conflict do nothing", [sid, user.id]);
+    tokens.set(access_token, { user, sid, until: Date.now() + state.life * 1000 }); refresh.set(refresh_token, { user, sid });
+    return { access_token, refresh_token };
+  };
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, "http://x"), p = url.searchParams;
+    let raw = ""; for await (const c of req) raw += c;
+    const body = raw ? JSON.parse(raw) : {}, send = (s, b) => { res.writeHead(s, { "content-type": "application/json" }).end(b === undefined ? "" : JSON.stringify(b)); };
+    state.calls.push(`${req.method} ${url.pathname}`);
+    try {
+      if (url.pathname === "/auth/v1/settings") return send(200, { external: { google: state.on } });
+      if (url.pathname === "/auth/v1/authorize") { // Google says yes at once
+        const code = randomUUID(); codes.set(code, { challenge: p.get("code_challenge"), who: state.next });
+        res.writeHead(302, { location: `${p.get("redirect_to")}?code=${code}` }).end(); return;
+      }
+      if (url.pathname === "/auth/v1/token" && p.get("grant_type") === "pkce") {
+        const c = codes.get(body.auth_code); codes.delete(body.auth_code);
+        if (!c || createHash("sha256").update(body.code_verifier ?? "").digest("base64url") !== c.challenge) return send(400, { error: "bad" });
+        let [u] = (await db.query("select id, email from auth.users where email = $1", [c.who.email])).rows;
+        if (!u) {
+          [u] = (await db.query("insert into auth.users (email, raw_app_meta_data) values ($1, $2) returning id, email", [c.who.email, { provider: "google" }])).rows;
+          await db.query("insert into auth.identities values ($1, 'google', $2)", [u.id, { email: u.email, email_verified: true }]);
+        }
+        return send(200, await session({ ...u, name: c.who.name }));
+      }
+      if (url.pathname === "/auth/v1/token") {
+        const r = refresh.get(body.refresh_token); refresh.delete(body.refresh_token); // works once
+        if (!r || !(await db.query("select 1 from auth.sessions where id = $1", [r.sid])).rows.length) return send(400, { error: "bad" });
+        return send(200, await session(r.user, r.sid));
+      }
+      const t = tokens.get((req.headers.authorization ?? "").replace("Bearer ", "")), id = t && t.until > Date.now() ? t.user.id : null;
+      if (req.headers.authorization && !id) return send(401, { message: "JWT" });
+      if (url.pathname === "/auth/v1/logout") { await db.query("delete from auth.sessions where id = $1", [t?.sid]); return send(204); }
+      const eq = (k) => (p.get(k) ?? "").replace("eq.", "");
+      if (url.pathname === "/rest/v1/rpc/me") return send(200, (await as(id, "select public.me() as m"))[0].m);
+      if (url.pathname === "/rest/v1/rpc/people") return send(200, await as(id, "select * from public.people($1)", [body.find]));
+      if (url.pathname === "/rest/v1/rpc/set_blocked") return send(200, (await as(id, "select public.set_blocked($1, $2) as ok", [body.person, body.on_]))[0].ok);
+      if (url.pathname === "/rest/v1/rpc/delete_me") { await as(id, "select public.delete_me()"); return send(204); }
+      if (url.pathname === "/rest/v1/profiles") { const k = Object.keys(body); return send(200, await as(id, `update public.profiles set ${k.map((x, i) => `"${x}" = $${i + 2}`)} where id = $1 returning *`, [eq("id"), ...k.map((x) => body[x])])); }
+      if (url.pathname === "/rest/v1/beats") {
+        if (req.method === "GET") return send(200, await as(id, "select id, name, recipe, created_at from public.beats order by created_at desc"));
+        if (req.method === "DELETE") { await as(id, "delete from public.beats where id = $1", [eq("id")]); return send(204); }
+        return send(201, await as(id, "insert into public.beats (name, recipe) values ($1, $2) returning id, name, recipe, created_at", [body.name, body.recipe]));
+      }
+      send(404, {});
+    } catch (e) { send(/permission|security|not_|blocked/.test(e.message) ? 403 : 400, { message: e.message }); }
+  });
+  await new Promise((r) => server.listen(port, "127.0.0.1", r));
+  return { url: `http://127.0.0.1:${server.address().port}`, state, db, close: async () => { server.closeAllConnections(); server.close(); if (!db.closed) await db.close(); } };
+}
+// `node tests/fake-supabase.mjs 54329` keeps one running to click through by hand.
+if (process.argv[1]?.endsWith("fake-supabase.mjs")) console.log(`Set SUPABASE_URL=${(await fake({ port: Number(process.argv[2] ?? 54329), owner: process.argv[3] ?? "owner@example.com" })).url}`);

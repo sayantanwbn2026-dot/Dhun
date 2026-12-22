@@ -21,6 +21,7 @@
   .hero > :is(.nav, .grid-layer) { display: none; }
   .color-field { width: 62%; mask-image: linear-gradient(to right, #000, transparent); -webkit-mask-image: linear-gradient(to right, #000, transparent); }
 
+  .hero > .sign { grid-area: logo; position: relative; inset: auto; transform: none; justify-self: end; align-self: center; }
   .hero > .logo { justify-self: start; align-self: center; font-size: 1.875rem; }
   .hero > .logo::after { content: ""; position: absolute; inset: -0.45rem -0.75rem -0.45rem 0; } /* 44px target */
 
@@ -78,7 +79,7 @@
 /* ---------- product poster: stacked on phones and portrait tablets ---------- */
 @media (max-width: 539px), (orientation: portrait) and (max-width: 1366px) {
   .flood { min-height: 0; grid-template: auto auto auto / minmax(0, 1fr); }
-  .flood-bar { grid-template-columns: 1fr auto; padding-top: var(--s4); }
+  .flood-bar { grid-template-columns: 1fr auto auto; padding-top: var(--s4); }
   .flood-bar nav { padding-left: 0; gap: var(--s4); }
   .flood-bar :is(nav a, .flood-logo) { min-height: 2.75rem; display: inline-flex; align-items: center; }
   /* sleeve plus the showing part of the record runs margin to margin */
@@ -271,3 +272,8 @@
 @media (hover: none) and (orientation: landscape) and (min-width: 1024px) {
   .plan-row { min-height: 3.25rem; }
 }
+
+/* the product page's corner: the button stays, the links that are also in the footer go */
+@media (max-width: 599px) { .flood-bar nav a:not(:last-child) { display: none; } }
+/* a narrow last column: smaller prices rather than broken lines */
+@media (orientation: landscape) and (min-width: 1024px) and (max-width: 1199px) { .plan-row { font-size: var(--t-ui); } }

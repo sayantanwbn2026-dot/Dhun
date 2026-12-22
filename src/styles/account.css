@@ -1,0 +1,44 @@
+/*
+  ACCOUNT
+  Signing in, finishing, and your own page. They sit in the same right-hand
+  half as an order, so the shop always answers you from the same place.
+*/
+.ac { display: grid; gap: var(--s6); max-width: 34rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.ac :is(p, h1, h2, ul, ol, dl, dd) { margin: 0; } .ac :is(ul, ol) { padding: 0; list-style: none; }
+.ac button.link { justify-self: start; min-height: 2.75rem; padding: 0; border: 0; background: none; text-align: left; }
+.ac-problem { padding: 14px 16px; border: 1px solid var(--peach); color: var(--peach); }
+.ac-google { width: 100%; }
+.ac .ac-list { display: grid; gap: var(--s2); padding-left: 1.1em; list-style: square; color: var(--muted); } .ac-list li::marker { color: var(--signal); }
+.ac-foot { font-size: var(--t-data); }
+
+.ac-steps { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); color: var(--muted); } .ac-steps li { display: flex; align-items: center; gap: var(--s2); }
+.ac-steps i { width: 12px; height: 12px; border: 1px solid var(--muted); } .ac-steps [data-done] i { border-color: var(--signal); background: var(--signal); } .ac-steps [aria-current] { color: var(--paper); } .ac-steps [aria-current] i { border-color: var(--signal); }
+
+.ac-form { display: grid; } .ac-form .co-field { height: 62px; } .ac-form .btn { margin-top: var(--s4); } .ac-form button.link { margin-top: var(--s2); }
+.ac-form > .co-field:first-child { margin-top: 0; }
+.ac-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+.ac-pick .pick, .ac-pick .pick > button { display: block; width: 100%; height: 100%; } .ac-pick .pick > button { padding: 20px 34px 0 13px; font-size: 1rem; } .ac-pick .pick > button > span { display: block; }
+.ac-pick .pick::after { content: ""; position: absolute; right: 14px; top: 34px; width: 8px; height: 8px; margin-top: -5px; border: solid var(--paper); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); pointer-events: none; }
+.ac-pick .pick:has(> button:focus-visible) { box-shadow: none; } .ac-pick .pick-list { left: -1px; min-width: calc(100% + 2px); max-width: calc(100vw - 40px); top: calc(100% + 4px); } .ac-pick .pick-list > span { overflow: hidden; }
+.ac-phone { display: grid; grid-template-columns: auto minmax(0, 1fr); } .ac-phone > span { padding: 27px 0 0 13px; line-height: 1.4; color: var(--muted); } .ac-phone input { padding-left: 8px; }
+
+.ac-owner { padding: 14px 16px; border: 1px solid var(--signal); }
+.ac-part { display: grid; gap: var(--s3); padding-top: var(--s4); border-top: 1px solid var(--rule-soft); } .ac-part h2 { font-size: var(--t-ui); font-weight: 600; letter-spacing: -0.02em; }
+.ac-none { display: grid; gap: var(--s3); justify-items: start; }
+.ac-rows li { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); border-bottom: 1px solid var(--rule-soft); } .ac-rows li:last-child { border: 0; }
+.ac-rows a { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--s4); padding: var(--s3) 0; text-decoration: none; } .ac-rows a:hover b { color: var(--signal); }
+.ac-rows b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; } .ac-rows span { grid-row: 2; color: var(--muted); font-size: var(--t-data); } .ac-rows em { font-style: normal; text-align: right; grid-row: 1 / 3; grid-column: 2; align-self: center; }
+.ac-rows .link .sr-only { font-size: inherit; }
+.ac-facts > div { display: flex; justify-content: space-between; gap: var(--s4); min-height: 2.5rem; align-items: center; border-bottom: 1px solid var(--rule-soft); } .ac-facts dt { color: var(--muted); } .ac-facts dd { text-align: right; overflow-wrap: anywhere; }
+.ac-leave .btn { min-height: 3rem; } .ac-sure { display: grid; justify-items: start; } .ac-sure .link:first-of-type { color: var(--peach); }
+@media (max-width: 599px) { .ac-two { grid-template-columns: 1fr; } .ac-rows a { grid-template-columns: 1fr; } .ac-rows em { grid-area: auto; text-align: left; } }
+
+/* ---------- a page of plain words ---------- */
+.doc { max-width: 64rem; margin: 0 auto; padding: 0 var(--margin) var(--section); } .doc > header { display: flex; align-items: center; height: 5.25rem; }
+.doc .head { padding: var(--s12) 0 var(--block); } .doc section { display: grid; grid-template-columns: 1fr 1.6fr; gap: var(--s4) var(--s8); padding: var(--s8) 0; border-top: 1px solid var(--rule-soft); } .doc p { margin: 0 0 var(--s3); color: var(--muted); text-wrap: pretty; } .doc p:last-child { margin: 0; }
+@media (max-width: 767px) { .doc section { grid-template-columns: 1fr; } }
+
+/* ---------- the owner's customer list ---------- */
+.desk-tabs { display: flex; gap: var(--s6); margin-bottom: var(--s6); border-bottom: 1px solid var(--rule-soft); } .desk-tabs button { min-height: 2.75rem; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); } .desk-tabs [aria-pressed="true"] { color: var(--signal); border-color: var(--signal); }
+.desk-person { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 11rem; gap: var(--s1) var(--s6); align-items: center; padding: var(--s4) 0; border-top: 1px solid var(--rule-soft); } .desk-person > div { min-width: 0; overflow-wrap: anywhere; } .desk-person small { display: block; font-size: var(--t-data); color: var(--muted); } .desk-person > :last-child { justify-self: end; } .desk-person button { min-height: 44px; padding: 0; border: 0; background: none; }
+@media (max-width: 639px) { .desk-person { grid-template-columns: 1fr; } .desk-person > :last-child { justify-self: start; } }

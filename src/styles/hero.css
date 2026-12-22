@@ -55,6 +55,10 @@
 .nav a { font-size: var(--t-ui); line-height: 2.75rem; letter-spacing: -0.02em; color: var(--paper); text-decoration: none; }
 .nav a:hover { color: var(--signal); }
 
+/* the corner button: the same place on every page */
+.btn.sign { min-height: 2.75rem; padding: 0 var(--s4); }
+.hero > .sign { position: absolute; z-index: 10; right: calc((var(--gutter) + var(--margin)) / 2); top: var(--bar); transform: translateY(-50%); }
+
 /* ---- the word ---- */
 .headline { position: absolute; left: var(--margin); bottom: var(--foot); z-index: 5; margin: 0; pointer-events: none; }
 .less { position: absolute; left: -0.04em; bottom: calc(0.8 * var(--word)); font-weight: 300; font-size: calc(0.5 * var(--word)); line-height: 1; letter-spacing: -0.035em; color: var(--paper); }
@@ -102,7 +106,7 @@
 /* Centred between the last rule and the edge of the screen: the same air on both sides. */
 .plans-mini { --air: calc((var(--gutter) + var(--margin)) / 2); position: absolute; left: calc(var(--x3) + var(--air)); right: var(--air); bottom: var(--foot); z-index: 10; margin-bottom: -0.3rem; }
 .plans-mini .btn { margin-top: var(--s2); min-height: 3.25rem; }
-.plan-row { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 3.25rem; padding: 0; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--paper); font-size: var(--t-body); letter-spacing: -0.02em; text-align: left; text-decoration: none; transition: color var(--fast); }
+.plan-row { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 3.25rem; padding: 0; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--paper); font-size: var(--t-body); letter-spacing: -0.02em; text-align: left; text-decoration: none; transition: color var(--fast); }
 .plan-row:is(:hover, :focus-visible) { color: var(--signal); }
 .plan-row .num::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 1px 1px 12px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; rotate: 45deg; }
 .num { font-variant-numeric: tabular-nums; }

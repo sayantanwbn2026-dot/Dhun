@@ -1,4 +1,4 @@
-import { hz, type Groove, type Voice } from "../data";
+import { STRIKES, bassLine, hz, type Groove, type Voice } from "../data";
 
 /** Offset in samples of step i, with swing. `step` is one straight sixteenth. */
 export const stepPos = (i: number, step: number, swing: number) =>
@@ -148,10 +148,10 @@ export async function press(g: Groove, sr: number): Promise<AudioBuffer> {
     const ch = g.chords[bar % 4], n = ch.length;
     const strike = (type: OscillatorType, steps: number[], level: number, dur: number, soft = 1) =>
       steps.forEach((s, k) => ch.forEach((m, i) => note(type, m, at(bar, s), ((k ? soft : 1) * level) / n, dur, i)));
-    if (g.timbre === "keys") strike("triangle", [0, 7], tri, 2.2, 0.6);
-    if (g.timbre === "stab") strike("sawtooth", [0, 3, 6, 10, 13], saw, 0.22);
-    if (g.timbre === "skank") strike("sawtooth", [2, 6, 10, 14], saw, 0.12);
-    if (g.timbre === "nylon") strike("triangle", [0, 3, 6, 10, 13], tri, 0.5);
+    if (g.timbre === "keys") strike("triangle", STRIKES.keys!, tri, 2.2, 0.6);
+    if (g.timbre === "stab") strike("sawtooth", STRIKES.stab!, saw, 0.22);
+    if (g.timbre === "skank") strike("sawtooth", STRIKES.skank!, saw, 0.12);
+    if (g.timbre === "nylon") strike("triangle", STRIKES.nylon!, tri, 0.5);
     if (g.timbre === "pluck") for (let k = 0; k < 8; k++) note("triangle", ch[k % n] + 12, at(bar, k * 2), tri / 2.6, 0.5, k);
     if (g.timbre === "pad") ch.forEach((m, i) => note("sawtooth", m, at(bar, 0), saw / n, s16 * 16, i, 0.12, true));
     if (g.timbre === "drone") {
@@ -159,21 +159,14 @@ export async function press(g: Groove, sr: number): Promise<AudioBuffer> {
       ch.forEach((m, i) => note("triangle", m, at(bar, 0), 0.4 / n, s16 * 16, i, 0.12, true));
     }
 
-    // Bass sits in MIDI 28 to 39 whatever the chord.
-    let root = Math.min(...ch);
-    while (root > 39) root -= 12;
-    while (root < 28) root += 12;
-    [...g.bass].forEach((c, s) => {
-      if (c === ".") return;
-      const m = root + (c === "5" ? 7 : c === "o" ? 12 : 0), t = at(bar, s);
-      let gap = 1;
-      while (gap < 8 && g.bass[(s + gap) % 16] === ".") gap++;
+    for (const { step: s, gap, midi: m } of bassLine(g, bar)) {
+      const t = at(bar, s);
       const dur = Math.min(0.9, s16 * gap * 0.95 + 0.05);
       for (const [type, level] of [["triangle", 0.42], ["sine", 0.25]] as const) {
         const o = ctx.createOscillator(), e = env(ctx, ctx.destination, t, level, dur, 0.005);
         o.type = type; o.frequency.value = hz(m); o.connect(e); o.start(t); o.stop(t + dur + 0.03);
       }
-    });
+    }
 
     // The voice: a short "ah" that gives a scratch something bright to grab.
     for (const [s, m] of [[4, ch[n - 1]], [11, ch[1]]] as const) {

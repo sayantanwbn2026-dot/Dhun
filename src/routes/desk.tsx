@@ -5,15 +5,17 @@ import { send } from "@/shop/api";
 import { planOf } from "@/shop/money";
 import type { deskList } from "@/server/orders.server";
 import type { five } from "@/server/measure.server";
+import type { Person } from "@/routes/api/desk/people";
+import { countryOf } from "@/lib/countries";
 
 export const Route = createFileRoute("/desk")({
   head: () => ({ meta: [{ title: `Desk | ${SHOP.brand}` }, { name: "robots", content: "noindex" }] }),
   component: Desk,
 });
-type Data = { who: string; method: string | null; orders: Awaited<ReturnType<typeof deskList>>; five: Awaited<ReturnType<typeof five>> };
+type Data = { who: string; owner: boolean; method: string | null; orders: Awaited<ReturnType<typeof deskList>>; five: Awaited<ReturnType<typeof five>> };
 
 function Desk() {
-  const [data, setData] = useState<Data | null>(null), [state, setState] = useState<"look" | "login" | "sent" | "enter" | "in">("look"), [find, setFind] = useState(""), [said, setSaid] = useState("");
+  const [data, setData] = useState<Data | null>(null), [state, setState] = useState<"look" | "login" | "sent" | "enter" | "in">("look"), [find, setFind] = useState(""), [said, setSaid] = useState(""), [tab, setTab] = useState<"orders" | "people">("orders");
   const load = useCallback(async (term: string) => {
     const r = await fetch(`/api/desk?find=${encodeURIComponent(term)}`).catch(() => null);
     if (!r) return setSaid("We couldn't reach the shop. Try again.");
@@ -33,6 +35,7 @@ function Desk() {
       {state === "sent" ? <p>If that address is on the staff list, a sign-in link is on its way.</p> : state === "enter" ? <button className="btn" onClick={() => void login({ link: location.hash.slice(7) }, "in")}>Sign in</button> : state === "login" ? (
         <form className="desk-acts" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void login({ email: String(new FormData(e.currentTarget).get("email")) }, "sent"); }}>
           <div className="co-field"><label htmlFor="staff">Staff email</label><input id="staff" name="email" type="email" autoComplete="email" required /></div><button className="btn">Send a link</button></form>) : null}
+      {state === "login" && <p className="desk-more"><a className="link" href="/api/auth/google?next=/desk">I own this shop. Sign in with Google</a></p>}
       <p className="co-err" role="alert">{said}</p>
     </main>
   );
@@ -40,6 +43,8 @@ function Desk() {
   return (
     <main className="desk">
       <header><h1 className="title">{SHOP.brand} desk</h1><p className="quiet">{data.who}</p></header>
+      {data.owner && <nav className="desk-tabs" aria-label="Desk"><button type="button" aria-pressed={tab === "orders"} onClick={() => setTab("orders")}>Orders</button><button type="button" aria-pressed={tab === "people"} onClick={() => setTab("people")}>Customers</button></nav>}
+      {data.owner && tab === "people" ? <People /> : <>
       <dl className="desk-five" aria-label="Last 30 days">
         <div><dt>Opened checkout</dt><dd>{f.opened}</dd></div><div><dt>Of those, paid</dt><dd>{share(f.paid, f.opened)}</dd></div>
         <div><dt>Typical time to pay</dt><dd>{f.seconds === null ? "None yet" : `${f.seconds} s`}</dd></div><div><dt>Paid by wallet</dt><dd>{share(f.wallet, f.paid)}</dd></div>
@@ -50,7 +55,37 @@ function Desk() {
       <h2 className="title" style={{ padding: "2rem 0 1rem" }}>{find ? "Found" : "Waiting"}: {data.orders.length}</h2>
       {!data.orders.length && <p className="quiet">{find ? "No order has that number or email." : "Nothing is waiting. New paid orders show up here."}</p>}
       {data.orders.map((o) => <Order key={o.id} o={o} method={data.method} done={() => load(find)} />)}
+      </>}
     </main>
+  );
+}
+/** Everyone with an account. Only the owner's own Google sign-in gets an answer here. */
+function People() {
+  const [list, setList] = useState<{ people: Person[]; you: string } | null>(null), [said, setSaid] = useState(""), [find, setFind] = useState(""), [sure, setSure] = useState("");
+  const load = useCallback(async (term: string) => {
+    const r = await fetch(`/api/desk/people?find=${encodeURIComponent(term)}`).catch(() => null);
+    if (r?.ok) { setList(await r.json()); setSaid(""); } else setSaid("The customer list didn't load. Try again.");
+  }, []);
+  useEffect(() => { void load(""); }, [load]);
+  const block = async (p: Person) => {
+    const r = await send("/api/desk/people", { id: p.id, blocked: !p.blocked }).catch(() => null);
+    setSure(""); if (r?.status === 200) await load(find); else setSaid("That didn't go through. Try again.");
+  };
+  return (
+    <>
+      <form className="desk-acts" onSubmit={(e) => { e.preventDefault(); void load(find); }}>
+        <div className="co-field"><label htmlFor="who">Name, email, phone or city</label><input id="who" value={find} onChange={(e) => setFind(e.target.value)} /></div><button className="btn btn-line">Find</button></form>
+      <p className="co-err" role="alert">{said}</p>
+      {list && !list.people.length && <p className="quiet">{find ? "Nobody matches that." : "Nobody has made an account yet."}</p>}
+      {list?.people.map((p) => (
+        <article className="desk-person" key={p.id}>
+          <div><b>{p.name ?? "Hasn't finished signing up"}</b><small>{p.email}</small></div>
+          <div>{p.phone ?? ""}<small>{[p.city, countryOf(p.country)?.name].filter(Boolean).join(", ")}{p.city ? ". " : ""}Joined {new Date(p.created_at).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" })}</small></div>
+          {p.id === list.you ? <span className="quiet">You</span> : p.blocked ? <button type="button" className="link" onClick={() => void block(p)}>Blocked. Let back in</button>
+            : sure === p.id ? <button type="button" className="link desk-late" onClick={() => void block(p)}>Yes, block and sign out</button> : <button type="button" className="link" onClick={() => setSure(p.id)}>Block</button>}
+        </article>
+      ))}
+    </>
   );
 }
 function Order({ o, method, done }: { o: Data["orders"][number]; method: string | null; done: () => Promise<void> }) {

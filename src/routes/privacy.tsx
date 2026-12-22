@@ -1,0 +1,26 @@
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { CONFIG, SHOP } from "@/config";
+import { fill } from "@/shop/money";
+
+// Describes what this software does. Have it read by someone who knows the law where the business is, then set links.privacy in src/config.ts.
+export const Route = createFileRoute("/privacy")({
+  head: () => ({ meta: [{ title: `What we keep and why | ${CONFIG.brand}` }, { name: "description", content: `The personal details ${CONFIG.brand} stores, what each is for, and how to remove them.` }] }),
+  component: Privacy,
+});
+const PARTS: [string, string[]][] = [
+  ["When you buy", ["Your email address, the plan, the price and the country your connection comes from. We need these to deliver the plan, answer you and send money back.", "If your plan is switched on by hand, the email of your Spotify account. We never ask for your Spotify password.", "Your card number goes straight to the payment company. It never reaches us."]],
+  ["When you make an account", ["Your name and email address from Google. We don't get your Google password, contacts or files.", "Your country, city and phone number, which you type yourself. We use the phone number only when something about an order needs a call or a message.", "Beats you choose to save on Side B."]],
+  ["Who can see it", ["You, and the people who run this shop. Only the shop's owner can see phone numbers.", "Accounts are stored with Supabase, in Mumbai, India. Google handles signing in. A payment company handles paying.", "We don't sell your details or show adverts."]],
+  ["Cookies", ["Cookies that keep you signed in, and nothing else. There are no advertising or tracking cookies.", "We count visits to checkout without cookies or anything that points to you."]],
+  ["How long, and how to remove it", ["Your account stays until you delete it. The button is at the bottom of your account page, and it works at once.", "We keep records of paid orders after that. Orders that were never paid are removed after 30 days."]],
+];
+function Privacy() {
+  return (
+    <main className="doc">
+      <header><Link className="flood-logo" to="/">{CONFIG.brand}</Link></header>
+      <h1 className="head">What we keep and why</h1>
+      {PARTS.map(([h, lines]) => <section key={h}><h2 className="title">{h}</h2><div>{lines.map((l) => <p key={l}>{l}</p>)}</div></section>)}
+      <section><h2 className="title">Ask us</h2><div><p>{fill(SHOP.legalName, "business name")} runs this shop. Write to {fill(SHOP.support.channel, "support contact")} to see, correct or remove what we hold about you.</p></div></section>
+    </main>
+  );
+}

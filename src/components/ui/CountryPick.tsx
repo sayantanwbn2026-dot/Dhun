@@ -1,20 +1,22 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { REGIONS } from "@/lib/pricing";
 
-const LIST = [...REGIONS].sort((a, b) => a.name.localeCompare(b.name));
+const PRICED = [...REGIONS].sort((a, b) => a.name.localeCompare(b.name));
 const ROW = 44;
-const clamp = (i: number) => Math.max(0, Math.min(LIST.length - 1, i));
 
 /**
  * The country list. Focus stays on the button the whole time, and the list
  * answers to the same keys as a system one: arrows, Home, End, letters, Enter, Escape.
  */
-export function CountryPick({ value, onChange, label, labelledBy, className = "" }: {
+export function CountryPick({ value, onChange, label, labelledBy, className = "", list: LIST = PRICED }: {
+  /** In the order to show. Left out, it is the countries with a price. */
+  list?: readonly { code: string; name: string }[];
   value: string; onChange: (code: string) => void; className?: string;
   /** Give one of the two: words, or the id of a label already on the page. */
   label?: string; labelledBy?: string;
 }) {
   const id = useId();
+  const clamp = (i: number) => Math.max(0, Math.min(LIST.length - 1, i));
   const box = useRef<HTMLSpanElement>(null), button = useRef<HTMLButtonElement>(null), list = useRef<HTMLSpanElement>(null);
   const typed = useRef({ text: "", at: 0 });
   const chosen = clamp(LIST.findIndex((r) => r.code === value));

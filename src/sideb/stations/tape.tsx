@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { CONFIG } from "@/config";
 import { STATIONS } from "../data";
 import { sb, useSideB } from "../engine/engine";
-import { Action, Canvas, Choice, save, type Scene } from "../kit";
-import { makeLink } from "../share";
+import { Action, Canvas, Choice, save, store, type Scene } from "../kit";
+import { makeLink, recipe } from "../share";
+import { loadMe, useMe } from "@/lib/me";
+import { send } from "@/shop/api";
 
 const TAU = Math.PI * 2;
 /** 560 by 356 units, drawn from its top left corner. */
@@ -68,6 +70,7 @@ export function TapeStage() {
   );
 }
 
+const file = (name: string) => name.toLowerCase().replace(/\W+/g, "-");
 function saveCard() {
   const { take } = sb.s;
   if (!take) return;
@@ -83,6 +86,31 @@ function saveCard() {
   c.toBlob((b) => b && save(b, "side-b-tape.png"));
 }
 
+/** Keeps the beat in the account. Someone signed out signs in, and finds it waiting. */
+function Keep() {
+  const s = useSideB(), { status, me } = useMe(), [said, setSaid] = useState<"" | "busy" | "saved" | "full" | "failed">("");
+  const now = `${s.groove}${s.tempo}${s.swing}${s.kit}${s.tone}${s.lead}${s.pitch}${s.fast}${s.octave}${s.echo}${s.follow}${s.lines.length}${s.paths.length}${s.grid}`;
+  useEffect(() => setSaid(""), [now, s.take]);
+  const away = (to: string) => { store.set("draft", recipe()); location.href = to; };
+  const keep = async () => {
+    if (status !== "in") return away("/sign-in?next=/side-b");
+    if (!me?.complete) return away("/welcome?next=/side-b");
+    if (said === "busy" || said === "saved") return;
+    setSaid("busy");
+    const r = await send<{ error?: string }>("/api/beats", { name: s.take?.name.trim() || sb.groove.name, recipe: recipe() }).catch(() => null);
+    if (r?.status === 401) { await loadMe(); return away("/sign-in?next=/side-b"); }
+    setSaid(r?.status === 200 ? "saved" : r?.status === 409 ? "full" : "failed");
+    if (r?.status === 200) sb.set({ say: "Beat saved to your account" });
+  };
+  return (
+    <>
+      <Action label="Your account" onClick={() => void keep()}>{said === "busy" ? "Saving" : said === "saved" ? "Saved" : "Save beat"}</Action>
+      {said === "full" && <p className="sb-small" role="alert">You have 100 beats saved. Delete one in your account first.</p>}
+      {said === "failed" && <p className="sb-small" role="alert">That didn't save. Try again.</p>}
+    </>
+  );
+}
+
 export function TapeControls() {
   const s = useSideB(), { take } = s, [link, setLink] = useState<{ url: string; copied: boolean } | null>(null);
   const copy = async () => {
@@ -94,10 +122,12 @@ export function TapeControls() {
     <>
       <Action label="Tape" disabled={!take} onClick={() => sb.playTape()}>{s.tapePlaying ? "Stop" : "Play"}</Action>
       <Choice label="Next length" value={s.rec.bars} options={[[8, "8 bars"], [16, "16 bars"]]} onPick={(bars) => { if (s.rec.phase === "idle") sb.set({ rec: { ...s.rec, bars } }); }} />
-      <Action label="Audio file" disabled={!take} onClick={() => { const w = sb.wav(); if (w && take) save(w, `side-b-${take.file.toLowerCase().replace(/\W+/g, "-")}.wav`); }}>Download</Action>
+      <Action label="Audio file" disabled={!take} onClick={() => { const w = sb.wav(); if (w && take) save(w, `side-b-${file(take.file)}.wav`); }}>Download</Action>
+      {(!take || take.pack) && <Action label="Every part" disabled={!take} onClick={() => { const z = sb.pack(); if (z && take) save(z, `side-b-${file(take.file)}-parts.zip`); }}>Download</Action>}
+      <Action label="MIDI notes" onClick={() => save(new Blob([sb.midi()], { type: "audio/midi" }), `side-b-${file(sb.groove.name)}-${Math.round(sb.bpm)}bpm.mid`)}>Download</Action>
+      <Keep />
       <Action label="Link" onClick={copy}>{link?.copied ? "Copied" : "Copy"}</Action>
       <Action label="Picture" disabled={!take} onClick={saveCard}>Save</Action>
-      <Action label="Again" disabled={s.rec.phase !== "idle"} onClick={() => (sb.on ? sb.record() : sb.power())}>Record</Action>
       {link && (link.copied ? <p className="sb-small">{s.track ? "Your own track is not in the link." : "It opens this beat, not the audio."}</p>
         : <input className="sb-link" readOnly aria-label="Link to this tape" value={link.url} ref={(el) => el?.select()} />)}
     </>

@@ -49,7 +49,7 @@ export type CheckoutOut =
   | { ok: false; error: "paid" | "checking"; id: string; token: string };
 
 /** One session key makes one order, however many times it is sent. */
-export async function checkout(input: CheckoutIn, ctx: { ip: string; country: string | null; limited: boolean }): Promise<CheckoutOut> {
+export async function checkout(input: CheckoutIn, ctx: { ip: string; country: string | null; limited: boolean; userId?: string | null }): Promise<CheckoutOut> {
   if (!open()) return { ok: false, error: "closed" };
   if (down()) return { ok: false, error: "down" };
   const plan = planOf(input.plan), amount = plan.price[input.currency];
@@ -58,9 +58,9 @@ export async function checkout(input: CheckoutIn, ctx: { ip: string; country: st
 
   const session = hash(input.key), publicId = newId();
   await q(
-    `insert into orders (public_id, token_hash, plan_id, months, currency, amount, email, country, session_key, provider)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (session_key) do nothing`,
-    [publicId, hash(tokenOf(publicId)), plan.id, plan.months, input.currency, amount, input.email, ctx.country, session, SHOP.provider]);
+    `insert into orders (public_id, token_hash, plan_id, months, currency, amount, email, country, session_key, provider, user_id)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) on conflict (session_key) do nothing`,
+    [publicId, hash(tokenOf(publicId)), plan.id, plan.months, input.currency, amount, input.email, ctx.country, session, SHOP.provider, ctx.userId ?? null]);
 
   const [seen] = await q("select * from orders where session_key = $1", [session]);
   const known = { id: seen.public_id as string, token: tokenOf(seen.public_id) };
@@ -225,6 +225,17 @@ export async function askRefund(o: Row, reason: string, note: string) {
   return true;
 }
 export const setReminders = (o: Row, on: boolean) => q("update orders set reminders = $2 where id = $1", [o.id, on]);
+
+/* ---------- a signed-in buyer ---------- */
+
+/** Bought while signed in, or with the address Google confirmed is theirs. */
+export async function ordersOf(userId: string, email: string) {
+  const rows = await q("select * from orders where (user_id = $1 or lower(email) = lower($2)) and paid_at is not null order by id desc limit 50", [userId, email]);
+  return rows.map((o) => ({ id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, total: price(o.amount, o.currency), paidAt: o.paid_at as Date, endsAt: o.ends_at as Date | null, href: `/order/${o.public_id}?t=${tokenOf(o.public_id)}` }));
+}
+export type MyOrder = Awaited<ReturnType<typeof ordersOf>>[number];
+/** The shop keeps its record of the sale, without saying whose account it was. */
+export const unlink = (userId: string) => q("update orders set user_id = null where user_id = $1", [userId]);
 
 /* ---------- the desk ---------- */
 

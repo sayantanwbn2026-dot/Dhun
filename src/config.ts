@@ -55,6 +55,12 @@ export const SHOP: Shop = {
   links: { terms: null, refunds: null, privacy: null },
 };
 
+/** Accounts. Both values are public by design: the database rules decide who sees what. */
+export const SUPABASE = {
+  url: "https://tqjkqhgzcxggsxnumlox.supabase.co",
+  key: "sb_publishable_PrPLRTc1pCXUNQwEEKwlrw_O35mTzyw",
+};
+
 export type Plan = Omit<PlanDef, "price"> & { usd: number };
 const plan = (id: PlanId): Plan => { const { price, ...p } = SHOP.plans.find((x) => x.id === id)!; return { ...p, usd: price.USD === null ? NaN : price.USD / 100 }; };
 

@@ -2,9 +2,10 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { AnimatePresence, animate, motion } from "framer-motion";
 import ColorField from "@/components/hero/ColorField";
 import { director } from "@/components/hero/director";
-import { GROOVES, LAYERS, STATIONS, VOICES, type StationId } from "./data";
+import { GROOVES, keyAt, LAYERS, STATIONS, VOICES, type StationId } from "./data";
 import { sb, useSideB } from "./engine/engine";
-import { Action, Meter, aim, focusFree, unit, useCalm, useCompact } from "./kit";
+import { Guide, guideSeen } from "./Guide";
+import { Action, Meter, Slide, Toggle, aim, focusFree, store, unit, useCalm, useCompact } from "./kit";
 import { STAGES } from "./stations";
 import { PAD_KEYS } from "./stations/drums";
 import { readLink } from "./share";
@@ -24,15 +25,23 @@ const EASE_OUT = [0.16, 1, 0.3, 1] as const, EASE_IN = [0.7, 0, 0.84, 0] as cons
 export default function SideB() {
   const s = useSideB(), calm = useCalm(), compact = useCompact();
   const root = useRef<HTMLDivElement>(null), list = useRef<HTMLElement>(null);
-  const [sent, setSent] = useState(false), [mix, setMix] = useState(false);
+  const [sent, setSent] = useState(false), [mix, setMix] = useState(false), [guide, setGuide] = useState<number | null>(null), asked = useRef(false);
   const station = STATIONS.find((x) => x.id === s.station)!, { Stage, Controls } = STAGES[s.station];
-  const groove = GROOVES[s.groove];
+  const groove = GROOVES[s.groove], key = keyAt(groove, sb.rate), off = Math.abs(key.cents) > 2 ? ` ${key.cents > 0 ? "+" : "−"}${Math.abs(key.cents)}` : "";
+  const facts = s.track ? (s.track.bpm ? `${Math.round(sb.bpm)} BPM` : "Your own track") : `${Math.round(sb.bpm)} BPM, ${key.name}${off}`;
 
   useEffect(() => {
-    if (readLink(location.hash)) setSent(true);
-    if (window.OfflineAudioContext) { sb.prepare(); void sb.press(sb.s.groove); }
+    // A beat put aside to sign in comes back first. A link from someone else comes next.
+    const mine = store.get("draft");
+    if (mine) store.set("draft", "");
+    if (mine && readLink(`#tape=${mine}`)) sb.set({ station: "tape" });
+    else if (readLink(location.hash)) setSent(true);
+    else if (!guideSeen()) setGuide(0);
+    if (window.OfflineAudioContext) { sb.prepare(); void sb.press(sb.s.groove, sb.s.tempo); }
+    const show = () => { asked.current = true; setGuide(0); };
+    addEventListener("sideb-guide", show);
     // Leaving the page puts the record away.
-    return () => { sb.pause(); director.p = 0; director.vinyl = true; };
+    return () => { removeEventListener("sideb-guide", show); sb.pause(); director.p = 0; director.vinyl = true; };
   }, []);
   // The record arrives as Side A and turns over once.
   useEffect(() => {
@@ -65,12 +74,12 @@ export default function SideB() {
 
   const help = s.status === "unsupported" ? ["This browser can't play Side B.", ""]
     : s.track ? ["Your file stays on this device.", s.track.bpm ? "The beat follows your taps." : "Tap the tempo to add drums."]
-    : sent && s.status === "asleep" ? ["Someone sent you a tape.", "Turn the power on to hear it."] : station.help;
+    : sent && s.status === "asleep" ? ["Someone sent you a tape.", "Turn the power on to hear it."] : s.status === "asleep" && s.station === "vinyl" ? ["A beat studio you play by hand.", "Turn the power on to start."] : station.help;
   const fold = calm ? {} : { initial: { clipPath: "inset(-4% 50% -4% 50%)" }, animate: { clipPath: "inset(-4% -6% -4% -6%)", transition: { duration: 0.32, ease: EASE_OUT } }, exit: { clipPath: "inset(-4% 50% -4% 50%)", transition: { duration: 0.18, ease: EASE_IN } } };
   const word = calm ? {} : { initial: { y: "110%" }, animate: { y: 0, transition: { duration: 0.42, ease: EASE_OUT, delay: 0.08 } }, exit: { y: "-110%", transition: { duration: 0.18, ease: EASE_IN } } };
 
   return (
-    <div className="sb" ref={root} data-station={s.station} data-on={s.status === "playing" || undefined}>
+    <div className="sb" ref={root} data-station={s.station} data-on={s.status === "playing" || undefined} data-guide={guide !== null || undefined}>
       <ColorField reduced={calm} />
       <div className="sb-rules" aria-hidden="true"><i className="vline v1" /><i className="vline v3" /></div>
 
@@ -86,6 +95,7 @@ export default function SideB() {
         <Brackets />
       </div>
 
+      {guide !== null && <Guide at={guide} set={setGuide} asked={asked.current} />}
       <div className="sb-head-block">
         <h2 className="sr-only">{station.verb} {station.name}</h2>
         <div className="sb-word" aria-hidden="true">
@@ -99,7 +109,9 @@ export default function SideB() {
       <TapeButton />
       <div className="sb-controls" role="group" aria-label={`${station.name} controls`}>
         <Controls />
-        <Action label="Mixer" expanded={mix} onClick={() => setMix(!mix)}>{mix ? "Close" : "Open"}</Action>
+        <Action label="Tempo and mix" expanded={mix} onClick={() => setMix(!mix)}>{mix ? "Close" : "Open"}</Action>
+        {mix && !s.track && s.rec.phase === "idle" && <Slide label="BPM" min={60} max={180} step={1} value={s.asked ?? s.tempo ?? groove.bpm} text={String(s.asked ?? s.tempo ?? groove.bpm)} reset={groove.bpm} onChange={(v) => sb.setTempo(v)} />}
+        {mix && (!s.track || s.track.bpm) && <Toggle label="Metronome" on={s.click} onChange={(click) => sb.set({ click })} />}
         {mix && LAYERS.map((l) => (
           <div key={l} className="sb-row sb-layer" data-muted={s.mutes[l] || undefined}>
             <span className="sb-row-label">{LAYER[l]}</span>
@@ -112,7 +124,7 @@ export default function SideB() {
 
       <div className="sb-player">
         <button type="button" className="sb-play" onClick={() => sb.toggle()} aria-label={s.status === "playing" ? "Pause" : "Play"}><i data-on={s.status === "playing" || undefined} /></button>
-        <p className="sb-groove">{s.track?.name ?? groove.name}</p>
+        <p className="sb-groove"><span>{s.track?.name ?? groove.name}</span><small>{facts}</small></p>
         <Meter n={compact ? 32 : 64} className="sb-loop" read={(t) => { const r = sb.s.rec; return r.phase === "rolling" ? (t - r.t0) / (r.t1 - r.t0) : sb.deck ? (((sb.stepAt(t) % 64) + 64) % 64) / 64 : 0; }} />
         <label className="sb-volume"><span>Volume</span>
           <input type="range" min={0} max={1} step={1 / 22} value={s.muteAll ? 0 : s.volume} aria-valuetext={`${Math.round((s.muteAll ? 0 : s.volume) * 100)} percent`} style={{ "--v": s.muteAll ? 0 : Math.round(s.volume * 22) / 22 } as React.CSSProperties} onChange={(e) => sb.setVolume(+e.target.value)} />
@@ -132,7 +144,7 @@ function TapeButton() {
     let last = "";
     return sb.onFrame((t) => {
       const beat = sb.stepDur * 4, left = Math.ceil((sb.s.rec.t0 - t) / beat);
-      const now = left > 0 ? `Starts in ${left}` : `Stop, ${Math.max(0, Math.ceil(sb.s.rec.t1 - t))}s left`;
+      const now = left === Infinity ? "Getting ready" : left > 0 ? `Starts in ${left}` : `Stop, ${Math.max(0, Math.ceil(sb.s.rec.t1 - t))}s left`;
       if (now !== last && text.current) text.current.textContent = last = now;
     });
   }, [rec.phase]);
@@ -147,7 +159,10 @@ function TapeButton() {
 
 /** Yellow brackets that stand in for the mouse pointer. */
 function Brackets() {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLDivElement>(null), again = useRef<(() => void) | null>(null);
+  const { station, status, take, rec } = useSideB();
+  // What was under the mouse may have just gone.
+  useEffect(() => again.current?.(), [station, status, take, rec.phase]);
   useEffect(() => {
     if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
     const el = ref.current!, stage = el.parentElement!;
@@ -163,8 +178,8 @@ function Brackets() {
     const move = (e: PointerEvent) => { px = e.clientX; py = e.clientY; const r = stage.getBoundingClientRect(); if (e.pointerType !== "mouse" || px < r.left || px > r.right || py < r.top || py > r.bottom) { el.style.opacity = "0"; return; } el.style.opacity = "1"; place(); };
     const down = () => { press = 3; place(); }, up = () => { press = 0; place(); }, leave = () => (el.style.opacity = "0");
     addEventListener("pointermove", move); addEventListener("pointerdown", down, true); addEventListener("pointerup", up); document.documentElement.addEventListener("pointerleave", leave);
-    stage.dataset.fine = "";
-    return () => { removeEventListener("pointermove", move); removeEventListener("pointerdown", down, true); removeEventListener("pointerup", up); document.documentElement.removeEventListener("pointerleave", leave); };
+    stage.dataset.fine = ""; again.current = place;
+    return () => { again.current = null; removeEventListener("pointermove", move); removeEventListener("pointerdown", down, true); removeEventListener("pointerup", up); document.documentElement.removeEventListener("pointerleave", leave); };
   }, []);
   return <div className="sb-brackets" ref={ref} aria-hidden="true"><i /><i /><i /><i /></div>;
 }

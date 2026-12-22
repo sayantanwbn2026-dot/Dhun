@@ -8,5 +8,6 @@
 @import "./sideb.css";
 @import "./product.css";
 @import "./checkout.css";
+@import "./account.css";
 /* Last, so it can adjust anything above without fighting for specificity. */
 @import "./responsive.css";

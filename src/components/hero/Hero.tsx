@@ -5,6 +5,7 @@ import { CONFIG, PLAN_IDS, SECTIONS, SHOP } from "@/config";
 import { usd } from "@/lib/pricing";
 import { usePlaced } from "@/shop/ui";
 import { useCompact } from "@/sideb/media";
+import { SignButton } from "@/account/AccountLink";
 import { BuyLink } from "@/components/ui/BuyButton";
 import ColorField from "./ColorField";
 
@@ -32,6 +33,7 @@ export default function Hero({ still = false, words }: { still?: boolean; words?
         {SECTIONS.filter((s) => s.id !== "plans").map((s) => <a key={s.id} href={`${still ? "/" : ""}#${s.id}`}>{s.label}</a>)}
         <Link to="/side-b" search={(prev) => prev}>Side B</Link>
       </nav>
+      <SignButton />
 
       <div className="record-slot">{mounted && !(still && compact) && <Suspense fallback={null}><RecordScene reduced={reduced} /></Suspense>}</div>
 
