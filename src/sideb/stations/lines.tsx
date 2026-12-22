@@ -106,7 +106,7 @@ export function LinesControls() {
     <>
       <Choice label="Tone" value={s.tone} options={[[0, "Nylon"], [1, "Steel"], [2, "Glass"]]} onPick={(tone) => tune({ tone })} />
       <Choice label="Octave" value={s.octave} options={[[-1, "Low"], [0, "Mid"], [1, "High"]]} onPick={(octave) => tune({ octave })} />
-      <Toggle label="Follow chords" on={s.follow} onChange={(follow) => tune({ follow })} />
+      {!s.track && <Toggle label="Follow chords" on={s.follow} onChange={(follow) => tune({ follow })} />}
       <Toggle label="Loop" on={s.lineLoop} onChange={(lineLoop) => sb.set({ lineLoop })} />
       <Action label="Clear" disabled={!s.lines.length} onClick={() => sb.set({ lines: [] })}>Wipe {s.lines.length || ""}</Action>
     </>

@@ -3,18 +3,19 @@ import { AnimatePresence, animate, motion } from "framer-motion";
 import ColorField from "@/components/hero/ColorField";
 import { director } from "@/components/hero/director";
 import { Record } from "@/components/hero/Record";
-import { GROOVES, keyAt, LAYERS, STATIONS, VOICES, type StationId } from "./data";
-import { sb, useSideB } from "./engine/engine";
+import { GROOVES, LAYERS, STATIONS, VOICES, type StationId } from "./data";
+import { LONGEST, sb, useSideB } from "./engine/engine";
 import { Guide, guideSeen } from "./Guide";
 import { Action, Meter, Slide, Toggle, aim, focusFree, store, unit, useCalm, useCompact } from "./kit";
 import { STAGES } from "./stations";
 import { PAD_KEYS } from "./stations/drums";
+import { BeatFix, clock } from "./stations/song";
 import { readLink } from "./share";
 
 const LAYER = { record: "Record", drums: "Drums", lines: "Lines", waves: "Waves" };
 const LINE_KEYS = ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon"];
 const HINT: Partial<Record<StationId, string>> = {
-  drums: "Z to N hit the pads", lines: "A to L pluck strings", tempo: "Space taps", crates: "Arrows flip, Enter plays", india: "Arrows tune",
+  song: "Arrows jump a bar, O loops four", drums: "Z to N hit the pads", lines: "A to L pluck strings", tempo: "Space taps", crates: "Arrows flip, Enter plays", india: "Arrows tune",
 };
 const EASE_OUT = [0.16, 1, 0.3, 1] as const, EASE_IN = [0.7, 0, 0.84, 0] as const;
 
@@ -27,8 +28,8 @@ export default function SideB() {
   const root = useRef<HTMLDivElement>(null), list = useRef<HTMLElement>(null);
   const [sent, setSent] = useState(false), [mix, setMix] = useState(false), [guide, setGuide] = useState<number | null>(null), asked = useRef(false);
   const station = STATIONS.find((x) => x.id === s.station)!, { Stage, Controls } = STAGES[s.station];
-  const groove = GROOVES[s.groove], key = keyAt(groove, sb.rate), off = Math.abs(key.cents) > 2 ? ` ${key.cents > 0 ? "+" : "−"}${Math.abs(key.cents)}` : "";
-  const facts = s.track ? (s.track.bpm ? `${Math.round(sb.bpm)} BPM` : "Your own track") : `${Math.round(sb.bpm)} BPM, ${key.name}${off}`;
+  const groove = GROOVES[s.groove], key = sb.key, off = key && Math.abs(key.cents) > 2 ? ` ${key.cents > 0 ? "+" : "−"}${Math.abs(key.cents)}` : "";
+  const facts = [sb.timed && `${Math.round(sb.bpm)} BPM`, key && `${key.name}${off}`].filter(Boolean).join(", ") || "Your song";
 
   useEffect(() => {
     // A beat put aside to sign in comes back first. A link from someone else comes next.
@@ -53,6 +54,15 @@ export default function SideB() {
   useEffect(() => { director.compact = compact; }, [compact]);
   useEffect(() => { director.vinyl = s.station === "vinyl"; }, [s.station]);
   useKeys();
+  // A song can be dropped anywhere on the page.
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    let off = 0;
+    const drag = (e: DragEvent) => { if (!e.dataTransfer?.types.includes("Files")) return; e.preventDefault(); setOver(true); clearTimeout(off); off = window.setTimeout(() => setOver(false), 180); };
+    const drop = (e: DragEvent) => { const f = e.dataTransfer?.files[0]; if (!f) return; e.preventDefault(); setOver(false); setGuide(null); void sb.load(f); };
+    addEventListener("dragover", drag); addEventListener("drop", drop);
+    return () => { clearTimeout(off); removeEventListener("dragover", drag); removeEventListener("drop", drop); };
+  }, []);
   // The left-hand light breathes with the middle of the music, and jumps a little on a snare.
   useEffect(() => {
     const field = root.current!.querySelector<HTMLElement>(".color-field");
@@ -73,13 +83,13 @@ export default function SideB() {
   }, [s.station, compact, calm]);
 
   const help = s.status === "unsupported" ? ["This browser can't play Side B.", ""]
-    : s.track ? ["Your file stays on this device.", s.track.bpm ? "The beat follows your taps." : "Tap the tempo to add drums."]
+    : s.track && s.station === "song" ? (s.track.bpm ? ["Drag the wave to scratch.", "Press the song below it to jump."] : ["No steady beat in this one.", "Tap along and drums can join."])
     : sent && s.status === "asleep" ? ["Someone sent you a tape.", "Turn the power on to hear it."] : s.status === "asleep" && s.station === "vinyl" ? ["A beat studio you play by hand.", "Turn the power on to start."] : station.help;
   const fold = calm ? {} : { initial: { clipPath: "inset(-4% 50% -4% 50%)" }, animate: { clipPath: "inset(-4% -6% -4% -6%)", transition: { duration: 0.32, ease: EASE_OUT } }, exit: { clipPath: "inset(-4% 50% -4% 50%)", transition: { duration: 0.18, ease: EASE_IN } } };
   const word = calm ? {} : { initial: { y: "110%" }, animate: { y: 0, transition: { duration: 0.42, ease: EASE_OUT, delay: 0.08 } }, exit: { y: "-110%", transition: { duration: 0.18, ease: EASE_IN } } };
 
   return (
-    <div className="sb" ref={root} data-station={s.station} data-on={s.status === "playing" || undefined} data-guide={guide !== null || undefined}>
+    <div className="sb" ref={root} data-station={s.station} data-on={s.status === "playing" || undefined} data-guide={guide !== null || undefined} data-over={over || undefined}>
       <ColorField reduced={calm} />
       <div className="sb-rules" aria-hidden="true"><i className="vline v1" /><i className="vline v3" /></div>
 
@@ -87,7 +97,7 @@ export default function SideB() {
         {STATIONS.map((x) => <button key={x.id} type="button" aria-pressed={x.id === s.station} onClick={() => sb.go(x.id)}>{x.name}</button>)}
       </nav>
 
-      <div className="record-slot"><Record reduced={calm} still={!calm && s.station === "vinyl"} /></div>
+      <div className="record-slot" data-away={s.station !== "vinyl" || undefined}><Record reduced={calm} still={!calm && s.station === "vinyl"} /></div>
       <div className="sb-stage" data-stage="">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={s.station} className="sb-in" {...fold}><Stage /></motion.div>
@@ -111,21 +121,22 @@ export default function SideB() {
         <Controls />
         <Action label="Tempo and mix" expanded={mix} onClick={() => setMix(!mix)}>{mix ? "Close" : "Open"}</Action>
         {mix && !s.track && s.rec.phase === "idle" && <Slide label="BPM" min={60} max={180} step={1} value={s.asked ?? s.tempo ?? groove.bpm} text={String(s.asked ?? s.tempo ?? groove.bpm)} reset={groove.bpm} onChange={(v) => sb.setTempo(v)} />}
-        {mix && (!s.track || s.track.bpm) && <Toggle label="Metronome" on={s.click} onChange={(click) => sb.set({ click })} />}
+        {mix && s.track && s.station === "song" && !s.loading && <BeatFix track={s.track} />}
+        {mix && sb.timed && <Toggle label="Metronome" on={s.click} onChange={(click) => sb.set({ click })} />}
         {mix && LAYERS.map((l) => (
           <div key={l} className="sb-row sb-layer" data-muted={s.mutes[l] || undefined}>
-            <span className="sb-row-label">{LAYER[l]}</span>
+            <span className="sb-row-label">{l === "record" && s.track ? "Song" : LAYER[l]}</span>
             <span className="sb-row-value"><Meter n={16} read={() => Math.min(1, Math.sqrt(sb.levels[l]) * 1.6)} />
               <button type="button" aria-pressed={s.mutes[l]} aria-label={`Mute ${LAYER[l].toLowerCase()}`} onClick={() => sb.mute(l)}>{s.mutes[l] ? "Muted" : "Mute"}</button></span>
           </div>
         ))}
-        {mix && <p className="sb-small sb-keys">Space plays. 1 to 8 change instrument. R records. {HINT[s.station] ? `${HINT[s.station]}.` : ""}</p>}
+        {mix && <p className="sb-small sb-keys">Space plays. 1 to 9 change instrument. R records. {HINT[s.station] ? `${HINT[s.station]}.` : ""}</p>}
       </div>
 
       <div className="sb-player">
         <button type="button" className="sb-play" onClick={() => sb.toggle()} aria-label={s.status === "playing" ? "Pause" : "Play"}><i data-on={s.status === "playing" || undefined} /></button>
         <p className="sb-groove"><span>{s.track?.name ?? groove.name}</span><small>{facts}</small></p>
-        <Meter n={compact ? 32 : 64} className="sb-loop" read={(t) => { const r = sb.s.rec; return r.phase === "rolling" ? (t - r.t0) / (r.t1 - r.t0) : sb.deck ? (((sb.stepAt(t) % 64) + 64) % 64) / 64 : 0; }} />
+        <Meter n={compact ? 32 : 64} className="sb-loop" read={(t) => { const r = sb.s.rec; return r.phase === "rolling" && r.t1 - r.t0 < LONGEST ? (t - r.t0) / (r.t1 - r.t0) : sb.deck && sb.s.track ? sb.deck.place(sb.deck.slipAt(t)) / sb.deck.length : sb.deck ? (((sb.stepAt(t) % 64) + 64) % 64) / 64 : 0; }} />
         <label className="sb-volume"><span>Volume</span>
           <input type="range" min={0} max={1} step={1 / 22} value={s.muteAll ? 0 : s.volume} aria-valuetext={`${Math.round((s.muteAll ? 0 : s.volume) * 100)} percent`} style={{ "--v": s.muteAll ? 0 : Math.round(s.volume * 22) / 22 } as React.CSSProperties} onChange={(e) => sb.setVolume(+e.target.value)} />
         </label>
@@ -138,13 +149,13 @@ export default function SideB() {
 /** Power, then record. Always in the same place, always the next thing to do. */
 function TapeButton() {
   const s = useSideB(), text = useRef<HTMLSpanElement>(null), woke = useRef(false), { rec } = s;
-  const label = s.status === "asleep" ? "Power on" : s.status === "starting" ? "Warming up" : s.status === "blocked" ? "Tap again for sound" : s.status === "paused" ? "Play" : s.status === "unsupported" ? "No sound here" : "Record a tape";
+  const label = s.status === "asleep" ? "Power on" : s.status === "starting" ? "Warming up" : s.status === "blocked" ? "Tap again for sound" : s.status === "paused" ? "Play" : s.status === "unsupported" ? "No sound here" : "Record";
   useEffect(() => {
     if (rec.phase === "idle") return;
     let last = "";
     return sb.onFrame((t) => {
       const beat = sb.stepDur * 4, left = Math.ceil((sb.s.rec.t0 - t) / beat);
-      const now = left === Infinity ? "Getting ready" : left > 0 ? `Starts in ${left}` : `Stop, ${Math.max(0, Math.ceil(sb.s.rec.t1 - t))}s left`;
+      const now = left === Infinity ? "Getting ready" : left > 0 ? `Starts in ${left}` : sb.s.rec.t1 - sb.s.rec.t0 === LONGEST ? `Stop, ${clock(t - sb.s.rec.t0)}` : `Stop, ${Math.max(0, Math.ceil(sb.s.rec.t1 - t))}s left`;
       if (now !== last && text.current) text.current.textContent = last = now;
     });
   }, [rec.phase]);
@@ -201,8 +212,12 @@ function useKeys() {
         return;
       }
       if (e.repeat) return;
-      const digit = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
+      const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
       if (digit) return sb.go(STATIONS[+digit[1] - 1].id);
+      if (st === "song" && sb.s.track && !on?.matches("input, [role=slider]")) {
+        if (e.code === "ArrowRight") return sb.skipBars(1); if (e.code === "ArrowLeft") return sb.skipBars(-1);
+        if (e.code === "KeyO") return sb.setLoop(sb.s.loop ? 0 : 4);
+      }
       if (st === "drums") { const i = PAD_KEYS.findIndex((k) => e.code === `Key${k}`); if (i >= 0) return sb.pad(VOICES[i], 0.9); }
       if (st === "lines") { const i = LINE_KEYS.indexOf(e.code); if (i >= 0) return sb.pluckString(i, 0.7, 0.3); }
       if (e.code === "KeyX") return sb.setCut(true);

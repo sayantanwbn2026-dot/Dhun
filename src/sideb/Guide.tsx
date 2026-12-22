@@ -7,10 +7,10 @@ type State = ReturnType<typeof useSideB>;
 type Step = { at: StationId; title: string; text: string; done?: (s: State) => boolean; ready?: () => void; next: string };
 /** Four steps, and each one is done on the real instrument, not read about. */
 const STEPS: Step[] = [
-  { at: "vinyl", title: "Make a beat with your hands", text: "Side B is a small music studio in your browser. Every note fits, so you can't play a wrong one.", next: "Turn the sound on" },
+  { at: "vinyl", title: "Make a beat with your hands", text: "Side B is a small music studio in your browser. Play its records, or bring a song of your own.", next: "Turn the sound on" },
   { at: "drums", title: "Write a beat", text: "Each row is a drum. Tap a few squares and listen as the white line passes them.", done: (s) => s.edited, next: "Next" },
-  { at: "lines", title: "Play over it", text: "Sweep across the strings. Loop is on, so whatever you play comes back around.", done: (s) => s.lines.length > 0, ready: () => sb.set({ lineLoop: true }), next: "Next" },
-  { at: "tape", title: "Take it with you", text: "Record eight bars. Then send a link, download the audio, or get every part and the MIDI for your own music software.", next: "Start playing" },
+  { at: "lines", title: "Play over it", text: "Sweep across the strings. Every note fits, and whatever you play comes back around.", done: (s) => s.lines.length > 0, ready: () => sb.set({ lineLoop: true }), next: "Next" },
+  { at: "tape", title: "Take it with you", text: "Press Record and play. Then download it as studio quality WAV, or get every part and the MIDI for your own music software.", next: "Start playing" },
 ];
 export const guideSeen = () => store.get("guide") === "seen";
 

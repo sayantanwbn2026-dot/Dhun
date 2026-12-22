@@ -25,8 +25,11 @@ export class Deck {
   length: number;
   origin = 0;
   startAt = 0;
+  /** How far the place on the record lies behind `slip`, which only counts up. */
+  off = 0;
+  loop: { a: number; len: number; whole?: boolean } | null = null;
 
-  constructor(private ctx: AudioContext, readonly buffer: AudioBuffer, to: AudioNode, worklet: boolean, public step: number, public swing: number) {
+  constructor(private ctx: AudioContext, readonly buffer: AudioBuffer, to: AudioNode, worklet: boolean, public step: number, public swing: number, private once = false) {
     this.sr = ctx.sampleRate;
     this.k = PULL * this.sr;
     this.length = buffer.length;
@@ -44,9 +47,7 @@ export class Deck {
   }
 
   private copies() {
-    const l = this.buffer.getChannelData(0).slice();
-    const r = this.buffer.numberOfChannels > 1 ? this.buffer.getChannelData(1).slice() : l.slice();
-    return [l, r];
+    return Array.from({ length: Math.min(2, this.buffer.numberOfChannels) }, (_, c) => this.buffer.getChannelData(c).slice());
   }
 
   /** Put the needle down and let the motor pull it up to speed. */
@@ -64,7 +65,7 @@ export class Deck {
     const from = -lead * rate * this.sr;
     if (this.node) {
       const buf = this.copies();
-      this.node.port.postMessage({ buf, from, now: rate, at: at - lead }, buf.map((b) => b.buffer));
+      this.node.port.postMessage({ buf, from, now: rate, at: at - lead, once: this.once }, buf.map((b) => b.buffer));
     } else this.play(at - lead, from, rate, rate);
     this.t = at - lead; this.slip = from; this.motor = this.want = rate; this.startAt = at;
     this.needle = { t: this.t, pos: from, rate };
@@ -106,6 +107,34 @@ export class Deck {
     return this.needle.pos + Math.max(-0.05, Math.min(0.05, t - this.needle.t)) * this.needle.rate * this.sr;
   }
   rateAt(t: number) { return this.held ? this.needle.rate : this.motorAt(t); }
+
+  /** The place on the record itself, in samples from its start. */
+  place(slip: number) { const p = slip - this.off, l = this.loop; return l && p >= l.a ? l.a + ((p - l.a) % l.len) : p; }
+  /** Put the needle somewhere else. The beat grid moves with the music. */
+  jump(p: number, loop = this.loop) {
+    const off = this.slipAt(this.ctx.currentTime) - p;
+    this.origin += off - this.off; this.off = off; this.loop = loop;
+    if (this.node) this.node.port.postMessage({ jump: off, loop });
+    else if (this.src) {
+      const now = this.ctx.currentTime, old = this.src, was = this.srcGain!;
+      was.gain.setTargetAtTime(0, now, 0.003); old.stop(now + 0.02); old.onended = () => was.disconnect();
+      this.play(now, p, this.motorAt(now), this.want); this.hoop();
+    }
+  }
+  /** Go round one stretch, or let it go. Letting go carries on from the same spot. */
+  round(loop: Deck["loop"]) {
+    const l = this.loop, p = this.slipAt(this.ctx.currentTime) - this.off;
+    if (l && p >= l.a) this.off += Math.floor((p - l.a) / l.len) * l.len;
+    this.loop = loop;
+    this.node?.port.postMessage({ loop, off: this.off });
+    this.hoop();
+  }
+  private hoop() {
+    if (!this.src) return;
+    this.src.loop = true;
+    this.src.loopStart = this.loop ? this.loop.a / this.sr : 0;
+    this.src.loopEnd = this.loop ? Math.min(this.length, this.loop.a + this.loop.len) / this.sr : 0;
+  }
 
   stepTime(i: number, swing: number) { return this.timeOf(this.origin + stepPos(i, this.step, swing)); }
   stepAt(t: number) { return (this.slipAt(t) - this.origin) / this.step; }
@@ -163,7 +192,7 @@ export class Deck {
       const t = this.ctx.currentTime, dt = Math.max(0.005, t - this.needle.t);
       const rate = Math.max(-8, Math.min(8, this.grainMoved / (dt * this.sr)));
       this.grainMoved = 0;
-      const n = this.buffer.length, pos = ((this.needle.pos % n) + n) % n;
+      const n = this.buffer.length, pos = ((this.place(this.needle.pos) % n) + n) % n;
       if (Math.abs(rate) > 0.05) {
         const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
         s.buffer = rate > 0 ? this.buffer : this.back;

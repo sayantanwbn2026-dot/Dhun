@@ -8,13 +8,14 @@ export const SIDE_B = {
 
 export const STATIONS = [
   { id: "vinyl", name: "Vinyl", verb: "spin", help: ["Grab the record and push it.", "Let go. It catches up."] },
+  { id: "song", name: "Song", verb: "mix", help: ["Bring any song you have.", "Slow it, loop it, play over it."] },
   { id: "drums", name: "Drums", verb: "tap", help: ["Tap squares to write a beat.", "Hit the pads to play over it."] },
   { id: "lines", name: "Lines", verb: "pluck", help: ["The grid is strung. Strum it.", "Fast is loud. Slow is soft."] },
   { id: "waves", name: "Waves", verb: "draw", help: ["Hold and draw a melody.", "Up is higher. Right is brighter."] },
   { id: "crates", name: "Crates", verb: "dig", help: ["Flip through. Pull one out.", "It changes everything."] },
   { id: "tempo", name: "Tempo", verb: "hold", help: ["Tap along. The music will stop.", "Keep tapping until it returns."] },
   { id: "india", name: "India", verb: "tune", help: ["Turn the dial. Find the signal.", "Same music. Clearer station."] },
-  { id: "tape", name: "Tape", verb: "keep", help: ["Eight bars. Yours to keep.", "Play while it rolls."] },
+  { id: "tape", name: "Tape", verb: "keep", help: ["Record what you play.", "Then take the file with you."] },
 ] as const;
 export type StationId = (typeof STATIONS)[number]["id"];
 
@@ -112,8 +113,13 @@ export function bassLine(g: Groove, bar: number) {
 }
 const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 export const noteName = (m: number) => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+/** The same instruments, moved into the key of a song. */
+export function tuned(g: Groove, key: { root: number; minor: boolean }): Groove {
+  let root = 40; while (root % 12 !== key.root) root++;
+  return { ...g, root, key: `${NAMES[key.root]} ${key.minor ? "minor" : "major"}`, pent: key.minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9] };
+}
 /** The key being heard. A record played faster is also higher, sometimes by less than a whole note. */
-export function keyAt(g: Groove, rate: number) {
+export function keyAt(g: Pick<Groove, "key">, rate: number) {
   const [note, ...mode] = g.key.split(" "), up = 12 * Math.log2(rate), shift = Math.round(up), cents = Math.round((up - shift) * 100);
   return { shift, name: `${NAMES[(((NAMES.indexOf(note) + shift) % 12) + 12) % 12]} ${mode.join(" ")}`, cents };
 }

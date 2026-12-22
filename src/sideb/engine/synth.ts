@@ -206,7 +206,7 @@ export class Lead {
   private filter: BiquadFilterNode;
   private amp: GainNode;
   ended = false;
-  constructor(private ctx: AudioContext, to: AudioNode, private kind: LeadKind, freq: number, cut: number, t: number, onEnd?: () => void) {
+  constructor(private ctx: BaseAudioContext, to: AudioNode, private kind: LeadKind, freq: number, cut: number, t: number, onEnd?: () => void) {
     this.filter = ctx.createBiquadFilter();
     this.filter.type = "lowpass"; this.filter.Q.value = kind === 1 ? 5 : 3;
     this.filter.frequency.value = kind === 1 ? cut * 0.6 : cut;

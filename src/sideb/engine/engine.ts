@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { GROOVES, keyAt, LAYERS, MONSOON, SIDE_B, VOICES, chordNote, gridOf, hz, scaleNote, type Groove, type Layer, type StationId, type Voice } from "../data";
+import { GROOVES, keyAt, LAYERS, MONSOON, SIDE_B, VOICES, chordNote, gridOf, hz, scaleNote, tuned, type Groove, type Layer, type StationId, type Voice } from "../data";
 import { Deck } from "./deck";
-import { Lead, drum, impulse, loopLength, makeNoise, pluck, press, stepPos, type Hit, type LeadKind } from "./synth";
+import { Lead, drum, impulse, makeNoise, pluck, press, stepPos, type Hit, type LeadKind } from "./synth";
 import { makeMidi } from "./midi";
-import { encodeWav, findPeaks, pcm16, wavBytes, type Take } from "./wav";
+import { encodeM4a } from "./m4a";
+import { PLAIN, effects, study, type Facts, type Fx } from "./song";
+import { findPeaks, headroom, wavBytes, type Take } from "./wav";
 import { zip } from "./zip";
 import { loadWorklets, warmWorklets } from "./worklets";
 
@@ -20,6 +22,12 @@ const SR = 44100;
 const LOOKAHEAD = 0.12;
 const RAMP = 0.005; // three of these is the 15 ms every start, stop and mute takes
 const PATH_STEPS = 32;
+/** The longest free recording, in seconds. */
+export const LONGEST = 360;
+/** Everything the browser can take the sound from. */
+export const ACCEPT = "audio/*,video/mp4,video/quicktime,video/webm,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.aif,.aiff,.mp4,.mov,.webm";
+export type Track = { name: string; seconds: number; /** Null until it is found or tapped. */ bpm: number | null; /** Where a bar begins, in samples. */ first: number; /** Minutes used of a longer file. */ cut: number | null } & Pick<Facts, "shape" | "key" | "wide">;
+export type Format = "wav24" | "wav16" | "m4a";
 
 type State = {
   status: Status; station: StationId; played: Partial<Record<StationId, true>>;
@@ -31,10 +39,11 @@ type State = {
   write: boolean; swing: number; kit: 0 | 1 | 2; roll: boolean;
   tone: 0 | 1 | 2; follow: boolean; octave: -1 | 0 | 1; lineLoop: boolean; lines: LineNote[];
   lead: LeadKind; echo: 0 | 1 | 2; waveLoop: boolean; paths: WavePath[];
-  track: { name: string; bpm: number | null } | null; trackError: string | null;
+  track: Track | null; trackError: string | null; loading: string | null;
+  speed: number; fx: Fx; loop: 0 | 1 | 2 | 4 | 8; busy: boolean;
   pulling: number | null; ready: boolean[];
-  rec: { phase: "idle" | "armed" | "rolling"; bars: 8 | 16; t0: number; t1: number };
-  take: Take | null; tapePlaying: boolean;
+  rec: { phase: "idle" | "armed" | "rolling"; /** 0 runs until it is stopped. */ bars: 0 | 8 | 16 | 32; t0: number; t1: number };
+  take: Take | null; takes: Take[]; format: Format; loud: boolean; tapePlaying: boolean;
   say: string;
 };
 
@@ -71,8 +80,8 @@ class Engine {
     write: false, swing: GROOVES[SIDE_B.startGroove].swing, kit: 1, roll: false,
     tone: 1, follow: false, octave: 0, lineLoop: false, lines: [],
     lead: 0, echo: 0, waveLoop: false, paths: [],
-    track: null, trackError: null, pulling: null, ready: GROOVES.map(() => false),
-    rec: { phase: "idle", bars: 8, t0: 0, t1: 0 }, take: null, tapePlaying: false, say: "",
+    track: null, trackError: null, loading: null, speed: 100, fx: PLAIN, loop: 0, busy: false, pulling: null, ready: GROOVES.map(() => false),
+    rec: { phase: "idle", bars: 8, t0: 0, t1: 0 }, take: null, takes: [], format: "wav24", loud: true, tapePlaying: false, say: "",
   };
   ctx: AudioContext | null = null;
   deck: Deck | null = null;
@@ -102,13 +111,13 @@ class Engine {
   private mixAn!: AnalyserNode;
   private tap: AudioWorkletNode | ScriptProcessorNode | null = null;
   private partTaps: AudioWorkletNode[] = [];
-  private partChunks: Record<Layer, { frame: number; pcm: Int16Array }[]> = { record: [], drums: [], lines: [], waves: [] };
+  private partChunks: Record<Layer, { frame: number; l: Float32Array; r: Float32Array }[]> = { record: [], drums: [], lines: [], waves: [] };
   private chunks: { frame: number; l: Float32Array; r: Float32Array }[] = [];
 
   private nextStep = 0;
   /** Added to a deck's own step count, so two-bar loops keep their place when the record changes. */
   private songBase = 0;
-  private pending: { deck: Deck; at: number; groove: number; grid: Uint8Array | null; swing: number; song: number; track: State["track"]; tempo: number | null } | null = null;
+  private pending: { deck: Deck; at: number; groove: number; grid: Uint8Array | null; swing: number; song: number; track: State["track"]; tempo: number | null; beat: boolean; same: boolean } | null = null;
   private hits: (Hit & { step: number })[] = [];
   private openHat: Hit | null = null;
   private skip = new Set<string>();
@@ -138,7 +147,14 @@ class Engine {
     return () => { this.frames.delete(f); };
   }
   get groove(): Groove { return GROOVES[this.s.groove]; }
-  get rate() { return (this.s.fast ? 1.35 : 1) * (1 + this.s.pitch / 100); }
+  /** The groove as the instruments play it: in the song's key, when there is a song. */
+  get tuned(): Groove { return this.tune4(this.s.groove); }
+  private tune4(gi: number) { const k = this.s.track?.key; return k ? tuned(GROOVES[gi], k) : GROOVES[gi]; }
+  /** The key being heard, or null for a song that has none. */
+  get key() { return this.s.track && !this.s.track.key ? null : keyAt(this.tuned, this.rate); }
+  /** Drums and bars need a tempo. A song may not have one yet. */
+  get timed() { return !this.s.track || !!this.s.track.bpm; }
+  get rate() { return (this.s.fast ? 1.35 : 1) * (1 + this.s.pitch / 100) * (this.s.track ? this.s.speed / 100 : 1); }
   get bpm() { return (this.s.track?.bpm ?? this.s.tempo ?? this.groove.bpm) * this.rate; }
   get on() { return this.s.status === "playing"; }
 
@@ -265,27 +281,13 @@ class Engine {
     const gain = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; };
     this.prepare(ctx.sampleRate);
     this.noise = this.ready!.noise;
-    const mix = gain(0.5);
-    for (const l of LAYERS) {
-      this.layer[l] = gain(); this.meter[l] = ctx.createAnalyser(); this.meter[l].fftSize = 256;
-      this.layer[l].connect(mix); this.layer[l].connect(this.meter[l]);
-    }
-    this.cutGain = gain(); this.cutGain.connect(this.layer.record);
-
-    this.drumIn = gain(); this.kitFilter = ctx.createBiquadFilter(); this.kitShape = ctx.createWaveShaper();
-    this.kitFilter.type = "lowpass"; this.kitShape.oversample = "2x";
-    this.drumIn.connect(this.kitFilter).connect(this.kitShape).connect(this.layer.drums);
-    this.applyKit();
-
-    const verb = ctx.createConvolver();
+    const { mix, layer, drumIn, kitFilter, kitShape, verb, send, echoDelay, echoWet } = this.band(ctx);
+    Object.assign(this, { layer, drumIn, kitFilter, kitShape, send, echoDelay, echoWet });
+    for (const l of LAYERS) { this.meter[l] = ctx.createAnalyser(); this.meter[l].fftSize = 256; layer[l].connect(this.meter[l]); }
+    this.fx = effects(ctx, null, this.s.fx); this.songGain = gain();
+    this.cutGain = gain(); this.cutGain.connect(this.fx.input); this.fx.out.connect(this.songGain).connect(layer.record);
     // Loading the reverb takes a moment, so it comes in behind the first sound.
-    window.setTimeout(() => (verb.buffer = this.ready!.room), 60);
-    this.send = gain(); this.send.connect(verb).connect(mix);
-    const linesWet = gain(0.25), wavesWet = gain(0.35);
-    this.layer.lines.connect(linesWet).connect(this.send); this.layer.waves.connect(wavesWet).connect(this.send);
-    this.echoDelay = ctx.createDelay(2); this.echoWet = gain(0);
-    const fb = gain(0.35);
-    this.layer.waves.connect(this.echoWet).connect(this.echoDelay); this.echoDelay.connect(fb).connect(this.echoDelay); this.echoDelay.connect(mix);
+    window.setTimeout(() => (verb.buffer = this.ready!.room), 60); window.setTimeout(() => (this.fx.verb.buffer = this.ready!.room), 400);
 
     // The radio: the same music through a small, distant speaker.
     this.clear = gain(1); this.radio = gain(0); this.black = gain(1);
@@ -301,6 +303,7 @@ class Engine {
     this.whistle = ctx.createOscillator(); this.whistle.connect(this.whistleGain).connect(this.black); this.whistle.start();
 
     const { comp, lim } = levels(ctx);
+    this.comp = comp;
     this.black.connect(comp);
     this.out = lim;
     this.mixAn = ctx.createAnalyser(); this.mixAn.fftSize = 2048; this.mixAn.smoothingTimeConstant = 0;
@@ -308,9 +311,24 @@ class Engine {
     this.bus = gain(1);
     lim.connect(this.bus).connect(this.duck); this.tapeGain.connect(this.duck);
     this.duck.connect(this.mixAn); this.duck.connect(this.master).connect(ctx.destination);
-    for (const l of LAYERS) this.layer[l].gain.value = this.s.mutes[l] ? 0 : 1;
   }
-  private bus!: GainNode;
+  private bus!: GainNode; private fx!: ReturnType<typeof effects>; private songGain!: GainNode; private comp!: DynamicsCompressorNode;
+  /** The instruments and what they run through. Playing and making a file build the same one. */
+  private band(ctx: BaseAudioContext) {
+    const gain = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; };
+    const mix = gain(0.5), layer = {} as Record<Layer, GainNode>;
+    for (const l of LAYERS) { layer[l] = gain(this.s.mutes[l] ? 0 : 1); layer[l].connect(mix); }
+    const drumIn = gain(), kitFilter = ctx.createBiquadFilter(), kitShape = ctx.createWaveShaper();
+    kitFilter.type = "lowpass"; kitShape.oversample = "2x";
+    drumIn.connect(kitFilter).connect(kitShape).connect(layer.drums);
+    this.applyKit(kitFilter, kitShape);
+    const verb = ctx.createConvolver(), send = gain(), linesWet = gain(0.25), wavesWet = gain(0.35);
+    send.connect(verb).connect(mix);
+    layer.lines.connect(linesWet).connect(send); layer.waves.connect(wavesWet).connect(send);
+    const echoDelay = ctx.createDelay(2), echoWet = gain(0), fb = gain(0.35);
+    layer.waves.connect(echoWet).connect(echoDelay); echoDelay.connect(fb).connect(echoDelay); echoDelay.connect(mix);
+    return { mix, layer, drumIn, kitFilter, kitShape, verb, send, echoDelay, echoWet };
+  }
 
   private addTap(ctx: AudioContext) {
     const take = (frame: number, l: Float32Array, r: Float32Array) => { if (this.s.rec.phase !== "idle") { this.chunks.push({ frame, l, r }); this.checkRec(); } };
@@ -324,10 +342,11 @@ class Engine {
         const p = new AudioWorkletNode(ctx, "tap", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: "explicit" });
         p.port.onmessage = ({ data }) => {
           if (this.s.rec.phase === "idle") return;
-          const pcm = new Int16Array(data.l.length * 2);
-          // Half volume, the level each part has in the mix.
-          for (let i = 0; i < data.l.length; i++) { pcm[i * 2] = pcm16(data.l[i] * 0.5); pcm[i * 2 + 1] = pcm16(data.r[i] * 0.5); }
-          this.partChunks[layer].push({ frame: data.frame, pcm });
+          const { l, r } = data as { l: Float32Array; r: Float32Array };
+          let loud = 0;
+          // Half volume, the level each part has in the mix. Silence is not kept.
+          for (let i = 0; i < l.length; i++) { l[i] *= 0.5; r[i] *= 0.5; loud = Math.max(loud, Math.abs(l[i]), Math.abs(r[i])); }
+          if (loud > 0.00001) this.partChunks[layer].push({ frame: data.frame, l, r });
         };
         this.layer[layer].connect(p); p.connect(ctx.destination);
         this.partTaps.push(p);
@@ -395,8 +414,17 @@ class Engine {
     }
     this.listen(dt);
     if (this.s.tapePlaying) this.tapePos = Math.min(this.s.take!.seconds, this.tapeStart.from + (t - this.tapeStart.at));
+    const d = this.deck;
+    if (this.on && d && this.s.track && !this.pending && !d.loop && !d.held && d.place(d.slipAt(t)) > d.length + d.buffer.sampleRate * 0.4) this.over();
     this.frames.forEach((f) => f(t, dt));
   };
+  /** The song has run out: stop, and wait at the beginning. */
+  private over() {
+    const { rec } = this.s;
+    if (rec.phase === "rolling") { if (!rec.bars && rec.t1 > this.ctx!.currentTime + 1) this.record(); return; }
+    if (rec.phase !== "idle" || this.s.tapePlaying) return;
+    this.pause(); window.setTimeout(() => this.seek(0, true), 60);
+  }
 
   /** Light follows the mix: fast up, slow down. */
   private listen(dt: number) {
@@ -444,7 +472,7 @@ class Engine {
     const grid = next?.grid ?? this.s.grid, track = next ? next.track : this.s.track;
     const col = ((step % 16) + 16) % 16, song = this.song(step), gi = next?.groove ?? this.s.groove;
     if (this.s.click && col % 4 === 0 && (!track || track.bpm)) this.tick(t, col === 0);
-    const drums = this.s.beat && (!track || track.bpm);
+    const drums = (next ? next.beat : this.s.beat) && (!track || track.bpm);
     if (drums) VOICES.forEach((voice, r) => {
       const v = grid[r * 16 + col];
       if (!v || this.skip.delete(`${step}:${voice}`)) return;
@@ -542,18 +570,20 @@ class Engine {
     extra(4, some(), off);
     this.setGrid(w);
   }
-  applyKit() {
+  applyKit(filter = this.kitFilter, shape = this.kitShape) {
+    if (!filter) return;
     const k = this.s.kit;
-    this.kitFilter.frequency.value = k === 0 ? 6000 : 20000;
+    filter.frequency.value = k === 0 ? 6000 : 20000;
     const drive = [1.6, 0, 4][k], c = new Float32Array(1024);
     for (let i = 0; i < 1024; i++) { const x = (i / 1023) * 2 - 1; c[i] = drive ? Math.tanh(x * drive) / Math.tanh(drive) : x; }
-    this.kitShape.curve = drive ? c : null;
+    shape.curve = drive ? c : null;
   }
 
   /* ---------- strings ---------- */
   stringMidi(i: number, bar: number, gi = this.s.groove) {
-    const g = GROOVES[gi];
-    return (this.s.follow ? chordNote(g, ((bar % 4) + 4) % 4, i) : scaleNote(g, i)) + 12 * this.s.octave;
+    const g = this.tune4(gi);
+    // A song's own chords are not known, so there the strings keep to its key.
+    return (this.s.follow && !this.s.track ? chordNote(g, ((bar % 4) + 4) % 4, i) : scaleNote(g, i)) + 12 * this.s.octave;
   }
   private pluckBuffer(midi: number, v: number, p: number) {
     const vb = Math.min(2, Math.floor(v * 3)), pb = Math.min(2, Math.floor(p * 6)), key = `${midi}|${vb}|${pb}|${this.s.tone}`;
@@ -597,7 +627,7 @@ class Engine {
   }
 
   /* ---------- waves ---------- */
-  waveMidi(y: number, gi = this.s.groove) { return scaleNote(GROOVES[gi], 5 + Math.max(0, Math.min(10, y))); }
+  waveMidi(y: number, gi = this.s.groove) { return scaleNote(this.tune4(gi), 5 + Math.max(0, Math.min(10, y))); }
   private waveHz(y: number, gi?: number) { return hz(this.waveMidi(y, gi)) * this.rate; }
   private waveCut(x: number) { return 500 * 12 ** Math.max(0, Math.min(1, x)); }
   private drawing = new Map<number, { start: number; from: number; pts: PathPoint[] }>();
@@ -647,7 +677,7 @@ class Engine {
 
   /* ---------- deck controls ---------- */
   touch(id: StationId) { if (!this.s.played[id]) this.set({ played: { ...this.s.played, [id]: true } }); }
-  grab() { this.touch("vinyl"); this.deck?.grab(); }
+  grab(from: StationId = "vinyl") { this.touch(from); this.deck?.grab(); }
   move(samples: number) { this.deck?.move(samples); }
   drop() { this.deck?.drop(); if (this.waiting) this.commit(); }
   setSpeed(fast: boolean) { this.set({ fast }); this.setMotor(); }
@@ -690,7 +720,8 @@ class Engine {
     if (stopped && !this.s.braked && ctx.state === "running") { window.setTimeout(() => this.commit(), 60); return; }
     this.waiting = null;
     const grid = w.same || (this.s.edited && this.s.keepBeat) ? null : gridOf(g);
-    const next = new Deck(ctx, w.buffer, this.cutGain, this.worklet, w.track ? loopLength(g.bpm, ctx.sampleRate) / 64 : w.buffer.length / 64, baked);
+    const next = new Deck(ctx, w.buffer, this.cutGain, this.worklet, w.track ? (60 / (w.track.bpm ?? g.bpm) / 4) * ctx.sampleRate : w.buffer.length / 64, baked, !!w.track);
+    if (w.track) next.origin = w.track.first;
     const LEAD = 0.06;
     let at: number, song = 0;
     if (stopped) { at = ctx.currentTime + LEAD + 0.02; }
@@ -702,9 +733,12 @@ class Engine {
     }
     next.gain.gain.setValueAtTime(0, at - LEAD); next.gain.gain.linearRampToValueAtTime(1, at + LEAD);
     old.gain.gain.setValueAtTime(1, at - LEAD); old.gain.gain.linearRampToValueAtTime(0, at + LEAD);
-    next.cue(this.rate, at, LEAD);
+    // A song starts at its own speed and with nothing done to it.
+    if (w.track) this.set({ fast: false, pitch: 0, speed: 100 });
+    if (!w.same) { this.fx.set(PLAIN, at, 0.02); this.setLevel(w.track, at); }
+    next.cue(w.track ? 1 : (this.s.fast ? 1.35 : 1) * (1 + this.s.pitch / 100), at, LEAD);
     if (this.s.braked) next.setMotor(0);
-    this.pending = { deck: next, at, groove: w.groove, grid, swing, song, track: w.track, tempo: w.tempo };
+    this.pending = { deck: next, at, groove: w.groove, grid, swing, song, track: w.track, tempo: w.tempo, beat: w.track ? false : w.same ? this.s.beat : true, same: !!w.same };
     this.usingNext = false;
     this.queue.push({ t: at, kind: "groove" });
     if (this.s.braked) this.resume();
@@ -715,28 +749,98 @@ class Engine {
     if (!this.usingNext) { this.nextStep = 0; }
     this.usingNext = false; this.pending = null; this.deck = p.deck; this.songBase = p.song;
     this.light.colors = GROOVES[p.groove].light;
-    this.set({ groove: p.groove, swing: p.swing, track: p.track, tempo: p.tempo, asked: null, pulling: null, ...(p.grid ? { grid: p.grid, edited: false } : {}), beat: p.track ? this.s.beat : true,
+    this.set({ groove: p.groove, swing: p.swing, track: p.track, tempo: p.tempo, asked: null, pulling: null, ...(p.grid ? { grid: p.grid, edited: false } : {}), beat: p.beat, ...(p.same ? {} : { fx: PLAIN, loop: 0 as const, loading: null }),
       say: p.track ? `Playing ${p.track.name}` : p.groove === this.s.groove && !this.s.track ? `${Math.round((p.tempo ?? GROOVES[p.groove].bpm) * this.rate)} beats a minute` : `Now playing ${GROOVES[p.groove].name}` });
+    if (!this.s.braked && Math.abs(this.deck.want - this.rate) > 1e-6) this.setMotor();
     this.setEcho();
     if (this.s.station === "lines") this.warmStrings();
   }
 
-  /* ---------- the visitor's own track ---------- */
+  /* ---------- the visitor's own song ---------- */
+  private loadId = 0;
+  /** Reads a file here in the browser. Nothing is sent anywhere. */
   async load(file: File) {
+    if (this.s.rec.phase !== "idle") return this.set({ trackError: "Stop the recording first. Then bring in your song." });
     if (!this.ctx) this.power();
-    this.set({ trackError: null });
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const id = ++this.loadId, small = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 900, minutes = small ? 6 : 10;
+    const fail = (trackError: string) => { if (id === this.loadId) this.set({ trackError, loading: null }); };
+    this.stopTape(); this.go("song");
+    this.set({ trackError: null, loading: "Opening your song" });
+    if (file.size > (small ? 250 : 700) * 1e6) return fail("That file is too big to open here. Try the sound on its own, as MP3 or M4A.");
     try {
-      const all = await this.ctx!.decodeAudioData(await file.arrayBuffer());
-      const n = Math.min(all.length, all.sampleRate * 240), ch = Math.min(2, all.numberOfChannels);
-      const buffer = new AudioBuffer({ numberOfChannels: ch, length: n, sampleRate: all.sampleRate });
-      for (let c = 0; c < ch; c++) buffer.copyToChannel(all.getChannelData(c).subarray(0, n), c);
+      let buffer: AudioBuffer;
+      try { buffer = await ctx.decodeAudioData(await file.arrayBuffer()); } catch { return fail("There's no sound in that file this browser can read. MP3, WAV, M4A and MP4 work best."); }
+      if (id !== this.loadId) return;
+      const n = Math.min(buffer.length, buffer.sampleRate * 60 * minutes), cut = n < buffer.length ? minutes : null;
+      if (cut || buffer.numberOfChannels > 2) {
+        const all = buffer; buffer = new AudioBuffer({ numberOfChannels: Math.min(2, all.numberOfChannels), length: n, sampleRate: all.sampleRate });
+        for (let c = 0; c < buffer.numberOfChannels; c++) buffer.copyToChannel(all.getChannelData(c).subarray(0, n), c);
+      }
+      this.set({ loading: "Finding the beat" });
+      const { shape, bpm, first, key, wide } = await study(buffer);
       await this.booting;
-      this.touch("vinyl");
-      this.waiting = { buffer, groove: this.s.groove, track: { name: file.name.replace(/\.[^.]+$/, "").slice(0, 40), bpm: null }, tempo: null };
-      this.commit();
-    } catch { this.set({ trackError: "That file would not play. Try MP3 or WAV." }); }
+      if (id !== this.loadId) return;
+      ++this.pullId; clearTimeout(this.retimer);
+      this.touch("song");
+      this.waiting = { buffer, groove: this.s.groove, track: { name: file.name.replace(/\.[^.]+$/, "").replace(/_/g, " ").slice(0, 60), seconds: n / buffer.sampleRate, bpm, first, cut, shape, key, wide }, tempo: null };
+      if (this.s.status === "paused") this.resume();
+      else if (ctx.state !== "running") this.set({ loading: "Ready. Turn the sound on." });
+      this.taps = []; this.commit();
+    } catch { fail("That song didn't open. Try it once more, or try another file."); }
   }
-  eject() { this.taps = []; void this.pull(this.s.groove); }
+  eject() { this.taps = []; ++this.loadId; void this.pull(this.s.groove); }
+  /** Songs come in at an even level, low enough that nothing squeezes them. */
+  private setLevel(track: Track | null, at: number) {
+    this.songGain.gain.setTargetAtTime(track ? Math.min(3, 0.7 / track.shape.top) / 0.5 : 1, at, 0.02);
+    this.comp.threshold.setTargetAtTime(track ? 0 : -14, at, 0.02);
+  }
+  setFx(p: Partial<Fx>) { const fx = { ...this.s.fx, ...p }; this.set({ fx }); this.fx?.set(fx, this.ctx!.currentTime, 0.015); }
+  setSongSpeed(speed: number) { this.set({ speed }); this.setMotor(); }
+
+  /** Move to another place, in samples. While something plays along it keeps to whole bars, so the beat never trips. */
+  seek(to: number, exact = false) {
+    const d = this.deck, { track, beat, click, lines, paths } = this.s;
+    if (!d || !track || this.pending || d.held) return;
+    const now = this.ctx!.currentTime, at = d.place(d.slipAt(now)), bar = d.step * 16, end = d.length - d.buffer.sampleRate * 0.2;
+    let p = Math.max(0, Math.min(end, to));
+    if (track.bpm && !exact && (beat || click || lines.length || paths.length)) { p = at + Math.round((p - at) / bar) * bar; while (p < 0) p += bar; while (p > end && p > bar) p -= bar; }
+    let loop = d.loop;
+    if (loop && (p < loop.a || p >= loop.a + loop.len)) loop = { ...loop, a: track.first + Math.floor((p - track.first) / bar) * bar };
+    const was = d.stepAt(now);
+    d.jump(p, loop);
+    this.songBase += Math.round((was - d.stepAt(now)) / 16) * 16;
+    this.plan();
+  }
+  /** Bars forward or back. */
+  skipBars(n: number) { const d = this.deck, sr = this.ctx?.sampleRate ?? SR; if (d) this.seek(d.place(d.slipAt(this.ctx!.currentTime)) + n * (this.s.track?.bpm ? d.step * 16 : sr * 5)); }
+  setLoop(loop: State["loop"]) {
+    const d = this.deck, { track } = this.s;
+    if (!d || !track?.bpm || this.pending) return;
+    const bar = d.step * 16, p = d.place(d.slipAt(this.ctx!.currentTime));
+    d.round(loop ? { a: track.first + Math.floor((p - track.first) / bar) * bar, len: bar * loop } : null);
+    this.set({ loop, say: loop ? `Looping ${loop} ${loop > 1 ? "bars" : "bar"}` : "Loop off" });
+  }
+  /** Forget what was scheduled and count again from here. */
+  private plan() {
+    const d = this.deck!;
+    this.replan();
+    this.nextStep = Math.ceil((d.slipAt(this.ctx!.currentTime + 0.02) - d.origin) / d.step);
+  }
+  /** A corrected tempo, or a corrected place for beat one. */
+  retime(bpm: number, first = this.s.track?.first ?? 0) {
+    const d = this.deck, { track } = this.s;
+    if (!d || !track || this.pending || bpm < 40 || bpm > 240) return;
+    if (d.loop) this.setLoop(0);
+    const now = this.ctx!.currentTime, was = d.stepAt(now), step = (60 / bpm / 4) * this.ctx!.sampleRate, bar = step * 16;
+    first = ((first % bar) + bar) % bar;
+    d.step = step; d.origin = d.off + first;
+    this.songBase += Math.round((was - d.stepAt(now)) / 16) * 16;
+    this.pathLeads.forEach((l) => l.stop(now, 0.05)); this.pathLeads.clear();
+    this.set({ track: { ...track, bpm, first } });
+    this.plan(); this.setEcho();
+  }
   private taps: number[] = [];
   tapTempo(stamp: number) {
     const t = this.heardAtEvent(stamp), d = this.deck;
@@ -745,12 +849,67 @@ class Engine {
     this.taps.push(t);
     if (this.taps.length < 4) return this.taps.length;
     const gap = (this.taps[3] - this.taps[0]) / 3, bpm = Math.max(40, Math.min(220, 60 / gap / this.rate));
-    d.step = (60 / bpm / 4) * this.ctx!.sampleRate;
-    d.origin = d.slipAt(this.taps[0]);
-    this.nextStep = Math.ceil((d.slipAt(this.ctx!.currentTime + 0.02) - d.origin) / d.step);
+    if (d.loop) this.setLoop(0);
+    this.retime(bpm, d.slipAt(this.taps[0]) - d.off);
     this.taps = [];
-    this.set({ track: { ...this.s.track, bpm }, beat: true });
     return 4;
+  }
+
+  /** Everything that repeats over the song, two bars of it, rendered once it has settled. */
+  private async loopOf(sr: number) {
+    const { beat, lines, paths, grid, swing, kit, groove: gi, echo, mutes } = this.s;
+    const has = { drums: beat && !mutes.drums && grid.some(Boolean), lines: lines.length > 0 && !mutes.lines, waves: paths.length > 0 && !mutes.waves };
+    if (!this.timed || !(has.drums || has.lines || has.waves)) return null;
+    const dur = this.stepDur, span = PATH_STEPS * dur, ctx = new OfflineAudioContext(2, Math.ceil(span * 3.1 * sr), sr), b = this.band(ctx);
+    b.verb.buffer = this.ready!.room; b.mix.gain.value = 0.5; b.mix.connect(ctx.destination);
+    b.echoDelay.delayTime.value = Math.min(1.9, dur * (echo === 2 ? 3 : 2)); b.echoWet.gain.value = echo ? 0.5 : 0;
+    let open: Hit | null = null;
+    for (let i = 0; i < PATH_STEPS * 3; i++) {
+      const t = stepPos(i, dur, swing), two = i % PATH_STEPS;
+      if (has.drums) VOICES.forEach((voice, r) => {
+        const v = grid[r * 16 + (i % 16)];
+        if (!v) return;
+        if (voice === "hat" && open) { open.out.gain.setTargetAtTime(0, t, 0.004); open = null; }
+        const h = drum(ctx, b.drumIn, voice === "snare" || voice === "clap" ? b.send : null, this.noise, voice, v === 2 ? 1 : 0.7, t, { percHz: GROOVES[gi].percHz, hand: gi === MONSOON, tight: kit === 2 ? 0.6 : 1 });
+        if (voice === "open") open = h;
+      });
+      if (has.lines) for (const n of lines) if (n.s === two) {
+        const s = ctx.createBufferSource(), g = ctx.createGain();
+        s.buffer = this.pluckBuffer(this.stringMidi(n.i, Math.floor(i / 16)), n.v, n.p); s.detune.value = 1200 * Math.log2(this.rate); g.gain.value = 0.9;
+        s.connect(g).connect(b.layer.lines); s.start(t);
+      }
+      if (has.waves) for (const p of paths) if (p.start === two) {
+        const lead = new Lead(ctx, b.layer.waves, this.s.lead, this.waveHz(p.pts[0].y), this.waveCut(p.pts[0].x), t);
+        for (const q of p.pts) { lead.pitch(this.waveHz(q.y), t + q.s * dur); lead.cut(this.waveCut(q.x), t + q.s * dur); }
+        lead.stop(t + p.len * dur);
+      }
+    }
+    return { buffer: await ctx.startRendering(), span };
+  }
+  /** The whole song with everything as it is set now, made faster than it plays. It lands on the tape. */
+  async wholeSong() {
+    const d = this.deck, { track, fx, busy, beat, rec } = this.s;
+    if (!d || !track || busy || this.pending || rec.phase !== "idle") return;
+    this.set({ busy: true, say: "Making the file" });
+    try {
+      await new Promise((ok) => setTimeout(ok, 30)); // let the button say so first
+      const sr = d.buffer.sampleRate, rate = this.rate, long = d.length / rate / sr, n = Math.ceil((long + (fx.room ? 1.8 : 0)) * sr), loop = await this.loopOf(sr);
+      const ctx = new OfflineAudioContext(2, n + this.lag, sr), chain = effects(ctx, fx.room ? this.ready!.room : null, fx), g = ctx.createGain(), { comp, lim } = levels(ctx);
+      comp.threshold.value = 0; g.gain.value = this.s.mutes.record ? 0 : Math.min(3, 0.7 / track.shape.top);
+      chain.out.connect(g).connect(comp); lim.connect(ctx.destination);
+      let made = false;
+      if (this.worklet) try {
+        await loadWorklets(ctx);
+        new AudioWorkletNode(ctx, "deck", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { now: rate, buf: Array.from({ length: d.buffer.numberOfChannels }, (_, c) => d.buffer.getChannelData(c)) } }).connect(chain.input);
+        made = true;
+      } catch { /* the plain player below */ }
+      if (!made) { const s = ctx.createBufferSource(); s.buffer = d.buffer; s.playbackRate.value = rate; s.connect(chain.input); s.start(); }
+      if (loop) { const s = ctx.createBufferSource(); s.buffer = loop.buffer; s.loop = true; s.loopStart = loop.span; s.loopEnd = loop.span * 2; s.connect(comp); s.start(track.first / rate / sr, loop.span); s.stop(long); }
+      const out = await ctx.startRendering(), l = out.getChannelData(0).subarray(this.lag), r = out.getChannelData(1).subarray(this.lag);
+      const what = beat && loop ? "with drums" : this.s.speed < 97 ? "slowed" : this.s.speed > 103 ? "sped up" : fx === PLAIN ? "" : "mixed";
+      this.keep({ l, r, sr, name: `${track.name.slice(0, what ? 16 : 28).trim()}${what && ", "}${what}`, file: track.name });
+      this.set({ busy: false, station: "tape", say: "The whole song is on the tape" });
+    } catch (e) { console.error("[song]", e); this.set({ busy: false, trackError: "There wasn't enough memory to make the whole song. Record a part of it instead." }); }
   }
 
   /* ---------- tempo game and radio ---------- */
@@ -783,7 +942,7 @@ class Engine {
     const { rec } = this.s;
     if (!this.on || !this.deck) return;
     if (rec.phase === "armed") { this.tapOn(false); this.set({ rec: { ...rec, phase: "idle" }, say: "Recording cancelled" }); return; }
-    if (rec.phase === "rolling") { const t1 = Math.min(rec.t1, this.nextBar()); this.set({ rec: { ...rec, t1 } }); return; }
+    if (rec.phase === "rolling") { const t1 = Math.min(rec.t1, rec.bars && this.timed ? this.nextBar() : Math.max(rec.t0 + 0.5, this.ctx!.currentTime + 0.02)); this.set({ rec: { ...rec, t1 } }); return; }
     this.stopTape();
     // A new record or tempo on its way in goes first, so a take never changes halfway.
     if (this.s.asked !== null || this.s.pulling !== null || this.waiting || this.pending) {
@@ -800,12 +959,14 @@ class Engine {
   private arm() {
     const { rec } = this.s;
     this.chunks = []; this.used = new Set(); for (const l of LAYERS) this.partChunks[l] = [];
-    const t0 = this.nextBar(0.35), t1 = t0 + rec.bars * 16 * this.stepDur;
-    this.tapOn(true);
-    this.set({ rec: { ...rec, phase: "armed", t0, t1 }, say: `Recording ${rec.bars} bars from the next bar` });
+    const bars = this.timed ? rec.bars : 0, t0 = this.timed ? this.nextBar(0.35) : this.ctx!.currentTime + 0.35, t1 = t0 + (bars ? bars * 16 * this.stepDur : LONGEST);
+    this.tapOn(true, bars > 0);
+    this.set({ rec: { ...rec, phase: "armed", t0, t1 }, say: bars ? `Recording ${bars} bars from the next bar` : "Recording until you stop" });
   }
   used = new Set<StationId>();
-  private tapOn(v: boolean) { if (this.tap instanceof AudioWorkletNode) this.tap.port.postMessage(v); this.partTaps.forEach((p) => p.port.postMessage(v)); }
+  private parted = false;
+  /** Parts are kept for whole bars only. A long free take would not fit in memory five times. */
+  private tapOn(v: boolean, parts = false) { this.parted = parts; if (this.tap instanceof AudioWorkletNode) this.tap.port.postMessage(v); this.partTaps.forEach((p) => p.port.postMessage(v && parts)); }
   private checkRec() {
     const { rec } = this.s, now = this.ctx!.currentTime;
     if (rec.phase === "armed" && now >= rec.t0) this.set({ rec: { ...rec, phase: "rolling" } });
@@ -820,18 +981,28 @@ class Engine {
   private lag = 0;
   /** The notes as they stand, with the key they are heard in. */
   midi() {
-    const { track } = this.s, k = keyAt(this.groove, this.rate);
-    return makeMidi({ groove: this.groove, bpm: this.bpm, shift: k.shift, swing: this.s.swing, grid: this.s.grid, lines: this.s.lines, paths: this.s.paths, string: (i, bar) => this.stringMidi(i, bar), own: !!track });
+    const { track } = this.s, k = keyAt(this.tuned, this.rate);
+    return makeMidi({ groove: this.tuned, bpm: this.bpm, shift: k.shift, swing: this.s.swing, grid: this.s.grid, lines: this.s.lines, paths: this.s.paths, string: (i, bar) => this.stringMidi(i, bar), own: !!track });
   }
   /** Everything for a music program in one file. */
   pack() {
     const t = this.s.take, p = t?.pack;
     if (!t || !p) return null;
-    const NAME: Record<Layer, string> = { record: "record", drums: "drums", lines: "strings", waves: "melody" }, enc = new TextEncoder();
-    const parts = LAYERS.flatMap((l) => (p.parts[l] ? [{ name: `${NAME[l]}.wav`, data: wavBytes(p.parts[l]!, t.sr) }] : []));
-    const facts = [t.name, "", `Tempo: ${+p.bpm.toFixed(2)} BPM`, p.key && `Key: ${p.key}`, `Length: ${p.bars} bars of 4/4`, `Audio: WAV, 16 bit, ${t.sr / 1000} kHz`, "", "mix.wav is what you heard.", "The other WAV files are the parts alone, without echo or reverb. Start them together and they line up.", "notes.mid is four bars of the notes."].filter((x) => x !== null);
-    return zip([{ name: "mix.wav", data: encodeWav(t) }, ...parts, { name: "notes.mid", data: p.midi }, { name: "about.txt", data: enc.encode(facts.join("\r\n")) }]);
+    const NAME: Record<Layer, string> = { record: this.s.track ? "song" : "record", drums: "drums", lines: "strings", waves: "melody" }, enc = new TextEncoder();
+    const parts = LAYERS.flatMap((l) => (p.parts[l] ? [{ name: `${NAME[l]}.wav`, data: wavBytes(...p.parts[l]!, t.sr) }] : []));
+    const facts = [t.name, "", `Tempo: ${+p.bpm.toFixed(2)} BPM`, p.key && `Key: ${p.key}`, `Length: ${p.bars} bars of 4/4`, `Audio: WAV, 24 bit, ${t.sr / 1000} kHz`, "", "mix.wav is what you heard.", "The other WAV files are the parts alone, without echo or reverb. Start them together and they line up.", "notes.mid is four bars of the notes."].filter((x) => x !== null);
+    return zip([{ name: "mix.wav", data: wavBytes(t.l, t.r, t.sr) }, ...parts, { name: "notes.mid", data: p.midi }, { name: "about.txt", data: enc.encode(facts.join("\r\n")) }]);
   }
+  /** Puts a finished recording on the tape. The last few stay to choose from, as many as memory comfortably holds. */
+  private keep(t: Omit<Take, "id" | "seconds" | "peaks">) {
+    const take: Take = { ...t, id: Date.now(), seconds: t.l.length / t.sr, peaks: findPeaks(t.l, t.r, 440) };
+    let left = 900 - take.seconds;
+    const takes = [take, ...this.s.takes.slice(0, 3).filter((x) => (left -= x.seconds) > 0)];
+    this.touch("tape"); this.tapePos = 0;
+    this.set({ take, takes });
+  }
+  pickTake(id: number) { const take = this.s.takes.find((t) => t.id === id); if (take && take !== this.s.take) { this.stopTape(); this.tapePos = 0; this.set({ take }); } }
+  nameTake(name: string) { const { take, takes } = this.s; if (take) { const next = { ...take, name }; this.set({ take: next, takes: takes.map((t) => (t.id === take.id ? next : t)) }); } }
   private finish() {
     const { rec } = this.s, sr = this.ctx!.sampleRate, a = Math.round(rec.t0 * sr), n = Math.max(1, Math.round((rec.t1 - rec.t0) * sr));
     const l = new Float32Array(n), r = new Float32Array(n);
@@ -841,25 +1012,27 @@ class Engine {
     }
     const f = Math.floor(sr * 0.005);
     for (let i = 0; i < f; i++) { const g = i / f; l[i] *= g; r[i] *= g; l[n - 1 - i] *= g; r[n - 1 - i] *= g; }
-    this.chunks = []; this.tapOn(false);
-    const parts: Partial<Record<Layer, Int16Array<ArrayBuffer>>> = {};
-    if (this.partTaps.length) for (const layer of LAYERS) {
-      const out = new Int16Array(n * 2);
-      let loud = 0;
-      for (const c of this.partChunks[layer]) {
-        const off = c.frame - a, from = Math.max(0, -off), to = Math.min(c.pcm.length / 2, n - off);
-        if (to > from) { const bit = c.pcm.subarray(from * 2, to * 2); out.set(bit, (off + from) * 2); for (let i = 0; i < bit.length; i += 8) loud = Math.max(loud, Math.abs(bit[i])); }
-      }
+    this.chunks = []; const parted = this.parted && this.partTaps.length > 0; this.tapOn(false);
+    const parts: Partial<Record<Layer, [Float32Array, Float32Array]>> = {};
+    if (parted) for (const layer of LAYERS) {
+      const all = this.partChunks[layer];
       this.partChunks[layer] = [];
-      if (loud > 30) parts[layer] = out; // a silent part is left out
+      let loud = 0;
+      for (const c of all) for (let i = 0; i < c.l.length; i += 4) loud = Math.max(loud, Math.abs(c.l[i]), Math.abs(c.r[i]));
+      if (loud < 0.001) continue; // a silent part is left out
+      const out: [Float32Array, Float32Array] = [new Float32Array(n), new Float32Array(n)];
+      for (const c of all) {
+        const off = c.frame - a, from = Math.max(0, -off), to = Math.min(c.l.length, n - off);
+        if (to > from) { out[0].set(c.l.subarray(from, to), off + from); out[1].set(c.r.subarray(from, to), off + from); }
+      }
+      parts[layer] = out;
     }
-    const key = keyAt(this.groove, this.rate), bars = Math.round((rec.t1 - rec.t0) / (this.stepDur * 16));
-    const pack = { bpm: this.bpm, key: this.s.track ? null : key.name + (Math.abs(key.cents) > 2 ? `, ${Math.abs(key.cents)} cents ${key.cents > 0 ? "sharp" : "flat"}` : ""), bars, midi: this.midi(), parts };
-    const NAMES: Partial<Record<StationId, string>> = { vinyl: "Scratched", drums: "Hands On", lines: "Strung", waves: "Drawn", tempo: "In the Dark", india: "Tuned In" };
+    const { track } = this.s, key = this.key, bars = Math.round((rec.t1 - rec.t0) / (this.stepDur * 16));
+    const pack = { bpm: this.bpm, key: key && key.name + (Math.abs(key.cents) > 2 ? `, ${Math.abs(key.cents)} cents ${key.cents > 0 ? "sharp" : "flat"}` : ""), bars, midi: this.midi(), parts };
+    const NAMES: Partial<Record<StationId, string>> = { vinyl: "Scratched", song: "Mixed", drums: "Hands On", lines: "Strung", waves: "Drawn", tempo: "In the Dark", india: "Tuned In" };
     const how = [...this.used].map((u) => NAMES[u]).filter(Boolean).pop() ?? "Untouched";
-    const name = `${this.s.track?.name ?? this.groove.name}, ${how}`.slice(0, 28);
-    this.touch("tape"); this.tapePos = 0;
-    this.set({ take: { l, r, sr, seconds: n / sr, name, peaks: findPeaks(l, r, 220), file: this.groove.name, ...(this.partTaps.length ? { pack } : {}) }, rec: { ...rec, phase: "idle" }, station: "tape", say: `Recorded ${Math.round(n / sr)} seconds` });
+    this.keep({ l, r, sr, name: `${(track?.name ?? this.groove.name).slice(0, 26 - how.length).trim()}, ${how}`, file: track?.name ?? this.groove.name, ...(parted ? { pack } : {}) });
+    this.set({ rec: { ...rec, phase: "idle" }, station: "tape", say: `Recorded ${Math.round(n / sr)} seconds` });
   }
   playTape() {
     const { take } = this.s, ctx = this.ctx;
@@ -894,7 +1067,15 @@ class Engine {
     this.tapePos = Math.max(0, Math.min(take.seconds, this.tapePos + seconds));
     if (this.on && Math.abs(seconds) > 0.01) this.knock(3800, Math.min(0.12, Math.abs(seconds) * 0.4), 0.03);
   }
-  wav() { return this.s.take ? new Blob([encodeWav(this.s.take)], { type: "audio/wav" }) : null; }
+  /** Go to a place on the tape, playing or not. */
+  tapeTo(seconds: number) { const { take, tapePlaying } = this.s; if (!take) return; this.stopTape(); this.tapePos = Math.max(0, Math.min(take.seconds - 0.05, seconds)); if (tapePlaying) this.playTape(); }
+  /** The take as a file, in the format and at the level chosen. */
+  async file() {
+    const { take, format, loud } = this.s;
+    if (!take) return null;
+    const gain = loud ? headroom(take) : 1;
+    return format === "m4a" ? encodeM4a(take.l, take.r, take.sr, gain) : new Blob([wavBytes(take.l, take.r, take.sr, format === "wav16" ? 16 : 24, gain)], { type: "audio/wav" });
+  }
 
   go(station: StationId) {
     if (station === this.s.station) return;
