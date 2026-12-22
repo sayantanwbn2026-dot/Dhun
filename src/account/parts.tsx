@@ -1,7 +1,8 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { useReducedMotion } from "framer-motion";
 import { SHOP } from "@/config";
-import Hero from "@/components/hero/Hero";
+import ColorField from "@/components/hero/ColorField";
 import { CountryPick } from "@/components/ui/CountryPick";
 import { COUNTRIES, countryOf, phoneOf, phoneOk } from "@/lib/countries";
 import { setMe, type MeView } from "@/lib/me";
@@ -9,15 +10,17 @@ import { guessRegion } from "@/lib/pricing";
 import { send } from "@/shop/api";
 
 export function Page({ words, title, children }: { words: [string, string]; title: string; children: ReactNode }) {
+  const [mounted, setMounted] = useState(false), reduced = !!useReducedMotion();
+  useEffect(() => setMounted(matchMedia("(min-width: 1024px)").matches), []);
   return (
-    <main className="co-page">
-      <Hero still words={words} />
-      <div className="co-panel"><div className="op">
-        <div className="op-bar"><Link className="logo" to="/">{SHOP.brand}</Link></div>
+    <div className="acp">
+      <div className="acp-color" aria-hidden="true">{mounted && <ColorField reduced={reduced} />}</div>
+      <header className="acp-bar"><Link className="logo" to="/">{SHOP.brand}</Link><Link className="link" to="/">Back to the shop</Link></header>
+      <main className="acp-main">
         <p className="op-word" aria-hidden="true"><span className="op-thin">{words[0]}</span><span className="sunrise">{words[1]}</span></p>
         <div className="ac"><h1 className="title">{title}</h1>{children}</div>
-      </div></div>
-    </main>
+      </main>
+    </div>
   );
 }
 

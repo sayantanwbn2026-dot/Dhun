@@ -1,8 +1,14 @@
 /*
   ACCOUNT
-  Signing in, finishing, and your own page. They sit in the same right-hand
-  half as an order, so the shop always answers you from the same place.
+  Signing in, finishing, and your own page. Each is a page of its own: a bar
+  across the top and one centred column, with nothing of the shop behind it.
 */
+.acp { --c: 1px; position: relative; isolation: isolate; min-height: 100svh; background: var(--ink); }
+.acp-color { position: absolute; z-index: -1; inset: 0; overflow: clip; pointer-events: none; }
+.acp-bar { display: flex; align-items: center; justify-content: space-between; height: 5.25rem; padding: 0 var(--margin); font-size: var(--t-ui); }
+.acp-bar .logo { position: static; transform: none; font-size: 1.875rem; } .acp-bar .link { padding: 0.75rem 0; }
+.acp-main { max-width: calc(34rem + 2 * var(--margin)); margin: 0 auto; padding: var(--s8) var(--margin) var(--section); }
+.acp .op-word { display: block; } .acp .op-word .sunrise { font-size: min(98px, 27vw); }
 .ac { display: grid; gap: var(--s6); max-width: 34rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
 .ac :is(p, h1, h2, ul, ol, dl, dd) { margin: 0; } .ac :is(ul, ol) { padding: 0; list-style: none; }
 .ac button.link { justify-self: start; min-height: 2.75rem; padding: 0; border: 0; background: none; text-align: left; }
