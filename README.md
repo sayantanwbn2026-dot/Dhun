@@ -57,6 +57,16 @@ npm start
 
 `server.mjs` serves the build with security headers on `PORT` (3000 if not set). Put it behind a proxy or CDN that handles HTTPS, and set `IP_HEADER` to the header that proxy writes the visitor's address in, or every visitor shares one rate limit. Database changes in `migrations/` are applied at start.
 
+## On Vercel
+
+Every push to `main` deploys. `scripts/vercel.mjs` packs the site, and `server.mjs` runs as one function in Mumbai.
+Set these under Project, Settings, Environment Variables, then redeploy:
+
+- `DATABASE_URL`: Supabase, Connect, *Transaction pooler* address, with the database password in it. **Without it, test orders disappear whenever Vercel restarts the function.** The tables are made on the first visit.
+- `APP_SECRET`: 64 random characters. Keep it the same, or old order links stop working.
+- `CRON_SECRET`: random characters, for the daily clean-up. For emails that go out on time on a quiet day, call `/api/jobs` every minute from a scheduler with `Authorization: Bearer` and this value.
+- `SITE_URL`: only once you have your own domain.
+
 ## Tests
 
 With the site running:

@@ -21,14 +21,30 @@ export async function sweep() {
 }
 const quietly = (name: string, f: () => Promise<unknown>) => { let busy = false; return async () => { if (busy) return; busy = true; try { await f(); } catch (e) { console.error(`[${name}]`, (e as Error).message); } finally { busy = false; } }; };
 
-const g = globalThis as unknown as { __jobs?: { drain: () => void } };
+const g = globalThis as unknown as { __jobs?: { drain: () => void; tick?: () => void } };
+/** Keeps a Vercel function awake until the work is done. */
+function after(work: Promise<unknown>) {
+  const at = (globalThis as unknown as Record<symbol, { get?: () => { waitUntil?: (p: Promise<unknown>) => void } } | undefined>)[Symbol.for("@vercel/request-context")];
+  at?.get?.()?.waitUntil?.(work);
+}
 /** Starts with the first request. On hosting without a long-lived process, call /api/jobs from a scheduler instead. */
 export function startJobs() {
-  if (g.__jobs) return;
+  if (g.__jobs) return g.__jobs.tick?.();
   const send = quietly("outbox", drain);
+  if (process.env.VERCEL) { // no timers between requests there: each request does what is due, after its answer
+    const clean = quietly("sweep", sweep), count = quietly("measure", flush);
+    let swept = 0, sent = 0;
+    g.__jobs = { drain: () => after(send()), tick: () => {
+      const now = Date.now();
+      if (now - sent > 5000) { sent = now; after(send().then(count)); }
+      if (now - swept > 600_000) { swept = now; after(clean()); }
+    } };
+    g.__jobs.tick!();
+    return;
+  }
   g.__jobs = { drain: send };
   setInterval(send, 5000).unref(); setInterval(quietly("measure", flush), 10_000).unref(); setInterval(quietly("sweep", sweep), 600_000).unref();
   setTimeout(quietly("sweep", sweep), 3000).unref();
 }
 /** Sends new emails now rather than at the next tick. Nobody waits for it. */
-export const nudge = () => { startJobs(); setTimeout(() => g.__jobs!.drain(), 20); };
+export const nudge = () => { startJobs(); if (process.env.VERCEL) g.__jobs!.drain(); else setTimeout(() => g.__jobs!.drain(), 20); };

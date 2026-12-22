@@ -10,9 +10,18 @@ import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 
+/* On Vercel this file is one function (scripts/vercel.mjs packs it). It fills in what Vercel already knows. */
+const VERCEL = !!process.env.VERCEL;
+if (VERCEL) {
+  if (process.env.VERCEL_ENV === "production" && process.env.VERCEL_PROJECT_PRODUCTION_URL) process.env.SITE_URL ||= `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  process.env.DATA_DIR ||= "/tmp/dhun"; // the only folder that can be written to, and it is emptied often
+  process.env.IP_HEADER ||= "x-real-ip"; // Vercel writes this itself
+  process.env.DATABASE_POOL ||= "3";
+}
+
 const root = process.env.DIST_DIR ?? fileURLToPath(new URL("./dist", import.meta.url));
 const { default: app } = await import(pathToFileURL(join(root, "server/server.js")).href);
-const PORT = Number(process.env.PORT ?? 3000), SECURE = (process.env.SITE_URL ?? "").startsWith("https:");
+const PORT = Number(process.env.PORT ?? 3000), SECURE = VERCEL || (process.env.SITE_URL ?? "").startsWith("https:");
 /** Set to the header your proxy writes, such as "cf-connecting-ip". Never trust one that visitors can write themselves. */
 const IP_HEADER = process.env.IP_HEADER?.toLowerCase();
 /** The payment company's domains, for example { script: "https://js.example.com", frame: "https://js.example.com", connect: "https://api.example.com" }. */
@@ -49,8 +58,8 @@ const files = new Map(), client = join(root, "client");
 
 /* The checkout page is the same for everyone who picks the same plan, so one rendering serves a minute of visitors. */
 const kept = new Map();
-const accepts = (req) => { const a = String(req.headers["accept-encoding"] ?? ""); return a.includes("br") ? "br" : a.includes("gzip") ? "gzip" : null; };
-const server = createServer(async (req, res) => {
+const accepts = (req) => { if (VERCEL) return null; /* Vercel packs answers itself */ const a = String(req.headers["accept-encoding"] ?? ""); return a.includes("br") ? "br" : a.includes("gzip") ? "gzip" : null; };
+export default async function handle(req, res) {
   const url = new URL(req.url, "http://x"), path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, "") : "/", how = accepts(req), heads = guard(path);
   try {
     const f = (req.method === "GET" || req.method === "HEAD") && files.get(path);
@@ -85,8 +94,11 @@ const server = createServer(async (req, res) => {
     if (!res.headersSent) res.writeHead(500, { ...heads, "content-type": "text/plain" });
     res.end("Something went wrong here.");
   }
-});
-server.requestTimeout = 20_000;
-server.listen(PORT, () => console.log(`Open on http://localhost:${PORT}`));
-/* A deploy lets requests that are already running finish first. */
-for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10_000).unref(); });
+}
+if (!VERCEL) {
+  const server = createServer(handle);
+  server.requestTimeout = 20_000;
+  server.listen(PORT, () => console.log(`Open on http://localhost:${PORT}`));
+  /* A deploy lets requests that are already running finish first. */
+  for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10_000).unref(); });
+}

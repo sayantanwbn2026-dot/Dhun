@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DATA, env } from "./env.server";
+import { SUPABASE_CA } from "./supabase-ca";
 
 export type Row = Record<string, any>;
 export type Q = <T extends Row = Row>(sql: string, params?: unknown[]) => Promise<T[]>;
@@ -13,7 +14,9 @@ async function connect(): Promise<Db> {
   const url = env("DATABASE_URL");
   if (url) {
     const { default: pg } = await import("pg");
-    const pool = new pg.Pool({ connectionString: url, max: Number(env("DATABASE_POOL") ?? 10), connectionTimeoutMillis: 5000, statement_timeout: 8000 });
+    const at = new URL(url), supabase = /\.supabase\.(com|co)$/.test(at.hostname);
+    if (supabase) at.searchParams.delete("sslmode"); // it would override the check below
+    const pool = new pg.Pool({ connectionString: at.href, ...(supabase ? { ssl: { ca: SUPABASE_CA } } : {}), max: Number(env("DATABASE_POOL") ?? 10), connectionTimeoutMillis: 5000, statement_timeout: 8000 });
     pool.on("error", (e) => console.error("[db]", e.message));
     return {
       q: async (sql, params) => (await pool.query(sql, params as unknown[])).rows,
