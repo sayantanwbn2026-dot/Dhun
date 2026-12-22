@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { SHOP } from "@/config";
 import { getOrder, orderHref, send, type OrderView, type Ref } from "./api";
 import { emailProblem, tidy } from "./email";
-import { fill, planOf } from "./money";
+import { planOf } from "./money";
+
+const TEST = SHOP.mode === "test";
 
 const time = (d: Date | string | null) => (d ? new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", ...(new Date(d).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }) }).format(new Date(d)) : "");
 const day = (d: Date | string) => new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long", year: "numeric" }).format(new Date(d));
@@ -50,7 +52,7 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
     <div className="os">
       <h3 className="title" ref={head} tabIndex={-1}>{title}</h3>
       <p className="os-id">Order <b>{order.id}</b>{o && <>, {planOf(o.plan).label}, {o.total}</>}</p>
-      {st !== "failed" && st !== "expired" && <ol className="os-steps">{rows.map(([name, on, at]) => <li key={name} data-on={on || undefined}><i aria-hidden="true" /><span>{name}<span className="sr-only">{on ? ", done" : ", not yet"}</span></span><span>{on ? time(at ?? null) : name === "Delivered" ? fill(SHOP.delivery.promise, "delivery promise") : ""}</span></li>)}</ol>}
+      {st !== "failed" && st !== "expired" && <ol className="os-steps">{rows.map(([name, on, at]) => <li key={name} data-on={on || undefined}><i aria-hidden="true" /><span>{name}<span className="sr-only">{on ? ", done" : ", not yet"}</span></span><span>{on ? time(at ?? null) : name === "Delivered" ? SHOP.delivery.promise : ""}</span></li>)}</ol>}
       {o?.held && <p className="os-say">A person is looking at this order. We'll email you.</p>}
 
       {o?.needsAccount && (
@@ -71,7 +73,7 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
       {st === "delivered" && o?.deliveredBy === "manual" && <p className="os-say">Premium is on. Close Spotify and open it again to see it.</p>}
       {o?.endsAt && !back && <p className="os-say">Your plan ends on {day(o.endsAt)}. {SHOP.renews ? "" : "It won't renew by itself."}</p>}
 
-      {o?.paidAt && <p className="os-say">Receipt sent to <b>{o.email}</b>. Your bank statement will say {o.statement}. {o.canFixEmail && <button type="button" className="link" aria-expanded={open === "email"} onClick={() => { setSaid(""); setOpen(open === "email" ? null : "email"); }}>Wrong address?</button>}</p>}
+      {o?.paidAt && <p className="os-say">{TEST ? <>This was a preview. Nothing was charged, and no email was sent to <b>{o.email}</b>.</> : <>Receipt sent to <b>{o.email}</b>. Your bank statement will say {o.statement}.</>} {o.canFixEmail && <button type="button" className="link" aria-expanded={open === "email"} onClick={() => { setSaid(""); setOpen(open === "email" ? null : "email"); }}>Wrong address?</button>}</p>}
       {open === "email" && o?.canFixEmail && (
         <form className="os-form" onSubmit={form(async (f) => { const v = asEmail(f); if (v && (await post("email", { email: v, proof: String(f.get("proof") ?? "") }))) setOpen(null); })} noValidate>
           <div className="co-field"><label htmlFor="os-email">Right email address</label><input id="os-email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} /></div>
@@ -86,10 +88,10 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
         {fresh && <a className="btn" href={orderHref(order)}>Track order</a>}
         {!fresh && (st === "failed" || st === "expired") && <a className="btn" href={o ? `/checkout?plan=${o.plan}` : "/checkout"}>Try again</a>}
         {!fresh && st === "delivered" && !SHOP.renews && <a className="btn btn-line" href={`/checkout?plan=${o!.plan}#renew=${order.id}.${order.token}`}>Get {planOf(o!.plan).label} more</a>}
-        {SHOP.support.href ? <a className="link" href={SHOP.support.href}>Get help</a> : <span className="os-none">Get help: {fill(SHOP.support.channel, "support channel")}</span>}
+        {SHOP.support.href ? <a className="link" href={SHOP.support.href}>Get help</a> : SHOP.support.channel && <span className="os-none">Get help: {SHOP.support.channel}</span>}
         {!fresh && o?.paidAt && !back && !o.refund && <button type="button" className="link" aria-expanded={open === "refund"} onClick={() => setOpen(open === "refund" ? null : "refund")}>Request a refund</button>}
       </div>
-      {o?.refund === "requested" && <p className="os-say">We have your refund request. A person replies {fill(SHOP.support.replyTime, "reply time")}.</p>}
+      {o?.refund === "requested" && <p className="os-say">We have your refund request. A person will reply{SHOP.support.replyTime && ` ${SHOP.support.replyTime}`}.</p>}
       {open === "refund" && o?.paidAt && !o.refund && !back && (
         <form className="os-form" onSubmit={form(async (f) => { if (await post("refund", { reason: f.get("reason"), note: String(f.get("note") ?? "") })) setOpen(null); })}>
           <fieldset className="os-pick"><legend>What went wrong?</legend>{REASONS.map((r, i) => <label key={r}><input type="radio" name="reason" value={r} defaultChecked={!i} />{r}</label>)}</fieldset>
