@@ -17,8 +17,13 @@ const be = (n: number, bytes: number) => Array.from({ length: bytes }, (_, i) =>
 const chunk = (id: string, data: number[]) => [...text(id), ...be(data.length, 4), ...data];
 
 function track(name: string, ch: number, notes: Note[]) {
-  const ev = notes.flatMap((n) => {
-    const from = Math.round(n.at), to = Math.max(from + 10, Math.min(END * STEP, Math.round(n.at + n.len))), k = Math.max(0, Math.min(127, n.note));
+  const key = (n: Note) => Math.max(0, Math.min(127, n.note));
+  const ev = notes.flatMap((n, me) => {
+    // Swing moves starts, so a long note can reach past its own next start. It ends there instead.
+    const k = key(n), from = Math.round(n.at), same = notes.filter((o, i) => i !== me && key(o) === k);
+    if (same.some((o) => Math.round(o.at) === from && notes.indexOf(o) < me)) return [];
+    const next = Math.min(END * STEP, ...same.map((o) => Math.round(o.at)).filter((t) => t > from));
+    const to = Math.min(next, Math.max(from + 10, Math.round(n.at + n.len)));
     return [{ t: from, b: [0x90 | ch, k, Math.max(1, Math.min(127, Math.round(n.v * 127)))] }, { t: to, b: [0x80 | ch, k, 0] }];
   }).sort((a, b) => a.t - b.t || a.b[0] - b.b[0]); // a note ends before the same one starts again
   const out = [0, 0xff, 3, name.length, ...text(name)];
