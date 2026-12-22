@@ -1,0 +1,92 @@
+/*
+  DHUN DESIGN SYSTEM
+  ------------------
+  1. Four columns, three rules. The rules at 20.4 / 49.9 / 79.6% run through
+     every section; text always starts one gutter to the right of a rule.
+  2. Two voices. Geist speaks, at every small size. Geist Mono Bold in the
+     sunrise gradient is kept for the name and for one big price per screen,
+     so money is the loudest thing.
+  3. Yellow means "with us" or "act here". Lilac means "at home".
+  4. Square corners. The only circles are records and the dial.
+  5. White square nodes sit where rules cross, never elsewhere.
+  6. One type scale: data, ui, body, lead, title, head, price. Nothing between.
+     h1 and h2 share a size; the price is always the largest thing in view.
+
+  SCREENS (responsive.css)
+  Phone, up to 639px upright: the four columns fold to two. Text starts on the margin,
+  on the centre rule, or one --indent in after a marker. Nowhere else.
+  Tablet and phones on their side, to 1023px: sections keep the desktop's two halves.
+  Portrait screens stack the two opening posters; short or narrow landscape
+  screens split them down the middle.
+*/
+:root {
+  /* color */
+  --ink: #0d0d0f;
+  --ink-2: #151517;
+  --paper: #fcfcfc;
+  --signal: #eafa42;
+  --yellow: #f2fb56;
+  --amber: #fae65d;
+  --peach: #fca272;
+  --orange: #f79b34;
+  --lilac: #b9b4cc;
+  --muted: #a3a3a8; /* 7.6:1 on ink */
+  --track: #3a3a3d;
+  --rule: rgb(255 255 255 / 0.22);
+  --rule-soft: rgb(255 255 255 / 0.14);
+  --sunrise: linear-gradient(to top, var(--peach) 4%, var(--amber) 24%, var(--yellow) 42%, var(--yellow) 78%, var(--lilac) 104%);
+
+  /* type */
+  --sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --mono: "Geist Mono Variable", ui-monospace, monospace;
+  --t-data: clamp(0.8125rem, 0.76rem + 0.2vw, 0.9375rem);
+  --t-ui: 1rem;
+  --t-body: clamp(1rem, 0.94rem + 0.26vw, 1.1875rem);
+  --t-lead: clamp(1.125rem, 1.03rem + 0.38vw, 1.375rem);
+  --t-title: clamp(1.375rem, 1.2rem + 0.62vw, 1.875rem);
+  --t-head: clamp(2rem, 1.5rem + 2vw, 3.75rem);
+  --t-price: clamp(4rem, 6.6vw, 8.5rem);
+
+  /* space: 4px base */
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s6: 1.5rem;
+  --s8: 2rem;
+  --s12: 3rem;
+  --s16: 4rem;
+  --s24: 6rem;
+  /* Two larger gaps do all the page layout: --section above and below every section,
+     --block between a heading and what it introduces, and between blocks. */
+  --section: clamp(5rem, 7.5vw, 8rem);
+  --block: clamp(2.5rem, 4vw, 4rem);
+
+  /* grid */
+  --x1: 20.4%;
+  --x2: 49.9%;
+  --x3: 79.6%;
+  --cols: 20.4fr 29.5fr 29.7fr 20.4fr;
+  --gutter: clamp(1rem, 1.9vw, 2rem); /* clear air between a rule and the text beside it */
+  --margin: clamp(1rem, 3.72vw, 4rem);
+  --indent: 2rem;
+  --bar-h: 3.5rem;
+
+  /* motion */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --fast: 180ms;
+  --mid: 420ms;
+
+  /* the hero is one composed poster, scaled as a unit */
+  --u: min(calc(100vw / 1664), calc(100svh / 923));
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-signal: var(--signal);
+  --color-lilac: var(--lilac);
+  --color-muted: var(--muted);
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+}

@@ -1,0 +1,278 @@
+import { SHOP, type CurrencyCode, type PlanId } from "@/config";
+import { fill, planOf, price } from "@/shop/money";
+import { q, tx, type Q, type Row } from "./db.server";
+import { hash, open, random, same, seal, sign, unseal } from "./env.server";
+import { enqueue } from "./outbox.server";
+import { down, pay } from "./pay/index.server";
+import type { PaymentStatus, ProviderEvent } from "./pay/types";
+
+export type Status = "pending" | "paid" | "failed" | "expired" | "preparing" | "delivered" | "refunded" | "disputed";
+const NEXT: Record<Status, Status[]> = {
+  pending: ["paid", "failed", "expired"],
+  failed: ["pending"],
+  expired: [],
+  paid: ["preparing", "refunded", "disputed"],
+  preparing: ["delivered", "refunded", "disputed"],
+  delivered: ["refunded", "disputed"],
+  refunded: [],
+  disputed: ["refunded"],
+};
+const PAID: Status[] = ["paid", "preparing", "delivered", "refunded", "disputed"];
+const isPaid = (s: Status) => PAID.includes(s);
+
+/** The only place an order's status changes. Anything off the paths above is refused. */
+async function move(q: Q, id: number, to: Status, set: Row = {}) {
+  const [o] = await q("select * from orders where id = $1 for update", [id]);
+  if (!o || !NEXT[o.status as Status].includes(to)) throw new Error(`Order ${o?.public_id ?? id} cannot go from ${o?.status} to ${to}`);
+  const keys = Object.keys(set);
+  const [next] = await q(`update orders set status = $2${keys.map((k, i) => `, ${k} = $${i + 3}`).join("")} where id = $1 returning *`, [id, to, ...keys.map((k) => set[k])]);
+  return next;
+}
+
+/** Tokens are made from the order number and the server's secret. Only their hash is stored. */
+export const tokenOf = (publicId: string) => sign("order", publicId);
+const newId = () => { const abc = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; return [...Buffer.from(random(10), "base64url")].map((b) => abc[b & 31]).join(""); };
+
+/** Counts a hit. True while under the limit. Addresses are kept only as hashes, and briefly. */
+export async function under(key: string, max: number, minutes: number) {
+  const [r] = await q(
+    `insert into limits (key, hits, until) values ($1, 1, now() + $2 * interval '1 minute')
+     on conflict (key) do update set hits = case when limits.until < now() then 1 else limits.hits + 1 end,
+       until = case when limits.until < now() then excluded.until else limits.until end returning hits`, [hash(key), minutes]);
+  return r.hits <= max;
+}
+
+export type CheckoutIn = { plan: PlanId; currency: CurrencyCode; email: string; key: string };
+export type CheckoutOut =
+  | { ok: true; id: string; token: string; clientToken: string; amount: number; currency: string }
+  | { ok: false; error: "closed" | "down" | "busy" | "restart" | "price" }
+  | { ok: false; error: "paid" | "checking"; id: string; token: string };
+
+/** One session key makes one order, however many times it is sent. */
+export async function checkout(input: CheckoutIn, ctx: { ip: string; country: string | null; limited: boolean }): Promise<CheckoutOut> {
+  if (!open()) return { ok: false, error: "closed" };
+  if (down()) return { ok: false, error: "down" };
+  const plan = planOf(input.plan), amount = plan.price[input.currency];
+  if (!amount) return { ok: false, error: "price" };
+  if (ctx.limited && !((await under(`ip:${ctx.ip}`, 10, 10)) && (await under(`email:${input.email}`, 5, 10)))) return { ok: false, error: "busy" };
+
+  const session = hash(input.key), publicId = newId();
+  await q(
+    `insert into orders (public_id, token_hash, plan_id, months, currency, amount, email, country, session_key, provider)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (session_key) do nothing`,
+    [publicId, hash(tokenOf(publicId)), plan.id, plan.months, input.currency, amount, input.email, ctx.country, session, SHOP.provider]);
+
+  const [seen] = await q("select * from orders where session_key = $1", [session]);
+  const known = { id: seen.public_id as string, token: tokenOf(seen.public_id) };
+  if (isPaid(seen.status)) return { ok: false, error: "paid", ...known };
+  if (seen.status === "expired") return { ok: false, error: "restart" };
+
+  // An unfinished payment for something else has to be closed before a new one is made.
+  const changed = seen.plan_id !== plan.id || seen.currency !== input.currency || seen.amount !== amount;
+  if (seen.status === "pending" && changed && seen.provider_payment_id) {
+    try {
+      const { state } = await pay.getStatus(seen.provider_payment_id);
+      if (state !== "open" && state !== "failed") return { ok: false, error: "checking", ...known };
+      await pay.cancel(seen.provider_payment_id);
+    } catch { return { ok: false, error: "down" }; }
+  }
+
+  const order = await tx(async (q) => {
+    let [o] = await q("select * from orders where id = $1 for update", [seen.id]);
+    const again = o.status === "failed" || (changed && o.status === "pending" && o.attempt === seen.attempt);
+    if (o.status === "failed") o = await move(q, o.id, "pending");
+    if (o.status !== "pending") return o;
+    [o] = await q(
+      `update orders set email = $2, plan_id = $3, months = $4, currency = $5, amount = $6, tried_at = now()
+       ${again ? ", attempt = attempt + 1, provider_payment_id = null, fail_reason = null" : ""} where id = $1 returning *`,
+      [o.id, input.email, plan.id, plan.months, input.currency, amount]);
+    return o;
+  });
+  if (order.status !== "pending") return { ok: false, error: isPaid(order.status) ? "paid" : "restart", ...known } as CheckoutOut;
+
+  try {
+    // The key is the same for every repeat of this attempt, so repeats return the same payment.
+    const p = await pay.createPayment({ publicId: order.public_id, amount: order.amount, currency: order.currency, email: order.email }, `${order.public_id}-${order.attempt}`, { challenge: order.declines >= 3 });
+    await q("update orders set provider_payment_id = $2 where id = $1 and attempt = $3", [order.id, p.paymentId, order.attempt]);
+    return { ok: true, ...known, clientToken: p.clientToken, amount: order.amount, currency: order.currency };
+  } catch (e) {
+    console.error("[pay] could not start a payment:", (e as Error).message);
+    return { ok: false, error: "down" };
+  }
+}
+
+/* ---------- what the payment company tells us ---------- */
+
+async function gotPaid(q: Q, o: Row, p: { amount: number; currency: string; label?: string }) {
+  if (isPaid(o.status)) return;
+  if (o.status === "expired") { await q("update orders set hold_reason = 'Paid after it expired. Refund it with the payment company.' where id = $1", [o.id]); return; }
+  if (o.status === "failed") await move(q, o.id, "pending");
+  const right = p.amount === o.amount && p.currency.toUpperCase() === o.currency;
+  const hours = SHOP.delivery.promiseHours;
+  const paid = await move(q, o.id, "paid", {
+    paid_at: new Date(), pay_label: p.label ?? null, fail_reason: null,
+    promise_at: hours ? new Date(Date.now() + hours * 3_600_000) : null,
+    hold_reason: right ? null : `Paid ${p.amount} ${p.currency}, but the order is ${o.amount} ${o.currency}`,
+  });
+  await enqueue(q, "receipt", o.id, {}, `receipt:${o.id}`);
+  if (right) await prepare(q, paid);
+}
+/** Work can start once we know everything we need. */
+async function prepare(q: Q, o: Row) {
+  if (o.status !== "paid" || o.hold_reason || (SHOP.delivery.method === "manual" && !o.account_email)) return;
+  await move(q, o.id, "preparing", { preparing_at: new Date() });
+}
+async function gotFailed(q: Q, o: Row, reason = "declined") {
+  if (o.status !== "pending") return;
+  await move(q, o.id, "failed", { fail_reason: reason });
+  await q("update orders set declines = declines + 1 where id = $1", [o.id]);
+}
+
+/** Stores an event once. The second copy of it changes nothing. */
+export async function receive(e: ProviderEvent) {
+  await q("insert into events (provider_event_id, type, payment_id, payload) values ($1,$2,$3,$4) on conflict (provider_event_id) do nothing", [e.id, e.type, e.paymentId, JSON.stringify(e)]);
+}
+/** Works through stored events for a payment. One that came too early stays until what it depends on arrives. */
+export async function work(paymentId?: string) {
+  const waiting = await q(`select id from events where processed_at is null ${paymentId ? "and payment_id = $1" : "and received_at > now() - interval '3 days'"} order by case type when 'succeeded' then 0 when 'failed' then 1 else 2 end, id limit 200`, paymentId ? [paymentId] : []);
+  for (const { id } of waiting) await tx(async (q) => {
+    const [row] = await q("select * from events where id = $1 and processed_at is null for update skip locked", [id]);
+    if (!row) return;
+    const e = (typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload) as ProviderEvent;
+    const later = (why: string) => q("update events set error = $2 where id = $1", [id, why]);
+    const [o] = await q("select * from orders where provider_payment_id = $1 for update", [e.paymentId]);
+    if (!o) return void (await later("No order has this payment"));
+    if (e.type === "succeeded") await gotPaid(q, o, e);
+    else if (e.type === "failed") await gotFailed(q, o, e.reason);
+    else {
+      if (!isPaid(o.status)) return void (await later("Waiting for the payment itself"));
+      if (e.type === "refunded") await gotRefund(q, o);
+      else if (o.status !== "refunded" && o.status !== "disputed") await move(q, o.id, "disputed", { hold_reason: "The buyer disputed this with their bank" });
+    }
+    await q("update events set processed_at = now(), order_id = $2, error = null where id = $1", [id, o.id]);
+  }).catch((e) => console.error("[events]", e.message));
+}
+async function gotRefund(q: Q, o: Row) {
+  if (o.status === "refunded") return;
+  await move(q, o.id, "refunded", { refunded_at: new Date(), hold_reason: null });
+  const open = await q("update refunds set status = 'sent' where order_id = $1 and status = 'requested' returning id", [o.id]);
+  if (!open.length) await q("insert into refunds (order_id, amount, reason, status) values ($1,$2,'Sent by us','sent')", [o.id, o.amount]);
+  await enqueue(q, "refunded", o.id, {}, `refunded:${o.id}`);
+}
+
+/** Asks the payment company directly. Used when a webhook is late or never comes. */
+export async function settle(o: Row, giveUp = false) {
+  if (o.status !== "pending") return;
+  if (!o.provider_payment_id) { if (giveUp) await tx((q) => move(q, o.id, "expired")); return; }
+  let s: PaymentStatus = await pay.getStatus(o.provider_payment_id);
+  if (s.state === "open" && giveUp) { await pay.cancel(o.provider_payment_id); s = await pay.getStatus(o.provider_payment_id); if (s.state !== "succeeded") return void (await tx((q) => move(q, o.id, "expired"))); }
+  await tx(async (q) => {
+    const [now] = await q("select * from orders where id = $1 for update", [o.id]);
+    if (now.provider_payment_id !== o.provider_payment_id) return;
+    if (s.state === "succeeded") await gotPaid(q, now, s); else if (s.state === "failed") await gotFailed(q, now, s.reason);
+  });
+}
+
+/* ---------- the buyer's own view ---------- */
+
+export async function find(publicId: string, token: string | null) {
+  if (!token || !/^[2-9A-Z]{10}$/.test(publicId)) return null;
+  const [o] = await q("select * from orders where public_id = $1", [publicId]);
+  return o && same(hash(token), o.token_hash) ? o : null;
+}
+const asked = new Map<number, number>();
+/** While nothing has arrived, a waiting buyer makes us ask the payment company, at most every two seconds. */
+export async function fresh(o: Row) {
+  if (o.status !== "pending" || Date.now() - new Date(o.tried_at).getTime() < 2500 || Date.now() - (asked.get(o.id) ?? 0) < 2000) return o;
+  asked.set(o.id, Date.now());
+  if (asked.size > 5000) asked.clear();
+  await settle(o).catch((e) => console.error("[settle]", e.message));
+  return (await q("select * from orders where id = $1", [o.id]))[0];
+}
+export async function view(o: Row) {
+  const [d] = await q("select * from deliveries where order_id = $1", [o.id]), [r] = await q("select status, reason from refunds where order_id = $1 order by id desc limit 1", [o.id]);
+  return {
+    id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, months: o.months as number,
+    total: price(o.amount, o.currency), email: o.email as string, label: o.pay_label as string | null, reason: o.fail_reason as string | null,
+    paidAt: o.paid_at as Date | null, preparingAt: o.preparing_at as Date | null, deliveredAt: o.delivered_at as Date | null, promiseAt: o.promise_at as Date | null, endsAt: o.ends_at as Date | null,
+    held: !!o.hold_reason, statement: fill(SHOP.legalName, "business name"), method: SHOP.delivery.method,
+    needsAccount: SHOP.delivery.method === "manual" && isPaid(o.status) && !o.account_email && o.status !== "refunded",
+    canFixEmail: isPaid(o.status) && !o.email_fixed && !!o.pay_label && !o.delivered_at,
+    secret: o.status === "delivered" && d?.secret_encrypted ? unseal(d.secret_encrypted) : null, deliveredBy: d?.method ?? null,
+    refund: (r?.status ?? null) as "requested" | "sent" | "declined" | null, reminders: o.reminders as boolean,
+  };
+}
+export type OrderView = Awaited<ReturnType<typeof view>>;
+
+export async function setAccount(o: Row, email: string) {
+  await tx(async (q) => { const [n] = await q("update orders set account_email = $2 where id = $1 and delivered_at is null returning *", [o.id, email]); if (n) await prepare(q, n); });
+}
+/** Once, and only for someone who knows how the order was paid. */
+export async function fixEmail(o: Row, email: string, proof: string): Promise<"ok" | "proof" | "used" | "busy"> {
+  if (o.email_fixed || !o.pay_label || o.delivered_at) return "used";
+  if (!(await under(`fix:${o.id}`, 5, 60))) return "busy";
+  const want = String(o.pay_label).toLowerCase().replace(/^card /, "");
+  if (proof.trim().toLowerCase() !== want) return "proof";
+  await tx(async (q) => { await q("update orders set email = $2, email_fixed = true where id = $1", [o.id, email]); await enqueue(q, "receipt", o.id, {}, `receipt:${o.id}:fixed`); });
+  return "ok";
+}
+export async function askRefund(o: Row, reason: string, note: string) {
+  if (!isPaid(o.status) || o.status === "refunded") return false;
+  await tx(async (q) => {
+    const made = await q("insert into refunds (order_id, amount, reason, note) values ($1,$2,$3,$4) on conflict do nothing returning id", [o.id, o.amount, reason, note || null]);
+    if (made.length) await enqueue(q, "refund_asked", o.id, {}, `refund_asked:${made[0].id}`);
+  });
+  return true;
+}
+export const setReminders = (o: Row, on: boolean) => q("update orders set reminders = $2 where id = $1", [o.id, on]);
+
+/* ---------- the desk ---------- */
+
+const log = (q: Q, who: string, action: string, id: number | null) => q("insert into desk_log (who, action, order_id) values ($1,$2,$3)", [who, action, id]);
+export const deskLog = (who: string, action: string) => log(q, who, action, null);
+
+export async function deskList(find: string) {
+  const term = find.trim();
+  const rows = term
+    ? await q("select * from orders where public_id = upper($1) or email = lower($1) order by id desc limit 50", [term])
+    : await q("select o.* from orders o left join refunds r on r.order_id = o.id and r.status = 'requested' where o.status in ('paid','preparing') or o.hold_reason is not null or r.id is not null order by o.promise_at nulls last, o.paid_at limit 200");
+  const ids = rows.map((r) => r.id);
+  const asks = ids.length ? await q("select order_id, reason, note from refunds where status = 'requested' and order_id = any($1)", [ids]) : [];
+  const logs = ids.length ? await q("select order_id, who, action, at from desk_log where order_id = any($1) order by id desc", [ids]) : [];
+  return rows.map((o) => ({
+    id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, total: price(o.amount, o.currency), email: o.email as string, account: o.account_email as string | null, country: o.country as string | null,
+    paidAt: o.paid_at as Date | null, promiseAt: o.promise_at as Date | null, hold: o.hold_reason as string | null,
+    refund: asks.find((a) => a.order_id === o.id) as { reason: string; note: string | null } | undefined,
+    log: logs.filter((l) => l.order_id === o.id).slice(0, 6).map((l) => ({ who: l.who as string, action: l.action as string, at: l.at as Date })),
+  }));
+}
+export async function deskAct(who: string, publicId: string, act: "deliver" | "refund" | "resend" | "release", text: string): Promise<string | null> {
+  const [o] = await q("select * from orders where public_id = $1", [publicId]);
+  if (!o) return "No order has this number.";
+  if (act === "deliver") {
+    const method = SHOP.delivery.method ?? "code";
+    if (o.hold_reason) return "This order is on hold. Release it first.";
+    if (o.status !== "preparing") return `An order that is ${o.status} can't be delivered.`;
+    if (method !== "manual" && !text) return "Paste the code or link first.";
+    if (method === "link" && !/^https:\/\//.test(text)) return "The link has to start with https://";
+    await tx(async (q) => {
+      const ends = new Date(); ends.setMonth(ends.getMonth() + o.months);
+      await q("insert into deliveries (order_id, method, secret_encrypted, delivered_by) values ($1,$2,$3,$4)", [o.id, method, text ? seal(text) : null, who]);
+      await move(q, o.id, "delivered", { delivered_at: new Date(), ends_at: ends });
+      await enqueue(q, "delivered", o.id, {}, `delivered:${o.id}`);
+      await log(q, who, "Delivered", o.id);
+    });
+  } else if (act === "refund") {
+    if (!isPaid(o.status) || o.status === "refunded" || !o.provider_payment_id) return `An order that is ${o.status} can't be refunded here.`;
+    try { await pay.refund(o.provider_payment_id, o.amount, `refund-${o.public_id}`); } catch { return "The payment company didn't confirm the refund. Pressing again is safe."; }
+    await tx(async (q) => { const [n] = await q("select * from orders where id = $1 for update", [o.id]); await gotRefund(q, n); await log(q, who, "Refunded", o.id); });
+  } else if (act === "resend") {
+    const kind = o.status === "delivered" ? "delivered" : o.status === "refunded" ? "refunded" : isPaid(o.status) ? "receipt" : null;
+    if (!kind) return "There is no email to send yet.";
+    await tx(async (q) => { await enqueue(q, kind, o.id, {}); await log(q, who, `Sent the ${kind} email again`, o.id); });
+  } else {
+    if (!o.hold_reason || o.status !== "paid") return "This order can't be released.";
+    await tx(async (q) => { const [n] = await q("update orders set hold_reason = null where id = $1 returning *", [o.id]); await prepare(q, n); await log(q, who, "Released from hold", o.id); });
+  }
+  return null;
+}

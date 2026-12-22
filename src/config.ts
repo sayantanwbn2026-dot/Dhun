@@ -1,0 +1,73 @@
+/**
+ * EVERY BUSINESS VALUE LIVES HERE
+ *
+ * Prices are whole numbers in the smallest unit (cents), set by hand for each
+ * currency and never converted. In test mode anything still null shows in
+ * square brackets. In live mode one null anywhere keeps payments off, and the
+ * server log lists what is missing.
+ */
+export type PlanId = "monthly" | "quarterly" | "yearly";
+export const PLAN_IDS = ["monthly", "quarterly", "yearly"] as const;
+export type CurrencyCode = "USD" | "EUR" | "GBP";
+export type PlanDef = { id: PlanId; months: 1 | 3 | 12; label: string; adj: string; price: Record<CurrencyCode, number | null> };
+
+type Shop = {
+  mode: "test" | "live";
+  brand: string;
+  legalName: string | null;
+  provider: "mock" | "live";
+  pricesConfirmed: boolean;
+  defaultPlan: PlanId;
+  defaultCurrency: CurrencyCode;
+  plans: PlanDef[];
+  tier: string | null;
+  accounts: number;
+  renews: boolean;
+  delivery: { method: "code" | "link" | "manual" | null; promise: string | null; promiseHours: number | null };
+  refundShort: string | null;
+  refundLine: string | null;
+  earlyEndLine: string | null;
+  support: { channel: string | null; href: string | null; replyTime: string | null };
+  links: { terms: string | null; refunds: string | null; privacy: string | null };
+};
+
+export const SHOP: Shop = {
+  mode: "test",
+  brand: "Dhun", // working name
+  legalName: null, // the registered business, as it appears on bank statements
+  provider: "mock", // "live" once a payment company has approved the business
+  pricesConfirmed: false, // the prices below are drafts. Set to true once they are yours
+  defaultPlan: "yearly",
+  defaultCurrency: "USD",
+  plans: [
+    { id: "monthly", months: 1, label: "1 month", adj: "1-month", price: { USD: 349, EUR: null, GBP: null } },
+    { id: "quarterly", months: 3, label: "3 months", adj: "3-month", price: { USD: 899, EUR: null, GBP: null } },
+    { id: "yearly", months: 12, label: "12 months", adj: "12-month", price: { USD: 2499, EUR: null, GBP: null } },
+  ],
+  tier: "Premium Standard",
+  accounts: 1,
+  renews: false,
+  delivery: { method: null, promise: null, promiseHours: null }, // promise: "Within 2 hours". promiseHours: 2
+  refundShort: null, // up to 24 characters, for phones
+  refundLine: null, // one plain sentence, for desktop
+  earlyEndLine: null, // what the buyer gets if Spotify ends the plan early
+  support: { channel: null, href: null, replyTime: null },
+  links: { terms: null, refunds: null, privacy: null },
+};
+
+export type Plan = Omit<PlanDef, "price"> & { usd: number };
+const plan = (id: PlanId): Plan => { const { price, ...p } = SHOP.plans.find((x) => x.id === id)!; return { ...p, usd: price.USD === null ? NaN : price.USD / 100 }; };
+
+/** What the front page reads. All of it comes from SHOP, so a price exists once. */
+export const CONFIG = {
+  brand: SHOP.brand,
+  plans: { monthly: plan("monthly"), quarterly: plan("quarterly"), yearly: plan("yearly") } as Record<PlanId, Plan>,
+  supportEmail: SHOP.support.href?.startsWith("mailto:") ? SHOP.support.href.slice(7) : null,
+};
+
+export const SECTIONS = [
+  { id: "plans", label: "Plans and pricing" },
+  { id: "how", label: "How it works" },
+  { id: "refunds", label: "Refunds" },
+  { id: "questions", label: "Questions" },
+] as const;

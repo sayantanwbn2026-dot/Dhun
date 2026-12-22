@@ -1,0 +1,71 @@
+import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { SHOP } from "@/config";
+import { LIVE_READY } from "./pay/live.server";
+
+export const env = (name: string) => process.env[name]?.trim() || null;
+export const DATA = env("DATA_DIR") ?? ".data";
+export const TEST = SHOP.mode === "test";
+
+let key: string | null = null;
+/** Set APP_SECRET yourself. In test mode one is made and kept in the data folder. */
+function secret() {
+  if (key) return key;
+  key = env("APP_SECRET");
+  if (key) return key;
+  if (!TEST) throw new Error("APP_SECRET is not set");
+  const file = join(DATA, "secret");
+  mkdirSync(DATA, { recursive: true });
+  if (!existsSync(file)) writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });
+  return (key = readFileSync(file, "utf8"));
+}
+
+export const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+export const sign = (what: string, text: string) => createHmac("sha256", secret()).update(`${what}:${text}`).digest("base64url");
+export const random = (bytes = 16) => randomBytes(bytes).toString("base64url");
+export function same(a: string, b: string) {
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+const sealKey = () => Buffer.from(hkdfSync("sha256", secret(), "", "delivery", 32));
+export function seal(text: string) {
+  const iv = randomBytes(12), c = createCipheriv("aes-256-gcm", sealKey(), iv);
+  const body = Buffer.concat([c.update(text, "utf8"), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]).toString("base64url");
+}
+export function unseal(text: string) {
+  const b = Buffer.from(text, "base64url"), d = createDecipheriv("aes-256-gcm", sealKey(), b.subarray(0, 12));
+  d.setAuthTag(b.subarray(12, 28));
+  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8");
+}
+
+/** Everything that must be true before real money can move. Empty means open. */
+export function missing(): string[] {
+  const out: string[] = [], need = (name: string, v: unknown) => { if (v === null || v === "" || v === false) out.push(name); };
+  need("pricesConfirmed", SHOP.pricesConfirmed);
+  need("legalName", SHOP.legalName); need("tier", SHOP.tier);
+  need("delivery.method", SHOP.delivery.method); need("delivery.promise", SHOP.delivery.promise); need("delivery.promiseHours", SHOP.delivery.promiseHours);
+  need("refundShort", SHOP.refundShort); need("refundLine", SHOP.refundLine); need("earlyEndLine", SHOP.earlyEndLine);
+  for (const [k, v] of Object.entries(SHOP.support)) need(`support.${k}`, v);
+  for (const [k, v] of Object.entries(SHOP.links)) need(`links.${k}`, v);
+  for (const p of SHOP.plans) need(`plans.${p.id}.price.${SHOP.defaultCurrency}`, p.price[SHOP.defaultCurrency]);
+  if ((SHOP.provider as string) === "mock") out.push("provider (still the pretend one)");
+  need("LIVE_READY in src/server/pay/live.server.ts", LIVE_READY as boolean);
+  for (const name of ["APP_SECRET", "SITE_URL", "DATABASE_URL", "PAYMENT_SECRET_KEY", "PAYMENT_WEBHOOK_SECRET", "EMAIL_API_URL", "EMAIL_API_KEY", "EMAIL_FROM", "DESK_STAFF"]) need(name, env(name));
+  return out;
+}
+
+let told = false;
+/** The launch gate. A half-configured shop never takes money. */
+export function open() {
+  if (TEST) return true;
+  const gaps = missing();
+  if (gaps.length && !told) { told = true; console.error(`[shop] Payments are off. Fill these first: ${gaps.join(", ")}`); }
+  return !gaps.length;
+}
+
+export function siteUrl(request?: Request) {
+  return (env("SITE_URL") ?? (request ? new URL(request.url).origin : "http://localhost:5174")).replace(/\/$/, "");
+}

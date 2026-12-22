@@ -1,0 +1,117 @@
+/*
+  THE HERO
+  Left column: the name. Right column: the prices. Between them, the record.
+  Two lines hold it together: the top bar is centred on --bar, and the word,
+  the sentence and the last price share one baseline at --foot.
+*/
+.hero { --bar: calc(56 * var(--u)); --foot: calc(64 * var(--u)); --word: calc(172 * var(--u)); position: relative; width: 100%; height: 100svh; min-height: 34rem; overflow: clip; background: var(--ink); }
+
+/* ---- color field ---- */
+.color-field {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(360 * var(--u));
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    to right,
+    #000 0%,
+    #000 calc(100% - 60 * var(--u)),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 0%,
+    #000 calc(100% - 60 * var(--u)),
+    transparent 100%
+  );
+}
+
+.color-field canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---- rules ---- */
+.grid-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.vline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rule-soft); transform-origin: top; }
+.node { position: absolute; top: -4px; width: 7px; height: 7px; margin-left: -3px; background: var(--paper); }
+.v1, .n1 { left: var(--x1); } .v2, .n2 { left: var(--x2); } .v3, .n3 { left: var(--x3); }
+
+/* ---- record ---- */
+.record-wrap { position: absolute; left: 50%; top: 43%; width: calc(961 * var(--u)); height: calc(760 * var(--u)); transform: translate(-50%, -50%); rotate: 2deg; z-index: 6; pointer-events: none; }
+.record-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.streak-canvas { mix-blend-mode: plus-lighter; pointer-events: none; }
+.record-hit { position: absolute; left: 16.2%; top: 26.6%; width: 67.6%; height: 47%; border-radius: 50%; pointer-events: auto; cursor: grab; touch-action: pan-y; }
+.record-hit[data-held] { cursor: grabbing; }
+
+/* ---- top bar: one centre line ---- */
+.hero > :is(.logo, .nav) { position: absolute; top: var(--bar); transform: translateY(-50%); z-index: 10; }
+.logo { left: var(--margin); font-family: var(--mono); font-weight: 600; font-size: calc(40 * var(--u)); line-height: 1; letter-spacing: -0.08em; color: var(--paper); text-decoration: none; }
+.nav { left: calc(var(--x1) + var(--gutter)); display: flex; gap: var(--s8); }
+.nav a { font-size: var(--t-ui); line-height: 2.75rem; letter-spacing: -0.02em; color: var(--paper); text-decoration: none; }
+.nav a:hover { color: var(--signal); }
+
+/* ---- the word ---- */
+.headline { position: absolute; left: var(--margin); bottom: var(--foot); z-index: 5; margin: 0; pointer-events: none; }
+.less { position: absolute; left: -0.04em; bottom: calc(0.8 * var(--word)); font-weight: 300; font-size: calc(0.5 * var(--word)); line-height: 1; letter-spacing: -0.035em; color: var(--paper); }
+/* -0.066em pulls the side bearing out, so the stem of the P sits on the margin */
+.pricey { display: flex; margin-left: -0.066em; margin-bottom: -0.27em; font-family: var(--mono); font-weight: 700; font-size: var(--word); line-height: 0.78; letter-spacing: 0; white-space: nowrap; color: transparent; font-kerning: none; font-feature-settings: "kern" 0; }
+.pricey-ch {
+  display: block;
+  line-height: 0.78;
+  padding-bottom: 0.24em; /* room for the tail of the y */
+  margin-right: -0.093em;
+  overflow: hidden;
+  background-image: radial-gradient(
+      ellipse 28% 90% at 0% 100%,
+      var(--peach) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 55% 40% at 92% 0%,
+      var(--lilac) 0%,
+      transparent 68%
+    ),
+    linear-gradient(
+      to top,
+      var(--amber) 18%,
+      rgba(250, 230, 93, 0.55) 29%,
+      transparent 36%
+    ),
+    linear-gradient(var(--yellow), var(--yellow));
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.pricey-ch:last-child {
+  margin-right: 0;
+}
+
+/* ---- the sentence and the prices ---- */
+.service { position: absolute; left: calc(var(--x2) + var(--gutter)); bottom: var(--foot); width: calc(var(--x3) - var(--x2) - 2 * var(--gutter)); z-index: 10; margin-bottom: -0.3rem; }
+.service p { margin: 0; }
+.service-line { max-width: 15em; font-size: var(--t-title); line-height: 1.15; letter-spacing: -0.03em; text-wrap: balance; }
+.service .reseller { margin-top: var(--s4); font-size: var(--t-data); line-height: 1.4; color: var(--muted); }
+/* Centred between the last rule and the edge of the screen: the same air on both sides. */
+.plans-mini { --air: calc((var(--gutter) + var(--margin)) / 2); position: absolute; left: calc(var(--x3) + var(--air)); right: var(--air); bottom: var(--foot); z-index: 10; margin-bottom: -0.3rem; }
+.plans-mini .btn { margin-top: var(--s2); min-height: 3.25rem; }
+.plan-row { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 3.25rem; padding: 0; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--paper); font-size: var(--t-body); letter-spacing: -0.02em; text-align: left; text-decoration: none; transition: color var(--fast); }
+.plan-row:is(:hover, :focus-visible) { color: var(--signal); }
+.plan-row .num::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 1px 1px 12px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; rotate: 45deg; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---- load sequence: one take, CSS only so it runs before hydration ---- */
+@keyframes grow-y { from { transform: scaleY(0); } }
+@keyframes show { from { opacity: 0; } }
+@keyframes rise-in { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+.hero .vline { animation: grow-y 0.9s var(--ease) both; }
+.hero .color-field { animation: show 0.7s ease both; }
+.hero .pricey-ch { animation: rise-in 0.75s var(--ease) calc(0.25s + var(--i) * 45ms) both; }
+.hero .less { animation: show 0.5s ease 0.5s both; }

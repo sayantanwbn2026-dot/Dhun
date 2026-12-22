@@ -1,0 +1,116 @@
+import { CONFIG, type PlanId } from "@/config";
+
+/**
+ * Spotify's one-person plan in each country, read from
+ * spotify.com/<country>/premium on 22 December 2026.
+ * Exchange rates: open.er-api.com, same day.
+ */
+export const PRICES_CHECKED = "22 December 2026";
+
+const PER_USD = {
+  USD: 1, GBP: 0.782516, EUR: 0.934632, CHF: 0.866399, DKK: 6.985288, SEK: 10.504915,
+  NOK: 9.953319, AUD: 1.541426, NZD: 1.862517, CAD: 1.438659, SGD: 1.301263, AED: 3.6725,
+  JPY: 161.686261, KRW: 1333.076404, PLN: 4.135826, BRL: 5.674338, MXN: 19.968167, INR: 92.496665,
+} as const;
+type Currency = keyof typeof PER_USD;
+
+export type Region = {
+  code: string;
+  name: string;
+  currency: Currency;
+  /** Spotify's monthly price in local currency. */
+  monthly: number;
+  usd: number;
+};
+
+const raw: [string, string, Currency, number][] = [
+  ["DK", "Denmark", "DKK", 129],
+  ["CH", "Switzerland", "CHF", 15.95],
+  ["GB", "United Kingdom", "GBP", 12.99],
+  ["NL", "Netherlands", "EUR", 13.99],
+  ["BE", "Belgium", "EUR", 13.99],
+  ["SE", "Sweden", "SEK", 149],
+  ["NO", "Norway", "NOK", 139],
+  ["DE", "Germany", "EUR", 12.99],
+  ["IE", "Ireland", "EUR", 12.99],
+  ["AT", "Austria", "EUR", 12.99],
+  ["FI", "Finland", "EUR", 12.99],
+  ["US", "United States", "USD", 12.99],
+  ["FR", "France", "EUR", 12.14],
+  ["ES", "Spain", "EUR", 11.99],
+  ["IT", "Italy", "EUR", 11.99],
+  ["NZ", "New Zealand", "NZD", 20.99],
+  ["AU", "Australia", "AUD", 15.99],
+  ["CA", "Canada", "CAD", 13.99],
+  ["PT", "Portugal", "EUR", 8.99],
+  ["SG", "Singapore", "SGD", 11.98],
+  ["KR", "South Korea", "KRW", 11990],
+  ["MX", "Mexico", "MXN", 139],
+  ["JP", "Japan", "JPY", 1080],
+  ["AE", "UAE", "AED", 23.99],
+  ["PL", "Poland", "PLN", 26.99],
+  ["BR", "Brazil", "BRL", 23.9],
+];
+
+const toRegion = ([code, name, currency, monthly]: (typeof raw)[number]): Region => ({
+  code, name, currency, monthly, usd: monthly / PER_USD[currency],
+});
+
+/** Dearest first. India is separate: it is where the plans come from. */
+export const REGIONS = raw.map(toRegion).sort((a, b) => b.usd - a.usd);
+export const INDIA = toRegion(["IN", "India", "INR", 139]);
+export const DEFAULT_REGION = "US";
+
+export const regionByCode = (code: string) =>
+  REGIONS.find((r) => r.code === code) ?? REGIONS.find((r) => r.code === DEFAULT_REGION)!;
+
+const WHOLE = new Set<Currency>(["JPY", "KRW", "INR"]);
+export function money(amount: number, currency: Currency) {
+  if (!Number.isFinite(amount)) return "[price]"; // not set in src/config.ts yet
+  const whole = WHOLE.has(currency) || (Number.isInteger(amount) && ["DKK", "SEK", "NOK", "MXN"].includes(currency));
+  return new Intl.NumberFormat("en", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: whole ? 0 : 2,
+  }).format(amount);
+}
+/** Rounded up to the next cent, never down. */
+export const aMonth = (total: number, months: number) => Math.ceil(Math.round(total * 100) / months) / 100;
+export const percent = (n: number) => (Number.isFinite(n) ? `${n}%` : "[saving]");
+export const usd = (n: number) => money(n, "USD").replace("US", "");
+
+export function quote(planId: PlanId, region: Region) {
+  const plan = CONFIG.plans[planId];
+  const home = region.monthly * plan.months;
+  const here = plan.usd * PER_USD[region.currency];
+  const share = here / home;
+  return {
+    plan,
+    region,
+    home,
+    here,
+    share,
+    saved: home - here,
+    savedPercent: Math.round((1 - share) * 100),
+    perMonthUsd: aMonth(plan.usd, plan.months),
+    fmt: (n: number) => money(n, region.currency),
+  };
+}
+
+const ZONES: Record<string, string> = {
+  "Europe/Copenhagen": "DK", "Europe/Zurich": "CH", "Europe/London": "GB", "Europe/Amsterdam": "NL",
+  "Europe/Brussels": "BE", "Europe/Stockholm": "SE", "Europe/Oslo": "NO", "Europe/Berlin": "DE",
+  "Europe/Dublin": "IE", "Europe/Vienna": "AT", "Europe/Helsinki": "FI", "Europe/Paris": "FR",
+  "Europe/Madrid": "ES", "Europe/Rome": "IT", "Pacific/Auckland": "NZ", "Europe/Lisbon": "PT",
+  "Asia/Singapore": "SG", "Asia/Seoul": "KR", "Asia/Tokyo": "JP", "Asia/Dubai": "AE",
+  "Europe/Warsaw": "PL", "America/Sao_Paulo": "BR", "America/Mexico_City": "MX",
+  "America/Toronto": "CA", "America/Vancouver": "CA", "America/Edmonton": "CA", "America/Halifax": "CA", "America/Winnipeg": "CA",
+};
+/** Guess from the clock's time zone. Nothing is sent anywhere. */
+export function guessRegion(): string {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+  if (ZONES[tz]) return ZONES[tz];
+  if (tz.startsWith("Australia/")) return "AU";
+  return DEFAULT_REGION;
+}

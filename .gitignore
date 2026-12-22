@@ -1,0 +1,10 @@
+node_modules
+dist
+.output
+.tanstack
+*.local
+.data
+.env
+.env.*
+!.env.example
+.build-check

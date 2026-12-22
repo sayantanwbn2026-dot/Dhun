@@ -1,0 +1,205 @@
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { AnimatePresence, animate, motion } from "framer-motion";
+import ColorField from "@/components/hero/ColorField";
+import { director } from "@/components/hero/director";
+import { GROOVES, LAYERS, STATIONS, VOICES, type StationId } from "./data";
+import { sb, useSideB } from "./engine/engine";
+import { Action, Meter, aim, focusFree, unit, useCalm, useCompact } from "./kit";
+import { STAGES } from "./stations";
+import { PAD_KEYS } from "./stations/drums";
+import { readLink } from "./share";
+
+const RecordScene = lazy(() => import("@/components/hero/RecordScene"));
+const LAYER = { record: "Record", drums: "Drums", lines: "Lines", waves: "Waves" };
+const LINE_KEYS = ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL", "Semicolon"];
+const HINT: Partial<Record<StationId, string>> = {
+  drums: "Z to N hit the pads", lines: "A to L pluck strings", tempo: "Space taps", crates: "Arrows flip, Enter plays", india: "Arrows tune",
+};
+const EASE_OUT = [0.16, 1, 0.3, 1] as const, EASE_IN = [0.7, 0, 0.84, 0] as const;
+
+/**
+ * One instrument at a time. Tabs above it, its name on the left, its controls
+ * on the right, the player underneath. The mixer stays folded until asked for.
+ */
+export default function SideB() {
+  const s = useSideB(), calm = useCalm(), compact = useCompact();
+  const root = useRef<HTMLDivElement>(null), list = useRef<HTMLElement>(null);
+  const [sent, setSent] = useState(false), [mix, setMix] = useState(false);
+  const station = STATIONS.find((x) => x.id === s.station)!, { Stage, Controls } = STAGES[s.station];
+  const groove = GROOVES[s.groove];
+
+  useEffect(() => {
+    if (readLink(location.hash)) setSent(true);
+    if (window.OfflineAudioContext) { sb.prepare(); void sb.press(sb.s.groove); }
+    // Leaving the page puts the record away.
+    return () => { sb.pause(); director.p = 0; director.vinyl = true; };
+  }, []);
+  // The record arrives as Side A and turns over once.
+  useEffect(() => {
+    if (calm) { director.p = 1; return; }
+    director.p = 0.2;
+    const turn = animate(0.2, 1, { duration: 1.5, delay: 0.35, ease: "linear", onUpdate: (v) => (director.p = v) });
+    return () => turn.stop();
+  }, [calm]);
+  useEffect(() => { director.compact = compact; }, [compact]);
+  useEffect(() => { director.vinyl = s.station === "vinyl"; }, [s.station]);
+  useKeys();
+  // The left-hand light breathes with the middle of the music, and jumps a little on a snare.
+  useEffect(() => {
+    const field = root.current!.querySelector<HTMLElement>(".color-field");
+    let flash = 0;
+    const offS = sb.onSound((e) => { if (e.kind === "drum" && e.voice === "snare") flash = 0.1; });
+    const offF = sb.onFrame((_, dt) => {
+      if (!field) return;
+      flash *= Math.exp(-dt / 0.09);
+      field.style.filter = `brightness(${((1 + (sb.light.power - 1) * 0.5) * (1 + 0.12 * sb.light.mid + flash)).toFixed(3)})`;
+      field.style.translate = `${(sb.light.mid * 6).toFixed(1)}px 0`;
+    });
+    return () => { offS(); offF(); };
+  }, []);
+  useEffect(() => {
+    if (!compact) return;
+    const el = list.current, on = el?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (el && on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: calm ? "auto" : "smooth" });
+  }, [s.station, compact, calm]);
+
+  const help = s.status === "unsupported" ? ["This browser can't play Side B.", ""]
+    : s.track ? ["Your file stays on this device.", s.track.bpm ? "The beat follows your taps." : "Tap the tempo to add drums."]
+    : sent && s.status === "asleep" ? ["Someone sent you a tape.", "Turn the power on to hear it."] : station.help;
+  const fold = calm ? {} : { initial: { clipPath: "inset(-4% 50% -4% 50%)" }, animate: { clipPath: "inset(-4% -6% -4% -6%)", transition: { duration: 0.32, ease: EASE_OUT } }, exit: { clipPath: "inset(-4% 50% -4% 50%)", transition: { duration: 0.18, ease: EASE_IN } } };
+  const word = calm ? {} : { initial: { y: "110%" }, animate: { y: 0, transition: { duration: 0.42, ease: EASE_OUT, delay: 0.08 } }, exit: { y: "-110%", transition: { duration: 0.18, ease: EASE_IN } } };
+
+  return (
+    <div className="sb" ref={root} data-station={s.station} data-on={s.status === "playing" || undefined}>
+      <ColorField reduced={calm} />
+      <div className="sb-rules" aria-hidden="true"><i className="vline v1" /><i className="vline v3" /></div>
+
+      <nav className="sb-list" ref={list} aria-label="Instruments">
+        {STATIONS.map((x) => <button key={x.id} type="button" aria-pressed={x.id === s.station} onClick={() => sb.go(x.id)}>{x.name}</button>)}
+      </nav>
+
+      <div className="record-slot"><Suspense fallback={null}><RecordScene reduced={calm} /></Suspense></div>
+      <div className="sb-stage" data-stage="">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={s.station} className="sb-in" {...fold}><Stage /></motion.div>
+        </AnimatePresence>
+        <Brackets />
+      </div>
+
+      <div className="sb-head-block">
+        <h2 className="sr-only">{station.verb} {station.name}</h2>
+        <div className="sb-word" aria-hidden="true">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={s.station} {...word}><span className="sb-verb">{station.verb}</span><span className="sb-name sunrise">{station.name}</span></motion.div>
+          </AnimatePresence>
+        </div>
+        <p className="sb-help">{help[0]} <br />{help[1]}</p>
+      </div>
+
+      <TapeButton />
+      <div className="sb-controls" role="group" aria-label={`${station.name} controls`}>
+        <Controls />
+        <Action label="Mixer" expanded={mix} onClick={() => setMix(!mix)}>{mix ? "Close" : "Open"}</Action>
+        {mix && LAYERS.map((l) => (
+          <div key={l} className="sb-row sb-layer" data-muted={s.mutes[l] || undefined}>
+            <span className="sb-row-label">{LAYER[l]}</span>
+            <span className="sb-row-value"><Meter n={16} read={() => Math.min(1, Math.sqrt(sb.levels[l]) * 1.6)} />
+              <button type="button" aria-pressed={s.mutes[l]} aria-label={`Mute ${LAYER[l].toLowerCase()}`} onClick={() => sb.mute(l)}>{s.mutes[l] ? "Muted" : "Mute"}</button></span>
+          </div>
+        ))}
+        {mix && <p className="sb-small sb-keys">Space plays. 1 to 8 change instrument. R records. {HINT[s.station] ? `${HINT[s.station]}.` : ""}</p>}
+      </div>
+
+      <div className="sb-player">
+        <button type="button" className="sb-play" onClick={() => sb.toggle()} aria-label={s.status === "playing" ? "Pause" : "Play"}><i data-on={s.status === "playing" || undefined} /></button>
+        <p className="sb-groove">{s.track?.name ?? groove.name}</p>
+        <Meter n={compact ? 32 : 64} className="sb-loop" read={(t) => { const r = sb.s.rec; return r.phase === "rolling" ? (t - r.t0) / (r.t1 - r.t0) : sb.deck ? (((sb.stepAt(t) % 64) + 64) % 64) / 64 : 0; }} />
+        <label className="sb-volume"><span>Volume</span>
+          <input type="range" min={0} max={1} step={1 / 22} value={s.muteAll ? 0 : s.volume} aria-valuetext={`${Math.round((s.muteAll ? 0 : s.volume) * 100)} percent`} style={{ "--v": s.muteAll ? 0 : Math.round(s.volume * 22) / 22 } as React.CSSProperties} onChange={(e) => sb.setVolume(+e.target.value)} />
+        </label>
+      </div>
+      <p className="sr-only" role="status">{s.say}</p>
+    </div>
+  );
+}
+
+/** Power, then record. Always in the same place, always the next thing to do. */
+function TapeButton() {
+  const s = useSideB(), text = useRef<HTMLSpanElement>(null), woke = useRef(false), { rec } = s;
+  const label = s.status === "asleep" ? "Power on" : s.status === "starting" ? "Warming up" : s.status === "blocked" ? "Tap again for sound" : s.status === "paused" ? "Play" : s.status === "unsupported" ? "No sound here" : "Record a tape";
+  useEffect(() => {
+    if (rec.phase === "idle") return;
+    let last = "";
+    return sb.onFrame((t) => {
+      const beat = sb.stepDur * 4, left = Math.ceil((sb.s.rec.t0 - t) / beat);
+      const now = left > 0 ? `Starts in ${left}` : `Stop, ${Math.max(0, Math.ceil(sb.s.rec.t1 - t))}s left`;
+      if (now !== last && text.current) text.current.textContent = last = now;
+    });
+  }, [rec.phase]);
+  return (
+    <button type="button" className="sb-power" data-rec={rec.phase === "idle" ? undefined : rec.phase} disabled={s.status === "unsupported"}
+      // A mouse can start the sound on the way down, which is a tenth of a second sooner.
+      onPointerDown={(e) => { woke.current = e.pointerType === "mouse" && e.button === 0 && s.status !== "playing"; if (woke.current) sb.power(); }}
+      onClick={() => { if (woke.current) woke.current = false; else if (s.status === "playing") sb.record(); else sb.power(); }}>
+      <i aria-hidden="true" /><span ref={text} key={rec.phase === "idle" ? label : "rec"}>{label}</span></button>
+  );
+}
+
+/** Yellow brackets that stand in for the mouse pointer. */
+function Brackets() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const el = ref.current!, stage = el.parentElement!;
+    let px = 0, py = 0, press = 0, box = [0, 0, 0, 0];
+    const place = () => {
+      const r = stage.getBoundingClientRect(), x = px - r.left, y = py - r.top, half = 13 * unit();
+      const hit = document.elementFromPoint(px, py)?.closest("[data-play]")?.getBoundingClientRect();
+      const a = hit ? { x: hit.left - r.left, y: hit.top - r.top, w: hit.width, h: hit.height } : aim.at?.(x, y);
+      const pad = 5, t = a ? [a.x - pad, a.y - pad, a.w + pad * 2, a.h + pad * 2] : [x - half, y - half, half * 2, half * 2];
+      el.dataset.snap = a ? "" : "free"; box = [t[0] + press, t[1] + press, t[2] - press * 2, t[3] - press * 2];
+      el.style.transform = `translate(${box[0]}px,${box[1]}px)`; el.style.width = `${box[2]}px`; el.style.height = `${box[3]}px`;
+    };
+    const move = (e: PointerEvent) => { px = e.clientX; py = e.clientY; const r = stage.getBoundingClientRect(); if (e.pointerType !== "mouse" || px < r.left || px > r.right || py < r.top || py > r.bottom) { el.style.opacity = "0"; return; } el.style.opacity = "1"; place(); };
+    const down = () => { press = 3; place(); }, up = () => { press = 0; place(); }, leave = () => (el.style.opacity = "0");
+    addEventListener("pointermove", move); addEventListener("pointerdown", down, true); addEventListener("pointerup", up); document.documentElement.addEventListener("pointerleave", leave);
+    stage.dataset.fine = "";
+    return () => { removeEventListener("pointermove", move); removeEventListener("pointerdown", down, true); removeEventListener("pointerup", up); document.documentElement.removeEventListener("pointerleave", leave); };
+  }, []);
+  return <div className="sb-brackets" ref={ref} aria-hidden="true"><i /><i /><i /><i /></div>;
+}
+
+/** Physical keys, so every keyboard layout works. Browser shortcuts are left alone. */
+function useKeys() {
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+      if (e.code === "Escape") { if (sb.s.rec.phase !== "idle") sb.record(); (document.activeElement as HTMLElement | null)?.blur(); return; }
+      if (!focusFree()) return;
+      const st = sb.s.station, on = document.activeElement as HTMLElement | null;
+      if (e.code === "Space") {
+        // Someone moving by keyboard presses the focused button. Anyone else means play.
+        if (on?.matches("button:focus-visible, a:focus-visible, summary:focus-visible") && st !== "tempo") return;
+        e.preventDefault();
+        if (e.repeat) return;
+        if (st === "tempo") dispatchEvent(new CustomEvent("sideb-tap", { detail: e.timeStamp })); else sb.toggle();
+        return;
+      }
+      if (e.repeat) return;
+      const digit = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
+      if (digit) return sb.go(STATIONS[+digit[1] - 1].id);
+      if (st === "drums") { const i = PAD_KEYS.findIndex((k) => e.code === `Key${k}`); if (i >= 0) return sb.pad(VOICES[i], 0.9); }
+      if (st === "lines") { const i = LINE_KEYS.indexOf(e.code); if (i >= 0) return sb.pluckString(i, 0.7, 0.3); }
+      if (e.code === "KeyX") return sb.setCut(true);
+      if (e.code === "KeyR") return sb.on ? sb.record() : sb.power();
+      if (e.code === "KeyM") return sb.muteAll();
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "KeyX") sb.setCut(false);
+      const i = PAD_KEYS.findIndex((k) => e.code === `Key${k}`);
+      if (i >= 0) sb.padUp(VOICES[i]);
+    };
+    addEventListener("keydown", down); addEventListener("keyup", up);
+    return () => { removeEventListener("keydown", down); removeEventListener("keyup", up); };
+  }, []);
+}

@@ -1,0 +1,92 @@
+/*
+ * The production server: built files, pages and the API, with security headers.
+ * Run `npm run build`, then `npm start`. Put it behind a CDN or proxy that does HTTPS.
+ */
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join, relative, sep } from "node:path";
+import { Readable } from "node:stream";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+
+const root = process.env.DIST_DIR ?? fileURLToPath(new URL("./dist", import.meta.url));
+const { default: app } = await import(pathToFileURL(join(root, "server/server.js")).href);
+const PORT = Number(process.env.PORT ?? 3000), SECURE = (process.env.SITE_URL ?? "").startsWith("https:");
+/** Set to the header your proxy writes, such as "cf-connecting-ip". Never trust one that visitors can write themselves. */
+const IP_HEADER = process.env.IP_HEADER?.toLowerCase();
+/** The payment company's domains, for example { script: "https://js.example.com", frame: "https://js.example.com", connect: "https://api.example.com" }. */
+const CSP_PAYMENT = { script: "", frame: "", connect: "" };
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon" };
+const packs = (type) => /text|json|javascript|svg/.test(type);
+
+const inline = (html) => [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join(" ");
+const policy = (html) => [
+  "default-src 'self'", `script-src 'self' ${inline(html)} ${CSP_PAYMENT.script}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:", "media-src 'self' blob:",
+  `connect-src 'self' ${CSP_PAYMENT.connect}`, `frame-src ${CSP_PAYMENT.frame || "'none'"}`, "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+].map((l) => l.replace(/\s+/g, " ").trim()).join("; ");
+const guard = (path) => ({
+  "x-content-type-options": "nosniff", "x-frame-options": "DENY",
+  // The key to an order is in its address, so that address is never passed on.
+  "referrer-policy": /^\/(order|desk|checkout)/.test(path) ? "no-referrer" : "strict-origin-when-cross-origin",
+  "permissions-policy": `camera=(), geolocation=(), microphone=(), payment=(self${CSP_PAYMENT.frame ? ` "${CSP_PAYMENT.frame}"` : ""})`,
+  ...(SECURE ? { "strict-transport-security": "max-age=31536000; includeSubDomains" } : {}),
+});
+
+/* Built files never change while this runs, so they are read and packed once. Only listed files can be asked for. */
+const files = new Map(), client = join(root, "client");
+(function walk(dir) {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) { walk(full); continue; }
+    const at = `/${relative(client, full).split(sep).join("/")}`, type = TYPES[extname(name)] ?? "application/octet-stream", body = readFileSync(full);
+    const f = { type, body, csp: type.startsWith("text/html") ? policy(body.toString()) : null, etag: `"${createHash("sha256").update(body).digest("base64url").slice(0, 20)}"`, cache: at.startsWith("/assets/") ? "public, max-age=31536000, immutable" : type.startsWith("text/html") ? "public, max-age=0, s-maxage=300, stale-while-revalidate=86400" : "public, max-age=3600" };
+    if (packs(type)) { f.br = brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }); f.gz = gzipSync(body); }
+    files.set(at.endsWith("/index.html") ? at.slice(0, -11) || "/" : at, f);
+  }
+})(client);
+
+/* The checkout page is the same for everyone who picks the same plan, so one rendering serves a minute of visitors. */
+const kept = new Map();
+const accepts = (req) => { const a = String(req.headers["accept-encoding"] ?? ""); return a.includes("br") ? "br" : a.includes("gzip") ? "gzip" : null; };
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, "http://x"), path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, "") : "/", how = accepts(req), heads = guard(path);
+  try {
+    const f = (req.method === "GET" || req.method === "HEAD") && files.get(path);
+    if (f) {
+      Object.assign(heads, { "content-type": f.type, "cache-control": f.cache, etag: f.etag, vary: "accept-encoding" });
+      if (f.csp) heads["content-security-policy"] = f.csp;
+      if (req.headers["if-none-match"] === f.etag) { res.writeHead(304, heads).end(); return; }
+      const body = how === "br" && f.br ? f.br : how && f.gz ? f.gz : f.body;
+      if (body !== f.body) heads["content-encoding"] = how;
+      res.writeHead(200, { ...heads, "content-length": body.length }).end(req.method === "HEAD" ? undefined : body);
+      return;
+    }
+    const same = path === "/checkout" && req.method === "GET" && url.search.length < 60 ? url.search + how : null, old = same !== null && kept.get(same);
+    if (old && old.until > Date.now()) { res.writeHead(200, old.heads).end(old.body); return; }
+    const h = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && !k.startsWith(":")) h.set(k, Array.isArray(v) ? v.join(", ") : v);
+    h.set("x-client-ip", (IP_HEADER && h.get(IP_HEADER)) || req.socket.remoteAddress || "local");
+    const sends = req.method !== "GET" && req.method !== "HEAD";
+    if (Number(h.get("content-length") ?? 0) > 1_000_000) { res.writeHead(413, heads).end(); return; }
+    const answer = await app.fetch(new Request(new URL(req.url, `${SECURE ? "https" : "http"}://${req.headers.host ?? "localhost"}`), { method: req.method, headers: h, ...(sends ? { body: Readable.toWeb(req), duplex: "half" } : {}) }));
+    answer.headers.forEach((v, k) => { if (k !== "set-cookie") heads[k] = v; });
+    const cookies = answer.headers.getSetCookie(); if (cookies.length) heads["set-cookie"] = cookies;
+    let body = Buffer.from(await answer.arrayBuffer());
+    const type = answer.headers.get("content-type") ?? "";
+    if (type.startsWith("text/html")) { heads["content-security-policy"] = policy(body.toString()); heads["cache-control"] ??= "no-store"; }
+    if (how && packs(type) && body.length > 1000) { body = how === "br" ? brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }) : gzipSync(body); heads["content-encoding"] = how; heads.vary = "accept-encoding"; }
+    delete heads["transfer-encoding"]; heads["content-length"] = body.length;
+    if (same !== null && answer.status === 200 && !cookies.length) { if (kept.size > 100) kept.clear(); kept.set(same, { heads: { ...heads }, body, until: Date.now() + 60_000 }); }
+    res.writeHead(answer.status, heads).end(req.method === "HEAD" ? undefined : body);
+  } catch (e) {
+    console.error("[server]", e.message);
+    if (!res.headersSent) res.writeHead(500, { ...heads, "content-type": "text/plain" });
+    res.end("Something went wrong here.");
+  }
+});
+server.requestTimeout = 20_000;
+server.listen(PORT, () => console.log(`Open on http://localhost:${PORT}`));
+/* A deploy lets requests that are already running finish first. */
+for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10_000).unref(); });

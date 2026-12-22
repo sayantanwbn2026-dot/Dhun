@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { SHOP } from "@/config";
+import { send } from "@/shop/api";
+import { planOf } from "@/shop/money";
+import type { deskList } from "@/server/orders.server";
+import type { five } from "@/server/measure.server";
+
+export const Route = createFileRoute("/desk")({
+  head: () => ({ meta: [{ title: `Desk | ${SHOP.brand}` }, { name: "robots", content: "noindex" }] }),
+  component: Desk,
+});
+type Data = { who: string; method: string | null; orders: Awaited<ReturnType<typeof deskList>>; five: Awaited<ReturnType<typeof five>> };
+
+function Desk() {
+  const [data, setData] = useState<Data | null>(null), [state, setState] = useState<"look" | "login" | "sent" | "enter" | "in">("look"), [find, setFind] = useState(""), [said, setSaid] = useState("");
+  const load = useCallback(async (term: string) => {
+    const r = await fetch(`/api/desk?find=${encodeURIComponent(term)}`).catch(() => null);
+    if (!r) return setSaid("We couldn't reach the shop. Try again.");
+    if (r.status === 401) return setState((s) => (s === "enter" || s === "sent" ? s : "login"));
+    setData(await r.json()); setState("in");
+  }, []);
+  useEffect(() => { if (location.hash.startsWith("#enter=")) setState("enter"); else void load(""); }, [load]);
+  useEffect(() => { if (state !== "in") return; const id = setInterval(() => { if (!document.hidden && !(document.activeElement instanceof HTMLInputElement && document.activeElement.value)) void load(find); }, 20_000); return () => clearInterval(id); }, [state, find, load]);
+
+  const login = async (body: object, next: "sent" | "in") => {
+    const r = await send("/api/desk/login", body).catch(() => null);
+    if (r?.status === 200) { setSaid(""); if (next === "in") { history.replaceState(null, "", "/desk"); void load(""); } setState(next === "in" ? "look" : "sent"); }
+    else { setSaid(next === "in" ? "This link has been used or is too old. Ask for a new one." : "Try again in a few minutes."); if (next === "in") setState("login"); }
+  };
+  if (state !== "in" || !data) return (
+    <main className="desk"><header><h1 className="title">{SHOP.brand} desk</h1></header>
+      {state === "sent" ? <p>If that address is on the staff list, a sign-in link is on its way.</p> : state === "enter" ? <button className="btn" onClick={() => void login({ link: location.hash.slice(7) }, "in")}>Sign in</button> : state === "login" ? (
+        <form className="desk-acts" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void login({ email: String(new FormData(e.currentTarget).get("email")) }, "sent"); }}>
+          <div className="co-field"><label htmlFor="staff">Staff email</label><input id="staff" name="email" type="email" autoComplete="email" required /></div><button className="btn">Send a link</button></form>) : null}
+      <p className="co-err" role="alert">{said}</p>
+    </main>
+  );
+  const f = data.five, share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "None yet");
+  return (
+    <main className="desk">
+      <header><h1 className="title">{SHOP.brand} desk</h1><p className="quiet">{data.who}</p></header>
+      <dl className="desk-five" aria-label="Last 30 days">
+        <div><dt>Opened checkout</dt><dd>{f.opened}</dd></div><div><dt>Of those, paid</dt><dd>{share(f.paid, f.opened)}</dd></div>
+        <div><dt>Typical time to pay</dt><dd>{f.seconds === null ? "None yet" : `${f.seconds} s`}</dd></div><div><dt>Paid by wallet</dt><dd>{share(f.wallet, f.paid)}</dd></div>
+        <div><dt>Declines</dt><dd>{f.declines.length ? f.declines.map((d) => `${d.reason.replace("_", " ")} ${d.n}`).join(", ") : "None yet"}</dd></div>
+      </dl>
+      <form className="desk-acts" onSubmit={(e) => { e.preventDefault(); void load(find); }}>
+        <div className="co-field"><label htmlFor="find">Order number or email</label><input id="find" value={find} onChange={(e) => setFind(e.target.value)} /></div><button className="btn btn-line">Find</button></form>
+      <h2 className="title" style={{ padding: "2rem 0 1rem" }}>{find ? "Found" : "Waiting"}: {data.orders.length}</h2>
+      {!data.orders.length && <p className="quiet">{find ? "No order has that number or email." : "Nothing is waiting. New paid orders show up here."}</p>}
+      {data.orders.map((o) => <Order key={o.id} o={o} method={data.method} done={() => load(find)} />)}
+    </main>
+  );
+}
+function Order({ o, method, done }: { o: Data["orders"][number]; method: string | null; done: () => Promise<void> }) {
+  const [said, setSaid] = useState(""), [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
+  const act = async (name: string, text = "") => {
+    if (busy) return;
+    setBusy(true); setSaid("");
+    const r = await send("/api/desk", { id: o.id, act: name, text }).catch(() => null);
+    setBusy(false); setSure(false);
+    if (r?.status === 200) await done(); else setSaid(r?.body?.error ?? "We couldn't reach the shop. Check the order before you try again.");
+  };
+  const left = o.promiseAt ? Math.round((new Date(o.promiseAt).getTime() - Date.now()) / 60_000) : null;
+  const span = (m: number) => (Math.abs(m) >= 90 ? `${Math.round(Math.abs(m) / 60)} hours` : `${Math.abs(m)} minutes`);
+  const paid = !["pending", "failed", "expired"].includes(o.status);
+  return (
+    <article className="desk-order">
+      <div className="desk-top"><b>{o.id}</b><span>{planOf(o.plan).label}, {o.total}{o.country && `, ${o.country}`}</span><span>{o.status[0].toUpperCase() + o.status.slice(1)}</span>{left !== null && o.status !== "delivered" && o.status !== "refunded" && <span className={left < 15 ? "desk-late" : ""}>{left < 0 ? `${span(left)} late` : `${span(left)} left`}</span>}</div>
+      <p>{o.email}{o.account && o.account !== o.email && <>. Spotify account: {o.account}</>}</p>
+      {o.hold && <p className="desk-late">On hold. {o.hold}</p>}
+      {o.refund && <p className="desk-late">Asked for a refund: {o.refund.reason}. {o.refund.note}</p>}
+      {o.status === "paid" && !o.hold && <p className="quiet">Waiting for the buyer to tell us their Spotify email.</p>}
+      {o.status === "preparing" && (
+        <form className="desk-acts" onSubmit={(e) => { e.preventDefault(); void act("deliver", String(new FormData(e.currentTarget).get("text") ?? "")); }}>
+          {method === "manual" ? <p>Switch the plan on, then press Deliver.</p> : <div className="co-field"><label htmlFor={`t-${o.id}`}>{method === "link" ? "Activation link" : "Code"}</label><input id={`t-${o.id}`} name="text" autoComplete="off" spellCheck={false} /></div>}
+          <button className="btn" disabled={busy}>Deliver</button>
+        </form>
+      )}
+      <div className="desk-more">
+        {o.hold && o.status === "paid" && <button className="link" onClick={() => void act("release")}>Release from hold</button>}
+        {paid && <button className="link" onClick={() => void act("resend")}>Resend email</button>}
+        {paid && o.status !== "refunded" && (sure ? <button className="link desk-late" disabled={busy} onClick={() => void act("refund")}>Yes, send {o.total} back</button> : <button className="link" onClick={() => setSure(true)}>Refund</button>)}
+      </div>
+      <p className="co-err" role="alert">{said}</p>
+      {o.log.length > 0 && <p className="desk-log">{o.log.map((l) => `${l.action}, ${l.who}, ${new Date(l.at).toLocaleString()}`).join(". ")}</p>}
+    </article>
+  );
+}

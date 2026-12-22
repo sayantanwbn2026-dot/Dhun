@@ -1,0 +1,102 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { SHOP } from "@/config";
+import { getOrder, orderHref, send, type OrderView, type Ref } from "./api";
+import { emailProblem, tidy } from "./email";
+import { fill, planOf } from "./money";
+
+const time = (d: Date | string | null) => (d ? new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", ...(new Date(d).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }) }).format(new Date(d)) : "");
+const day = (d: Date | string) => new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long", year: "numeric" }).format(new Date(d));
+const REASONS = ["It hasn't arrived", "It doesn't work", "I changed my mind"];
+
+/** Everything after paying. The checkout shows it first, and the order page keeps showing it. */
+export function OrderStatus({ order, fresh = false, onChange, start }: { order: Ref; fresh?: boolean; onChange?: (o: OrderView) => void; start?: OrderView }) {
+  const [o, setO] = useState<OrderView | null>(start ?? null), [open, setOpen] = useState<"email" | "refund" | null>(null), [said, setSaid] = useState(""), [copied, setCopied] = useState(false);
+  const head = useRef<HTMLHeadingElement>(null);
+  const take = useCallback((v: OrderView) => { setO(v); onChange?.(v); }, [onChange]);
+  useEffect(() => {
+    let id = 0, gone = false;
+    const look = async () => {
+      const v = await getOrder(order).catch(() => null);
+      if (gone) return;
+      if (v) take(v);
+      if (!v || !["refunded", "disputed", "expired"].includes(v.status)) id = window.setTimeout(look, !v?.paidAt ? 1500 : v.status === "delivered" ? 60_000 : document.hidden ? 20_000 : 5000);
+    };
+    void look();
+    // Coming back to the tab asks again at once, so nobody stares at an old answer.
+    const back = () => { if (!document.hidden) { clearTimeout(id); void look(); } };
+    document.addEventListener("visibilitychange", back);
+    return () => { gone = true; clearTimeout(id); document.removeEventListener("visibilitychange", back); };
+  }, [order.id, order.token, take]);
+  useEffect(() => { if (fresh) head.current?.focus(); }, [fresh]);
+  useEffect(() => { const q = new URLSearchParams(location.search); if (q.get("refund")) setOpen("refund"); if (q.get("stop")) void post("reminders", { on: false }).then((ok) => ok && setSaid("You won't get any more reminders about this order.")); }, []);
+
+  async function post(act: string, body: object) {
+    try {
+      const r = await send(`/api/order/${order.id}/${act}`, { token: order.token, ...body });
+      if (r.status === 200) { take(r.body); return true; }
+      setSaid({ proof: "That doesn't match how this order was paid.", busy: "That was a lot of tries. Wait an hour.", used: "This can't be changed any more." }[r.body.error as string] ?? "Check the address and try again.");
+    } catch { setSaid("We couldn't reach the shop. Try again."); }
+    return false;
+  }
+  const form = (run: (f: FormData) => Promise<unknown>) => (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setSaid(""); void run(new FormData(e.currentTarget)); };
+  const asEmail = (f: FormData) => { const v = tidy(String(f.get("email") ?? "")), bad = emailProblem(v); if (bad) setSaid(bad); return bad ? null : v; };
+
+  const st = o?.status ?? "pending", back = st === "refunded", wallet = o?.label && !o.label.startsWith("card");
+  const title = !o ? "Order placed" : back ? "Your money is on its way back" : st === "delivered" ? "It's ready" : st === "pending" ? (fresh ? "Order placed" : "Checking your payment") : st === "failed" || st === "expired" ? "This order wasn't paid" : "We're preparing your order";
+  // The provider has confirmed by the time a fresh order shows, so Paid is on even while our own record catches up.
+  const rows: [string, boolean, Date | null | undefined][] = [["Paid", !!o?.paidAt || fresh, o?.paidAt], ["Preparing", !!o?.preparingAt || st === "delivered", o?.preparingAt], ["Delivered", st === "delivered", o?.deliveredAt]];
+
+  return (
+    <div className="os">
+      <h3 className="title" ref={head} tabIndex={-1}>{title}</h3>
+      <p className="os-id">Order <b>{order.id}</b>{o && <>, {planOf(o.plan).label}, {o.total}</>}</p>
+      {st !== "failed" && st !== "expired" && <ol className="os-steps">{rows.map(([name, on, at]) => <li key={name} data-on={on || undefined}><i aria-hidden="true" /><span>{name}<span className="sr-only">{on ? ", done" : ", not yet"}</span></span><span>{on ? time(at ?? null) : name === "Delivered" ? fill(SHOP.delivery.promise, "delivery promise") : ""}</span></li>)}</ol>}
+      {o?.held && <p className="os-say">A person is looking at this order. We'll email you.</p>}
+
+      {o?.needsAccount && (
+        <form className="os-form" onSubmit={form(async (f) => { const v = asEmail(f); if (v) await post("details", { email: v }); })} noValidate>
+          <div className="co-field"><label htmlFor="os-account">Which email is on your Spotify account?</label><input id="os-account" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} /></div>
+          <button className="btn">Send it</button>
+          <p>We will never ask for your password. If someone does, it is not us.</p>
+        </form>
+      )}
+      {o?.secret && o.deliveredBy === "code" && (
+        <div className="os-got"><p className="os-code">{o.secret}</p>
+          <button type="button" className="btn" onClick={() => void navigator.clipboard.writeText(o.secret!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })}>{copied ? "Copied" : "Copy code"}</button>
+          <ol><li>Open <a className="link" href="https://www.spotify.com/redeem" target="_blank" rel="noreferrer">spotify.com/redeem</a>.</li><li>Sign in to your own account.</li><li>Paste the code and confirm.</li></ol></div>
+      )}
+      {o?.secret && o.deliveredBy === "link" && (
+        <div className="os-got"><a className="btn" href={o.secret} target="_blank" rel="noreferrer">Open activation link</a><ol><li>Open the link.</li><li>Sign in to your own account.</li><li>Follow the steps on the page.</li></ol></div>
+      )}
+      {st === "delivered" && o?.deliveredBy === "manual" && <p className="os-say">Premium is on. Close Spotify and open it again to see it.</p>}
+      {o?.endsAt && !back && <p className="os-say">Your plan ends on {day(o.endsAt)}. {SHOP.renews ? "" : "It won't renew by itself."}</p>}
+
+      {o?.paidAt && <p className="os-say">Receipt sent to <b>{o.email}</b>. Your bank statement will say {o.statement}. {o.canFixEmail && <button type="button" className="link" aria-expanded={open === "email"} onClick={() => { setSaid(""); setOpen(open === "email" ? null : "email"); }}>Wrong address?</button>}</p>}
+      {open === "email" && o?.canFixEmail && (
+        <form className="os-form" onSubmit={form(async (f) => { const v = asEmail(f); if (v && (await post("email", { email: v, proof: String(f.get("proof") ?? "") }))) setOpen(null); })} noValidate>
+          <div className="co-field"><label htmlFor="os-email">Right email address</label><input id="os-email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} /></div>
+          {wallet ? <fieldset className="os-pick"><legend>Which wallet did you use?</legend>{["Apple Pay", "Google Pay"].map((w) => <label key={w}><input type="radio" name="proof" value={w} />{w}</label>)}</fieldset>
+            : <div className="co-field"><label htmlFor="os-proof">Last four digits of the card</label><input id="os-proof" name="proof" inputMode="numeric" maxLength={4} autoComplete="off" /></div>}
+          <button className="btn">Change it</button>
+        </form>
+      )}
+      <p className="co-err" role="alert">{said}</p>
+
+      <div className="os-acts">
+        {fresh && <a className="btn" href={orderHref(order)}>Track order</a>}
+        {!fresh && (st === "failed" || st === "expired") && <a className="btn" href={o ? `/checkout?plan=${o.plan}` : "/checkout"}>Try again</a>}
+        {!fresh && st === "delivered" && !SHOP.renews && <a className="btn btn-line" href={`/checkout?plan=${o!.plan}#renew=${order.id}.${order.token}`}>Get {planOf(o!.plan).label} more</a>}
+        {SHOP.support.href ? <a className="link" href={SHOP.support.href}>Get help</a> : <span className="os-none">Get help: {fill(SHOP.support.channel, "support channel")}</span>}
+        {!fresh && o?.paidAt && !back && !o.refund && <button type="button" className="link" aria-expanded={open === "refund"} onClick={() => setOpen(open === "refund" ? null : "refund")}>Request a refund</button>}
+      </div>
+      {o?.refund === "requested" && <p className="os-say">We have your refund request. A person replies {fill(SHOP.support.replyTime, "reply time")}.</p>}
+      {open === "refund" && o?.paidAt && !o.refund && !back && (
+        <form className="os-form" onSubmit={form(async (f) => { if (await post("refund", { reason: f.get("reason"), note: String(f.get("note") ?? "") })) setOpen(null); })}>
+          <fieldset className="os-pick"><legend>What went wrong?</legend>{REASONS.map((r, i) => <label key={r}><input type="radio" name="reason" value={r} defaultChecked={!i} />{r}</label>)}</fieldset>
+          <div className="co-field co-area"><label htmlFor="os-note">Anything we should know</label><textarea id="os-note" name="note" rows={3} maxLength={1000} /></div>
+          <button className="btn">Ask for a refund</button>
+        </form>
+      )}
+    </div>
+  );
+}
