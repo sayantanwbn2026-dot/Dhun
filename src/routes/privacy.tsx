@@ -12,7 +12,7 @@ const PARTS: [string, string[]][] = [
   ["When you make an account", ["With Google: your name and email address. We don't get your Google password, contacts or files.", "With an email address: that address and a password. The password is stored scrambled, so nobody here can read it.", "Your country, city and phone number, which you type yourself. We use the phone number only when something about an order needs a call or a message.", "Beats you choose to save on Side B."]],
   ["Who can see it", ["You, and the people who run this shop. Only the shop's owner can see phone numbers.", "Accounts are stored with Supabase, in Mumbai, India. Google handles signing in if you choose it. A payment company handles paying.", "We don't sell your details or show adverts."]],
   ["Cookies", ["Cookies that keep you signed in, and nothing else. There are no advertising or tracking cookies.", "We count visits to checkout without cookies or anything that points to you."]],
-  ["How long, and how to remove it", ["Your account stays until you delete it. The button is at the bottom of your account page, and it works at once.", "We keep records of paid orders after that. Orders that were never paid are removed after 30 days."]],
+  ["How long, and how to remove it", ["Your account stays until you delete it. You can do that under Settings on your account page, and it works at once. You can download a copy of everything first.", "We keep records of paid orders after that. Orders that were never paid are removed after 30 days."]],
 ];
 function Privacy() {
   return (

@@ -138,10 +138,10 @@ function Field({ label, error, children, ...input }: { label: string; error?: st
     </div>
   );
 }
-function Password({ label, fresh, error }: { label: string; fresh: boolean; error?: string }) {
+export function Password({ label, fresh, error, name = "password" }: { label: string; fresh: boolean; error?: string; name?: string }) {
   const [shown, setShown] = useState(false);
   return (
-    <Field name="password" label={fresh ? `${label}, 8 characters or more` : label} error={error} type={shown ? "text" : "password"} autoComplete={fresh ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false} maxLength={200}>
+    <Field name={name} label={fresh ? `${label}, 8 characters or more` : label} error={error} type={shown ? "text" : "password"} autoComplete={fresh ? "new-password" : "current-password"} autoCapitalize="none" spellCheck={false} maxLength={200}>
       <button type="button" className="si-eye" aria-label="Show password" aria-pressed={shown} onClick={() => setShown(!shown)}>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M2 12c2.5-4.3 5.8-6.5 10-6.500s7.5 2.2 10 6.500c-2.5 4.3-5.8 6.5-10 6.500S4.5 16.3 2 12z" /><circle cx="12" cy="12" r="3" />{!shown && <path d="M4 20 20 4" />}</svg>
       </button>

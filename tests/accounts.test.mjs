@@ -126,6 +126,24 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
     assert.equal((await at(browser(), { do: "in", password: "blue-tram-42" })).body.error, "wrong");
     assert.equal((await at(browser(), { do: "in", password: "green-boat-7" })).status, 200);
   });
+  await t.test("changing a password needs the current one, and signs out the other devices", async () => {
+    const old = browser(), c = browser(), at = (b, password) => b.post("/api/auth/email", { do: "in", email: "dana@example.com", password, stay: true });
+    await c.post("/api/auth/email", { do: "up", email: "dana@example.com", password: "green-boat-7" });
+    await c.post("/api/auth/email", { do: "code", email: "dana@example.com", code: sb.state.inbox.get("signup:dana@example.com"), stay: true });
+    await at(old, "green-boat-7"); await at(c, "green-boat-7");
+    assert.deepEqual((await c.get("/api/me")).body.me.ways, { google: false, password: true }); assert.deepEqual((await asha.get("/api/me")).body.me.ways, { google: true, password: false });
+    const change = (current, password, h) => c.post("/api/me/safety", { do: "password", current, password }, h);
+    assert.equal((await change("not-this-one", "red-kite-99")).body.error, "wrong"); assert.equal((await change("green-boat-7", "short")).status, 400);
+    assert.equal((await change("green-boat-7", "red-kite-99", { origin: "https://evil.example" })).status, 403);
+    assert.equal((await browser().post("/api/me/safety", { do: "password", current: "green-boat-7", password: "red-kite-99" })).status, 401);
+    assert.deepEqual((await change("green-boat-7", "red-kite-99")).body, { ok: true });
+    assert.equal((await c.get("/api/me")).status, 200); c.jar.delete("dhun_at"); assert.equal((await c.get("/api/me")).status, 200, "this device stays signed in");
+    old.jar.delete("dhun_at"); assert.equal((await old.get("/api/me")).status, 401);
+    assert.equal((await at(browser(), "red-kite-99")).status, 200);
+    const other = browser(); await at(other, "red-kite-99"); assert.deepEqual((await c.post("/api/me/safety", { do: "others" })).body, { ok: true });
+    other.jar.delete("dhun_at"); assert.equal((await other.get("/api/me")).status, 401); assert.equal((await c.get("/api/me")).status, 200);
+    assert.equal((await change("red-kite-99", "green-boat-7")).body.ok, true);
+  });
   await t.test("without 'Keep me signed in' nothing outlives the browser, even after a renewal", async () => {
     const c = browser(), mine = () => c.flags.filter((f) => /^dhun_(at|rt|in)=[^;]/.test(f));
     sb.state.life = 1; await c.post("/api/auth/email", { do: "in", email: "cara@example.com", password: "green-boat-7", stay: false });

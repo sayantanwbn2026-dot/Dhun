@@ -36,6 +36,7 @@ import { Route as ApiDeskLoginRouteImport } from './routes/api/desk/login'
 import { Route as ApiDeskPeopleRouteImport } from './routes/api/desk/people'
 import { Route as ApiMeIndexRouteImport } from './routes/api/me/index'
 import { Route as ApiMeDeleteRouteImport } from './routes/api/me/delete'
+import { Route as ApiMeSafetyRouteImport } from './routes/api/me/safety'
 import { Route as ApiOrderIdRouteImport } from './routes/api/order/$id'
 import { Route as ApiWebhooksPaymentRouteImport } from './routes/api/webhooks/payment'
 import { Route as ApiOrderIdActRouteImport } from './routes/api/order/$id_.$act'
@@ -175,6 +176,11 @@ const ApiMeDeleteRoute = ApiMeDeleteRouteImport.update({
   path: '/api/me/delete',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMeSafetyRoute = ApiMeSafetyRouteImport.update({
+  id: '/api/me/safety',
+  path: '/api/me/safety',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOrderIdRoute = ApiOrderIdRouteImport.update({
   id: '/api/order/$id',
   path: '/api/order/$id',
@@ -217,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/api/desk/login': typeof ApiDeskLoginRoute
   '/api/desk/people': typeof ApiDeskPeopleRoute
   '/api/me/delete': typeof ApiMeDeleteRoute
+  '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
   '/api/desk/': typeof ApiDeskIndexRoute
@@ -249,6 +256,7 @@ export interface FileRoutesByTo {
   '/api/desk/login': typeof ApiDeskLoginRoute
   '/api/desk/people': typeof ApiDeskPeopleRoute
   '/api/me/delete': typeof ApiMeDeleteRoute
+  '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
   '/api/desk': typeof ApiDeskIndexRoute
@@ -282,6 +290,7 @@ export interface FileRoutesById {
   '/api/desk/login': typeof ApiDeskLoginRoute
   '/api/desk/people': typeof ApiDeskPeopleRoute
   '/api/me/delete': typeof ApiMeDeleteRoute
+  '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
   '/api/desk/': typeof ApiDeskIndexRoute
@@ -316,6 +325,7 @@ export interface FileRouteTypes {
     | '/api/desk/login'
     | '/api/desk/people'
     | '/api/me/delete'
+    | '/api/me/safety'
     | '/api/order/$id'
     | '/api/webhooks/payment'
     | '/api/desk/'
@@ -348,6 +358,7 @@ export interface FileRouteTypes {
     | '/api/desk/login'
     | '/api/desk/people'
     | '/api/me/delete'
+    | '/api/me/safety'
     | '/api/order/$id'
     | '/api/webhooks/payment'
     | '/api/desk'
@@ -380,6 +391,7 @@ export interface FileRouteTypes {
     | '/api/desk/login'
     | '/api/desk/people'
     | '/api/me/delete'
+    | '/api/me/safety'
     | '/api/order/$id'
     | '/api/webhooks/payment'
     | '/api/desk/'
@@ -413,6 +425,7 @@ export interface RootRouteChildren {
   ApiDeskLoginRoute: typeof ApiDeskLoginRoute
   ApiDeskPeopleRoute: typeof ApiDeskPeopleRoute
   ApiMeDeleteRoute: typeof ApiMeDeleteRoute
+  ApiMeSafetyRoute: typeof ApiMeSafetyRoute
   ApiOrderIdRoute: typeof ApiOrderIdRoute
   ApiWebhooksPaymentRoute: typeof ApiWebhooksPaymentRoute
   ApiDeskIndexRoute: typeof ApiDeskIndexRoute
@@ -611,6 +624,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMeDeleteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/me/safety': {
+      id: '/api/me/safety'
+      path: '/api/me/safety'
+      fullPath: '/api/me/safety'
+      preLoaderRoute: typeof ApiMeSafetyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/order/$id': {
       id: '/api/order/$id'
       path: '/api/order/$id'
@@ -661,6 +681,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDeskLoginRoute: ApiDeskLoginRoute,
   ApiDeskPeopleRoute: ApiDeskPeopleRoute,
   ApiMeDeleteRoute: ApiMeDeleteRoute,
+  ApiMeSafetyRoute: ApiMeSafetyRoute,
   ApiOrderIdRoute: ApiOrderIdRoute,
   ApiWebhooksPaymentRoute: ApiWebhooksPaymentRoute,
   ApiDeskIndexRoute: ApiDeskIndexRoute,

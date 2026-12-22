@@ -1,13 +1,52 @@
-import { Link } from "@tanstack/react-router";
-import { useMe } from "@/lib/me";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
+import { signOut, useMe, type MeView } from "@/lib/me";
+import { VIEWS } from "./views";
 
 /** The way in, or the way to your own page. */
 export function AccountLink({ className }: { className?: string }) {
-  const { status } = useMe();
-  return status === "in" ? <Link className={className} to="/account">Account</Link> : <Link className={className} to="/sign-in">Sign in</Link>;
+  const { status, likely } = useMe();
+  return status === "in" || likely ? <Link className={className} to="/account">Account</Link> : <Link className={className} to="/sign-in">Sign in</Link>;
 }
-/** The same, as the button in the top right corner of every page. */
+const Face = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="8" r="3.8" /><path d="M4.8 20.5c.6-4.3 3.4-6.5 7.2-6.5s6.6 2.2 7.2 6.5" /></svg>;
+
+/** The top right corner of every page: Sign in, or your own button once you have. */
 export function SignButton() {
-  const { status } = useMe();
-  return <AccountLink className={`btn sign${status === "in" ? " btn-line" : ""}`} />;
+  const { me, likely } = useMe();
+  if (me) return <Profile me={me} />;
+  if (likely) return <Link className="btn btn-line sign who-btn" to="/account" aria-label="Your account"><span className="who-tile" aria-hidden="true"><Face /></span></Link>;
+  return <Link className="btn sign" to="/sign-in">Sign in</Link>;
+}
+
+function Profile({ me }: { me: MeView }) {
+  const [open, setOpen] = useState(false), [said, setSaid] = useState(""), [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), id = useId(), href = useLocation({ select: (l) => l.href });
+  const first = me.name?.split(" ")[0];
+  useEffect(() => setOpen(false), [href]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("pointerdown", away); document.addEventListener("focusin", away); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("focusin", away); document.removeEventListener("keydown", key); };
+  }, [open]);
+  const out = async () => { if (busy) return; setBusy(true); setSaid(""); if (!(await signOut())) { setBusy(false); setSaid("We couldn't sign you out. Try again."); } };
+  return (
+    <div className="sign who" ref={box}>
+      <button type="button" ref={button} className="btn btn-line who-btn" aria-expanded={open} aria-controls={id} aria-label={`Your account${first ? `, ${first}` : ""}`} onClick={() => setOpen(!open)}>
+        <span className="who-tile" aria-hidden="true">{first ? Array.from(first)[0].toUpperCase() : <Face />}</span>
+        {first && <span className="who-name">{first}</span>}
+        <svg className="who-tip" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
+      </button>
+      <div className="who-menu" id={id} hidden={!open}>
+        <p><b>{me.name ?? "Almost there"}</b><span>{me.email}</span></p>
+        <ul>
+          {me.complete ? VIEWS.map((v) => <li key={v.id}><Link to="/account" search={v.id === "home" ? {} : { view: v.id }} onClick={() => setOpen(false)}>{v.label}</Link></li>) : <li><Link to="/welcome">Finish your account</Link></li>}
+          {me.owner && <li><Link to="/desk">Shop desk</Link></li>}
+        </ul>
+        <button type="button" aria-disabled={busy} onClick={() => void out()}>{busy ? "Signing out" : "Sign out"}</button>
+        {said && <p className="co-err" role="alert">{said}</p>}
+      </div>
+    </div>
+  );
 }

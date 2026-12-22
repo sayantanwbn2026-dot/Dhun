@@ -12,7 +12,7 @@ import { email, json, z } from "./http.server";
 const base = () => (env("SUPABASE_URL") ?? SUPABASE.url).replace(/\/$/, ""), key = () => env("SUPABASE_KEY") ?? SUPABASE.key;
 
 export type Me = { id: string; email: string; name: string | null; country: string | null; city: string | null; phone: string | null; blocked: boolean; completed_at: string | null; created_at: string; owner: boolean };
-export type Session = { me: Me; token: string; suggested: string; set: string[] };
+export type Session = { me: Me; token: string; suggested: string; ways: { google: boolean; password: boolean }; set: string[] };
 export class Down extends Error {}
 
 export async function supa<T>(path: string, o: { method?: string; token?: string; body?: unknown; prefer?: string; busy?: boolean } = {}): Promise<{ status: number; body: T }> {
@@ -44,7 +44,7 @@ export function withCookies(res: Response, set: string[]) { for (const c of set)
 
 /* ---------- who is asking ---------- */
 type Tokens = { access_token: string; refresh_token: string };
-type Claims = { exp?: number; user_metadata?: { full_name?: unknown; name?: unknown } };
+type Claims = { exp?: number; user_metadata?: { full_name?: unknown; name?: unknown }; app_metadata?: { providers?: unknown } };
 /** Read without trust. Supabase checks the signature on every call that uses the token. */
 const claims = (t: string): Claims => { try { return JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString()) as Claims; } catch { return {}; } };
 const whoami = async (token: string) => { const r = await supa<Me | null>("/rest/v1/rpc/me", { token, body: {} }); return r.status === 200 ? r.body : null; };
@@ -62,7 +62,7 @@ function refresh(rt: string) {
   return p;
 }
 const plain = (v: unknown) => (typeof v === "string" ? v.replace(/[\p{C}<>]/gu, "").trim().slice(0, 80) : "");
-const made = (me: Me, token: string, set: string[]): Session => { const m = claims(token).user_metadata; return { me, token, set, suggested: plain(m?.full_name ?? m?.name) }; };
+const made = (me: Me, token: string, set: string[]): Session => { const c = claims(token), m = c.user_metadata, by = Array.isArray(c.app_metadata?.providers) ? c.app_metadata.providers : []; return { me, token, set, suggested: plain(m?.full_name ?? m?.name), ways: { google: by.includes("google"), password: by.includes("email") } }; };
 
 /** The signed-in visitor, or null. Send `set` back with the answer: it holds renewed cookies. */
 export async function session(r: Request): Promise<Session | null> {
@@ -168,6 +168,25 @@ export async function byEmail(r: Request, a: z.infer<typeof EmailAsk>) {
     const to = place(a.next ?? null);
     return withCookies(json({ to: me.completed_at ? to : `/welcome?next=${encodeURIComponent(to)}` }), keep(r, tokens, a.stay));
   } catch (e) { if (e instanceof Down) { console.error("[auth]", e.message); return no("down", 503); } throw e; }
+}
+/* ---------- keeping an account safe ---------- */
+export const SafetyAsk = z.discriminatedUnion("do", [
+  z.object({ do: z.literal("password"), current: z.string().min(1).max(200), password }),
+  z.object({ do: z.literal("others") }),
+]);
+/** Runs inside `signedIn`. A new password needs the current one, so an unlocked phone is not enough to take an account. */
+export async function safety(r: Request, s: Session, a: z.infer<typeof SafetyAsk>) {
+  const ask = (path: string, body: unknown, o: { token?: string; method?: string } = {}) => supa<Said | null>(`/auth/v1/${path}`, { body, busy: true, ...o });
+  if (a.do === "others") { const x = await ask("logout?scope=others", undefined, { method: "POST", token: s.token }); return x.status < 300 ? json({ ok: true }) : no("failed"); }
+  const t = await ask("token?grant_type=password", { email: s.me.email, password: a.current });
+  if (t.status === 429) return no("slow", 429);
+  if (!t.body?.access_token || !t.body.refresh_token) return no("wrong");
+  const fresh = t.body as Tokens;
+  s.set = keep(r, fresh, !readCookie(r, "brief")); // the check made a new session. It takes over from the old one
+  const p = await ask("user", { password: a.password, current_password: a.current }, { method: "PUT", token: fresh.access_token });
+  if (p.status >= 300) return p.body?.error_code === "same_password" ? no("same") : why(p);
+  await ask("logout?scope=others", undefined, { method: "POST", token: fresh.access_token }).catch(() => {});
+  return json({ ok: true });
 }
 export async function leave(r: Request) {
   const s = await session(r).catch(() => null);

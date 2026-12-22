@@ -231,7 +231,7 @@ export const setReminders = (o: Row, on: boolean) => q("update orders set remind
 /** Bought while signed in, or with the address Google confirmed is theirs. */
 export async function ordersOf(userId: string, email: string) {
   const rows = await q("select * from orders where (user_id = $1 or lower(email) = lower($2)) and paid_at is not null order by id desc limit 50", [userId, email]);
-  return rows.map((o) => ({ id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, total: price(o.amount, o.currency), paidAt: o.paid_at as Date, endsAt: o.ends_at as Date | null, href: `/order/${o.public_id}?t=${tokenOf(o.public_id)}` }));
+  return rows.map((o) => ({ id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, total: price(o.amount, o.currency), paidAt: o.paid_at as Date, startsAt: o.delivered_at as Date | null, endsAt: o.ends_at as Date | null, reminders: o.reminders as boolean, href: `/order/${o.public_id}?t=${tokenOf(o.public_id)}` }));
 }
 export type MyOrder = Awaited<ReturnType<typeof ordersOf>>[number];
 /** The shop keeps its record of the sale, without saying whose account it was. */

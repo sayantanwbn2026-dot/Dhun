@@ -26,7 +26,7 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
     try { return (await db.query(sql, params)).rows; } finally { await db.exec("reset role"); }
   }));
   const session = async (user, sid = randomUUID()) => {
-    const access_token = `${b64({ alg: "none" })}.${b64({ sub: user.id, exp: Math.floor(Date.now() / 1000) + state.life, user_metadata: { full_name: user.name } })}.${randomBytes(8).toString("hex")}`, refresh_token = randomBytes(12).toString("hex");
+    const access_token = `${b64({ alg: "none" })}.${b64({ sub: user.id, exp: Math.floor(Date.now() / 1000) + state.life, user_metadata: { full_name: user.name }, app_metadata: { providers: [user.raw_app_meta_data?.provider] } })}.${randomBytes(8).toString("hex")}`, refresh_token = randomBytes(12).toString("hex");
     await db.query("insert into auth.sessions values ($1, $2) on conflict do nothing", [sid, user.id]);
     tokens.set(access_token, { user, sid, until: Date.now() + state.life * 1000 }); refresh.set(refresh_token, { user, sid });
     return { access_token, refresh_token };
@@ -66,9 +66,9 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
       if (url.pathname === "/auth/v1/token" && p.get("grant_type") === "pkce") {
         const c = codes.get(body.auth_code); codes.delete(body.auth_code);
         if (!c || createHash("sha256").update(body.code_verifier ?? "").digest("base64url") !== c.challenge) return send(400, { error: "bad" });
-        let [u] = (await db.query("select id, email from auth.users where email = $1", [c.who.email])).rows;
+        let [u] = (await db.query("select id, email, raw_app_meta_data from auth.users where email = $1", [c.who.email])).rows;
         if (!u) {
-          [u] = (await db.query("insert into auth.users (email, raw_app_meta_data, email_confirmed_at) values ($1, $2, now()) returning id, email", [c.who.email, { provider: "google" }])).rows;
+          [u] = (await db.query("insert into auth.users (email, raw_app_meta_data, email_confirmed_at) values ($1, $2, now()) returning id, email, raw_app_meta_data", [c.who.email, { provider: "google" }])).rows;
           await db.query("insert into auth.identities values ($1, 'google', $2)", [u.id, { email: u.email, email_verified: true }]);
         }
         return send(200, await session({ ...u, name: c.who.name }));
