@@ -19,7 +19,7 @@
   .hero { height: auto; min-height: 100svh; display: grid; padding: var(--s4) var(--margin) var(--margin); gap: var(--s6); }
   .hero > :is(.logo, .record-slot, .headline, .service, .plans-mini) { position: relative; inset: auto; width: auto; height: auto; margin: 0; transform: none; }
   .hero > :is(.nav, .grid-layer) { display: none; }
-  .color-field { width: 62%; mask-image: linear-gradient(to right, #000, transparent); -webkit-mask-image: linear-gradient(to right, #000, transparent); }
+  .color-field { width: 118%; height: 74%; }
 
   .hero > .corner { grid-area: logo; position: relative; inset: auto; transform: none; justify-self: end; align-self: center; }
   .hero > .logo { justify-self: start; align-self: center; font-size: 1.875rem; }
@@ -65,8 +65,7 @@
   .hero { grid-template: "logo logo" auto "record record" minmax(0, 1fr) "word plans" auto "service plans" auto / var(--halves); column-gap: calc(2 * var(--gutter)); row-gap: var(--s3); padding-block: var(--s3) var(--s4); }
   .hero > .logo { grid-area: logo; }
   .record-slot { grid-area: 1 / 1 / 4 / 3; min-height: 9rem; }
-  .color-field { width: 34%; }
-  .record-wrap { width: min(76cqw, 165cqh); left: 54%; top: 34%; }
+  .record-wrap { width: min(58cqw, 132cqh); left: 52%; top: 44%; }
   .hero > .headline { grid-area: word; align-self: end; } .hero > .service { grid-area: service; align-self: end; } .hero > .plans-mini { grid-area: plans; align-self: end; }
   .service-line { font-size: var(--t-ui); max-width: none; }
   .plan-row { min-height: 2.75rem; }

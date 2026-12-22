@@ -1,15 +1,14 @@
 import { useEffect, useRef } from "react";
 
-const STOPS: { x: number; y: number; color: [number, number, number]; w: number }[] = [
-  { x: 0.0, y: 150, color: [135, 153, 78], w: 1.4 },
-  { x: 0.0, y: 0, color: [122, 134, 76], w: 1.2 },
-  { x: 180, y: 150, color: [132, 122, 75], w: 1.6 },
-  { x: 300, y: 60, color: [111, 81, 59], w: 1.3 },
-  { x: 360, y: 80, color: [70, 51, 41], w: 1.5 },
-  { x: 40, y: 480, color: [46, 49, 36], w: 1.4 },
-  { x: 180, y: 880, color: [20, 20, 21], w: 2.0 },
-  { x: 0, y: 880, color: [18, 18, 19], w: 1.6 },
-  { x: 360, y: 700, color: [16, 16, 17], w: 1.8 },
+/** From the top left corner to nothing at the halfway line, which joins the other two corners. */
+const RAMP: { at: number; color: [number, number, number] }[] = [
+  { at: 0, color: [150, 170, 84] },
+  { at: 0.1, color: [134, 142, 78] },
+  { at: 0.2, color: [124, 108, 68] },
+  { at: 0.31, color: [92, 68, 51] },
+  { at: 0.41, color: [44, 36, 32] },
+  { at: 0.5, color: [17, 17, 18] },
+  { at: 1, color: [13, 13, 15] },
 ];
 
 function hash(i: number, j: number) {
@@ -17,23 +16,15 @@ function hash(i: number, j: number) {
   return n - Math.floor(n);
 }
 
+/** x and y run from 0 to 1 over the panel, so the bands lie along its own diagonal. */
 function sample(x: number, y: number, t: number): [number, number, number] {
-  const yy = y + Math.sin(t * 0.03 + x * 0.01) * 8;
-  let r = 0,
-    g = 0,
-    b = 0,
-    wsum = 0;
-  for (const s of STOPS) {
-    const dx = x - s.x;
-    const dy = yy - s.y;
-    const d2 = dx * dx + dy * dy * 0.65 + 40;
-    const w = s.w / d2;
-    r += s.color[0] * w;
-    g += s.color[1] * w;
-    b += s.color[2] * w;
-    wsum += w;
-  }
-  return [r / wsum, g / wsum, b / wsum];
+  // A slow drift across the bands keeps them from looking ruled.
+  const drift = Math.sin((x - y) * 4.2 + t * 0.12) * 0.022 + Math.sin((x - y) * 9.1 - t * 0.07) * 0.01;
+  const at = Math.max(0, Math.min(1, (x + y) / 2 + drift));
+  let i = 1;
+  while (RAMP[i].at < at) i++;
+  const a = RAMP[i - 1], b = RAMP[i], k = (at - a.at) / (b.at - a.at);
+  return [0, 1, 2].map((c) => a.color[c] + (b.color[c] - a.color[c]) * k) as [number, number, number];
 }
 
 export default function ColorField({ reduced }: { reduced: boolean }) {
@@ -91,8 +82,6 @@ export default function ColorField({ reduced }: { reduced: boolean }) {
 
       const cols = Math.ceil(w / cell) + 12;
       const rows = Math.ceil(h / cell) + 12;
-      const sx = 360 / w;
-      const sy = 923 / h;
 
       for (let i = -10; i < cols; i++) {
         for (let j = -10; j < rows; j++) {
@@ -100,7 +89,7 @@ export default function ColorField({ reduced }: { reduced: boolean }) {
           const y = j * cell;
           const cx = x + cell * 0.5;
           const cy = y + cell * 0.5;
-          const col = sample(cx * sx, cy * sy, t);
+          const col = sample(cx / w, cy / h, t);
           const vary = 0.94 + hash(i, j) * 0.12;
           const r = Math.min(255, Math.max(0, col[0] * vary));
           const g = Math.min(255, Math.max(0, col[1] * vary));

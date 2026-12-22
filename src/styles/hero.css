@@ -11,22 +11,13 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: calc(360 * var(--u));
+  width: 62%;
   height: 100%;
   z-index: 1;
   pointer-events: none;
-  mask-image: linear-gradient(
-    to right,
-    #000 0%,
-    #000 calc(100% - 60 * var(--u)),
-    transparent 100%
-  );
-  -webkit-mask-image: linear-gradient(
-    to right,
-    #000 0%,
-    #000 calc(100% - 60 * var(--u)),
-    transparent 100%
-  );
+  /* The fade runs along the same diagonal as the colour, and ends before either far edge. */
+  mask-image: linear-gradient(to bottom right, #000 20%, transparent 50%);
+  -webkit-mask-image: linear-gradient(to bottom right, #000 20%, transparent 50%);
 }
 
 .color-field canvas {
