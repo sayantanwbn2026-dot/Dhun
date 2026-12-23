@@ -3,16 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { AUTH } from "./fake-supabase.mjs";
 
-const AUTH = `
-create role anon; create role authenticated;
-create schema auth; grant usage on schema auth to anon, authenticated;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_app_meta_data jsonb, email_confirmed_at timestamptz);
-create table auth.identities (user_id uuid references auth.users on delete cascade, provider text, identity_data jsonb);
-create table auth.sessions (id int generated always as identity, user_id uuid references auth.users on delete cascade);
-create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-alter default privileges in schema public grant all on tables to anon, authenticated;
-alter default privileges in schema public grant execute on functions to anon, authenticated;`;
 const FULL = "update public.profiles set name = 'Asha Rao', country = 'IN', city = 'Pune', phone = '+919812345678'";
 
 test("account rules in the database", async (t) => {

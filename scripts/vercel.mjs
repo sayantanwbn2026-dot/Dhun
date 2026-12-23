@@ -3,6 +3,7 @@
  * running server.mjs, so pages, API and security headers are the same as anywhere else.
  * Runs by itself on Vercel. To try it here: VERCEL=1 npm run build
  */
+import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { nodeFileTrace } from "@vercel/nft";
@@ -37,4 +38,10 @@ if (process.env.VERCEL) {
   }));
   const mb = all(fn).reduce((n, f) => n + statSync(f).size, 0) / 1e6;
   console.log(`[vercel] packed, function ${mb.toFixed(1)} MB`);
+
+  // Starts what was just packed and asks it for a page. A build that can't answer must never replace the one that is live.
+  const ask = `import { createServer } from "node:http"; const { default: handle } = await import("./server.mjs");
+    createServer(handle).listen(0, "127.0.0.1", async function () { const r = await fetch("http://127.0.0.1:" + this.address().port + "/"), page = await r.text(); if (!r.ok || !page.includes("<h1")) { console.error("The front page answered " + r.status); process.exit(1); } process.exit(0); });`;
+  if (spawnSync(process.execPath, ["--input-type=module", "-e", ask], { cwd: fn, stdio: "inherit", timeout: 60_000 }).status !== 0) { console.error("[vercel] stopped: the packed site doesn't start"); process.exit(1); }
+  console.log("[vercel] the packed site starts and answers");
 }

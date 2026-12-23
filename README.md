@@ -5,11 +5,14 @@ A shop for 1, 3 and 12 months of Spotify Premium at India's price. "Dhun" is a w
 | Page | What it is |
 | --- | --- |
 | `/` | Front page: the product, the plans, one way to buy |
-| `/premium` | Everything in the plan |
-| `/checkout` | Checkout. On other pages it opens over the page |
+| `/premium` | What is in the plan, what isn't, and the day it ends |
+| `/checkout` | Checkout: contact, payment, one button. On other pages it opens over the page |
 | `/order/ID?t=KEY` | A buyer's order: status, code, refund request |
+| `/sign-in`, `/account` | An account with orders, saved music and settings. Buying never needs one |
+| `/side-b` | The music maker: layers, instruments, your own songs, and WAV, M4A or MIDI to keep |
+| `/privacy` | What is kept and why |
+| `/admin` | For the owner: change anything on the site |
 | `/desk` | For staff: waiting orders, deliver, refund |
-| `/side-b` | The playable record |
 
 ## Run it
 
@@ -18,21 +21,40 @@ npm install
 npm run dev -- --port 5174
 ```
 
-The shop starts in **test mode**. Payments are pretend (card `4242 4242 4242 4242`, any future date, any code), the menu under the order picks what happens next, and emails are written to `.data/mail` instead of being sent. To use the desk in test mode, start the server with `DESK_STAFF=you@example.com` and open the sign-in link from `.data/mail`.
+The shop starts in **test mode**. Payments are pretend: a sample card is already filled in, no real one can be typed, and emails are written to `.data/mail` instead of being sent. While developing, a menu under the button picks what the bank says. On a deployed site, add `#try` to the checkout address to see it. To use the desk in test mode, start the server with `DESK_STAFF=you@example.com` and open the sign-in link from `.data/mail`.
+
+## Edit the site: `/admin`
+
+Words, pictures, prices, countries, colours, menus, sections and whole pages, without code. Every change is a draft until **Publish**.
+
+Getting in, once:
+
+1. In Supabase, open the project `dhun`, then Authentication, Users, **Add user**, **Create new user**. Type an email and a password, leave **Auto Confirm User** on, and create it. The address must not already have an account on the site.
+2. Open `/admin` and sign in with them straight away. The first account made this way that signs in becomes the only editor. An account made on the website can never get in.
+
+To hand the editor to another account, delete the first one in Supabase and do the same again.
+
+- **Pages** are stacks of sections. Add, copy, reorder, hide or delete them. Each has its own words, pictures, layout, background and spacing. A page marked *Project* shows up by itself in every *Projects* section.
+- **Whole site** holds the menu and footer, the shop's details and prices, Spotify's prices by country, the design, and *Other words*: every small text from buttons to emails.
+- **Earlier versions** keeps the last 40 of every part.
+
+Whether real money can move (`mode`, `provider`, `LIVE_READY`) stays in the code on purpose.
+
+How it works: `src/content/schema.ts` lists every field and cleans whatever is saved, `src/content/blocks` draws the sections, and the database decides who may change what (`supabase/migrations/*_cms.sql`). The starting content came from the code, through `node scripts/seed.mjs`. If the database can't be reached, the site shows the last content it had, or what is in the code.
 
 ## Before you take real money
 
-Every business value is in `src/config.ts`. Anything still empty shows in square brackets in test mode. In live mode a single empty value keeps checkout closed, and the server log lists what is missing.
+In live mode a single empty value keeps checkout closed, and the server log lists what is missing. Details that are still empty show in square brackets.
 
-1. **Fill in `src/config.ts`:** prices for each plan (the current ones are drafts), then `pricesConfirmed: true`; `legalName`; `delivery` (method, promise, hours); `refundShort`, `refundLine`, `earlyEndLine`; `support`; `links`.
+1. **Fill in Shop and prices at `/admin`:** a price for each plan (the current ones are drafts), then *These prices are final*; the registered business name; delivery; the refund rule; help; policies.
 2. **Connect a payment company** that has approved this business, in two files: `src/server/pay/live.server.ts` and `src/shop/pay/live.ts`. Add its domains to `CSP_PAYMENT` in `server.mjs`. Then set `LIVE_READY = true`.
 3. **Set the environment values** in `.env.example` on the server. Never commit them.
-4. Set `provider: "live"` and `mode: "live"`, build, and open `/api/health`. `payments` should say `up`.
+4. Set `provider: "live"` and `mode: "live"` in `src/config.ts`, build, and open `/api/health`. `payments` should say `up`.
 5. Buy one plan yourself, deliver it from the desk, and refund it.
 
 ## Accounts: turn on sign-in
 
-Buying never needs an account. An account keeps someone's orders and Side B beats together.
+Buying never needs an account. An account keeps someone's orders and Side B music together.
 The tables are already in the Supabase project `dhun` (`supabase/migrations`). These steps are left, and only the owner can do them:
 
 1. **Google.** In Google Cloud Console, set up the OAuth consent screen (External, scopes `openid`, `email`, `profile`), then create an OAuth client of type *Web application*.
@@ -73,13 +95,12 @@ Set these under Project, Settings, Environment Variables, then redeploy:
 
 ## Tests
 
-With the site running:
-
 ```
+npm run build
 npm test
 ```
 
-`BASE`, `DATA_DIR`, `APP_SECRET` and `DESK_STAFF` tell the tests which server to use. They have to match the server's own values. The desk tests are skipped without `DESK_STAFF`.
+The account, editor, content and database tests start everything they need, with a stand-in for Supabase, and never touch the real project. The money and desk tests (`server.test.mjs`, `desk.test.mjs`) use a site that is already running: `BASE`, `DATA_DIR`, `APP_SECRET` and `DESK_STAFF` tell them which one, and have to match its own values. The desk tests are skipped without `DESK_STAFF`.
 
 ## How payments stay correct
 

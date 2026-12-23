@@ -1,9 +1,16 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 export const BASE = process.env.BASE ?? "http://localhost:5174";
 export const DATA = process.env.DATA_DIR ?? ".data";
+/** Where a server started by a test keeps its things: the same folder every time, so runs don't pile up on the disk, with its database emptied, so one run's limits and orders don't reach the next. */
+export async function room(name) {
+  const dir = join(process.cwd(), ".data", "tests", name), kept = join(dir, "postgres");
+  mkdirSync(dir, { recursive: true });
+  if (existsSync(kept)) { const { PGlite } = await import("@electric-sql/pglite"), db = new PGlite(kept); await db.exec("drop schema public cascade; create schema public"); await db.close(); }
+  return dir;
+}
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const key = () => randomBytes(24).toString("base64url");
 export const someone = () => `t${randomBytes(5).toString("hex")}@example.com`;

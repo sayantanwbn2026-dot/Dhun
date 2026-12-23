@@ -3,7 +3,7 @@
  * Run `npm run build`, then `npm start`. Put it behind a CDN or proxy that does HTTPS.
  */
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, relative, sep } from "node:path";
 import { Readable } from "node:stream";
@@ -31,32 +31,33 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 const packs = (type) => /text|json|javascript|svg/.test(type);
 
 const inline = (html) => [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join(" ");
-const policy = (html) => [
+/* /admin shows the site as it will look in a frame. Only /preview can be framed, and only by this site. */
+const policy = (html, path = "") => [
   "default-src 'self'", `script-src 'self' ${inline(html)} ${CSP_PAYMENT.script}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:", "media-src 'self' blob:",
-  `connect-src 'self' ${CSP_PAYMENT.connect}`, `frame-src ${CSP_PAYMENT.frame || "'none'"}`, "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+  `connect-src 'self' ${CSP_PAYMENT.connect}`, `frame-src ${path === "/admin" ? "'self'" : CSP_PAYMENT.frame || "'none'"}`, "object-src 'none'", "base-uri 'none'", "form-action 'self'", `frame-ancestors ${path === "/preview" ? "'self'" : "'none'"}`,
 ].map((l) => l.replace(/\s+/g, " ").trim()).join("; ");
 const guard = (path) => ({
-  "x-content-type-options": "nosniff", "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff", "x-frame-options": path === "/preview" ? "SAMEORIGIN" : "DENY",
   // The key to an order is in its address, so that address is never passed on.
-  "referrer-policy": /^\/(order|desk|checkout|account|welcome|sign-in|api)/.test(path) ? "no-referrer" : "strict-origin-when-cross-origin",
+  "referrer-policy": /^\/(order|desk|checkout|account|welcome|sign-in|api|admin|preview)/.test(path) ? "no-referrer" : "strict-origin-when-cross-origin",
   "permissions-policy": `camera=(), geolocation=(), microphone=(), payment=(self${CSP_PAYMENT.frame ? ` "${CSP_PAYMENT.frame}"` : ""})`,
   ...(SECURE ? { "strict-transport-security": "max-age=31536000; includeSubDomains" } : {}),
 });
 
-/* Built files never change while this runs, so they are read and packed once. Only listed files can be asked for. */
+/* Built files never change while this runs, so they are read and packed once. Only listed files can be asked for. On Vercel its CDN has them, so there may be none here. */
 const files = new Map(), client = join(root, "client");
-(function walk(dir) {
+if (existsSync(client)) (function walk(dir) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) { walk(full); continue; }
     const at = `/${relative(client, full).split(sep).join("/")}`, type = TYPES[extname(name)] ?? "application/octet-stream", body = readFileSync(full);
-    const f = { type, body, csp: type.startsWith("text/html") ? policy(body.toString()) : null, etag: `"${createHash("sha256").update(body).digest("base64url").slice(0, 20)}"`, cache: at.startsWith("/assets/") ? "public, max-age=31536000, immutable" : type.startsWith("text/html") ? "public, max-age=0, s-maxage=300, stale-while-revalidate=86400" : "public, max-age=3600" };
+    const f = { type, body, csp: type.startsWith("text/html") ? policy(body.toString(), at) : null, etag: `"${createHash("sha256").update(body).digest("base64url").slice(0, 20)}"`, cache: at.startsWith("/assets/") ? "public, max-age=31536000, immutable" : type.startsWith("text/html") ? "public, max-age=0, s-maxage=300, stale-while-revalidate=86400" : "public, max-age=3600" };
     if (packs(type)) { f.br = brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }); f.gz = gzipSync(body); }
     files.set(at.endsWith("/index.html") ? at.slice(0, -11) || "/" : at, f);
   }
 })(client);
 
-/* The checkout page is the same for everyone who picks the same plan, so one rendering serves a minute of visitors. */
+/* The checkout page is the same for everyone who picks the same plan, so one rendering serves the next few seconds of visitors. */
 const kept = new Map();
 const accepts = (req) => { if (VERCEL) return null; /* Vercel packs answers itself */ const a = String(req.headers["accept-encoding"] ?? ""); return a.includes("br") ? "br" : a.includes("gzip") ? "gzip" : null; };
 export default async function handle(req, res) {
@@ -78,16 +79,17 @@ export default async function handle(req, res) {
     for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && !k.startsWith(":")) h.set(k, Array.isArray(v) ? v.join(", ") : v);
     h.set("x-client-ip", (IP_HEADER && h.get(IP_HEADER)) || req.socket.remoteAddress || "local");
     const sends = req.method !== "GET" && req.method !== "HEAD";
-    if (Number(h.get("content-length") ?? 0) > 1_000_000) { res.writeHead(413, heads).end(); return; }
+    if (Number(h.get("content-length") ?? 0) > (path === "/api/admin/media" ? 4_500_000 : 1_000_000)) { res.writeHead(413, heads).end(); return; }
     const answer = await app.fetch(new Request(new URL(req.url, `${SECURE ? "https" : "http"}://${req.headers.host ?? "localhost"}`), { method: req.method, headers: h, ...(sends ? { body: Readable.toWeb(req), duplex: "half" } : {}) }));
     answer.headers.forEach((v, k) => { if (k !== "set-cookie") heads[k] = v; });
     const cookies = answer.headers.getSetCookie(); if (cookies.length) heads["set-cookie"] = cookies;
     let body = Buffer.from(await answer.arrayBuffer());
     const type = answer.headers.get("content-type") ?? "";
-    if (type.startsWith("text/html")) { heads["content-security-policy"] = policy(body.toString()); heads["cache-control"] ??= "no-store"; }
+    if (type.startsWith("text/html")) { heads["content-security-policy"] = policy(body.toString(), path); heads["cache-control"] ??= "no-store"; }
     if (how && packs(type) && body.length > 1000) { body = how === "br" ? brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }) : gzipSync(body); heads["content-encoding"] = how; heads.vary = "accept-encoding"; }
     delete heads["transfer-encoding"]; heads["content-length"] = body.length;
-    if (same !== null && answer.status === 200 && !cookies.length) { if (kept.size > 100) kept.clear(); kept.set(same, { heads: { ...heads }, body, until: Date.now() + 60_000 }); }
+    if (same !== null && answer.status === 200 && !cookies.length) { if (kept.size > 100) kept.clear(); kept.set(same, { heads: { ...heads }, body, until: Date.now() + 10_000 }); }
+    if (path === "/api/admin" && sends) kept.clear(); // something may have been published
     res.writeHead(answer.status, heads).end(req.method === "HEAD" ? undefined : body);
   } catch (e) {
     console.error("[server]", e.message);

@@ -1,18 +1,17 @@
 // Signing in, signing up and staying separate, against the built server and a stand-in for Google and Supabase.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { fake } from "./fake-supabase.mjs";
-import { ip, key, sleep } from "./lib.mjs";
+import { ip, key, room, sleep } from "./lib.mjs";
 
 const DIST = process.env.DIST_DIR ?? "dist", built = existsSync(join(DIST, "server/server.js"));
 
 test("accounts", { skip: built ? false : "run npm run build first" }, async (t) => {
   const sb = await fake(), PORT = 4300 + Math.floor(Math.random() * 400), BASE = `http://localhost:${PORT}`;
-  const app = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, DIST_DIR: join(process.cwd(), DIST), PORT: String(PORT), SITE_URL: BASE, SUPABASE_URL: sb.url, DATA_DIR: mkdtempSync(join(tmpdir(), "dhun-")), DATABASE_URL: "", IP_HEADER: "x-test-ip" }, stdio: ["ignore", "ignore", "pipe"] });
+  const app = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, DIST_DIR: join(process.cwd(), DIST), PORT: String(PORT), SITE_URL: BASE, SUPABASE_URL: sb.url, DATA_DIR: await room("accounts"), DATABASE_URL: "", IP_HEADER: "x-test-ip" }, stdio: ["ignore", "ignore", "pipe"] });
   let log = ""; app.stderr.on("data", (d) => (log += d));
   t.after(async () => { app.kill(); await sb.close(); });
   for (let i = 0; i < 80; i++) { try { await fetch(`${BASE}/api/shop`); break; } catch { await sleep(150); } }
@@ -189,7 +188,7 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
 
 test("email sign-in stays shut when Supabase doesn't confirm addresses", { skip: !built }, async (t) => {
   const sb = await fake(), PORT = 4750 + Math.floor(Math.random() * 200), BASE = `http://localhost:${PORT}`; sb.state.autoconfirm = true;
-  const app = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, DIST_DIR: join(process.cwd(), DIST), PORT: String(PORT), SITE_URL: BASE, SUPABASE_URL: sb.url, DATA_DIR: mkdtempSync(join(tmpdir(), "dhun-")), DATABASE_URL: "" } });
+  const app = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, DIST_DIR: join(process.cwd(), DIST), PORT: String(PORT), SITE_URL: BASE, SUPABASE_URL: sb.url, DATA_DIR: await room("shut"), DATABASE_URL: "" } });
   t.after(async () => { app.kill(); await sb.close(); });
   for (let i = 0; i < 80; i++) { try { await fetch(`${BASE}/api/shop`); break; } catch { await sleep(150); } }
   const r = await fetch(`${BASE}/api/auth/email`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ do: "up", email: "a@example.com", password: "blue-tram-42" }) });
