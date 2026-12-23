@@ -11,3 +11,6 @@ export { readMidi } from "@/sideb/engine/midi";
 export { unzip, zip } from "@/sideb/engine/zip";
 export * as take from "@/sideb/engine/take";
 export { wavBytes } from "@/sideb/engine/wav";
+export * as clips from "@/sideb/clips";
+export * as keys from "@/sideb/keys";
+export * as energy from "@/sideb/energy";

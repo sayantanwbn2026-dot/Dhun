@@ -4,6 +4,7 @@ import { toneOf } from "../sound/tones";
 import { padName, padsOf, studio, useStudio } from "../studio";
 import { addPad, nextPad } from "./Sound";
 import { HUES, Icon, drawWave, follow, gesture, secondsOf, sideOf, useFrame, usePhone } from "./ui";
+import { meaning } from "../keys";
 import { w } from "@/content/say";
 
 /* Three ways to see a block: a grid of beats, a roll of notes, or the wave of a song. */
@@ -114,7 +115,7 @@ const Rows = memo(function Rows({ rows, piece, hear }: { rows: number[]; piece: 
 
 export function Roll({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
   const s = useStudio(), phone = usePhone(), box = useRef<HTMLDivElement>(null), line = useRef<HTMLElement>(null), view = useView(box), near = useZoom(box, zoom, view), { snap, piece, sel, pen } = s, tone = toneOf(l.sound), bar = barOf(piece), pulse = pulseOf(piece), scale = scaleOf(piece).id;
-  const rh = phone ? 28 : 19, cols = x.loop / snap, cw = Math.max(phone ? 30 : 16, view / cols) * near, k = cw / snap, [rect, setRect] = useState<number[] | null>(null), [cur, setCur] = useState<[number, number]>([-1, 0]), skip = useRef(false), hand = useRef("");
+  const rh = phone ? 28 : s.keyOnly ? 19 : 17, cols = x.loop / snap, cw = Math.max(phone ? 30 : 16, view / cols) * near, k = cw / snap, [rect, setRect] = useState<number[] | null>(null), [cur, setCur] = useState<[number, number]>([-1, 0]), skip = useRef(false), hand = useRef("");
   const pick = (list: Iterable<Note>) => studio.set({ sel: new Set(list) }), mine = x.notes.filter((n) => sel.has(n)), used = x.notes.map((n) => n.p).sort((a, b) => a - b).join();
   // With "In key" on, only the notes that fit are shown, so nothing can sound wrong.
   const rows = useMemo(() => { const u = new Set(used ? used.split(",").map(Number) : []), out: number[] = []; for (let p = Math.max(tone.high, ...u); p >= Math.min(tone.low, ...u); p--) if (!s.keyOnly || inKey(p, piece) || u.has(p)) out.push(p); return out; }, [used, tone, s.keyOnly, piece.root, scale]);
@@ -179,11 +180,13 @@ export function Roll({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
   const span = (list: Note[]) => { const a = Math.min(...list.map((n) => n.t)), b = Math.max(...list.map((n) => n.t + n.d)); return { a, long: Math.ceil((b - a) / pulse) * pulse }; };
   const key = (e: React.KeyboardEvent) => {
     const eat = () => { e.preventDefault(); e.stopPropagation(); };
-    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-      const c = e.key.toLowerCase();
-      if (c === "a") { eat(); pick(x.notes); } else if ((c === "c" || c === "x") && mine.length) { eat(); clip = mine; if (c === "x") { drop(new Set(mine)); pick([]); } studio.set({ say: w(mine.length === 1 ? "{n} note copied" : "{n} notes copied", { n: mine.length }) }); }
+    // The same keys as for clips, in whichever software's order someone chose.
+    const does = { all: "a", copy: "c", cut: "x", paste: "v", duplicate: "d", quantize: "q" }[meaning(e, s.keys) as string];
+    if (does) {
+      const c = does; if (c === "a") { eat(); pick(x.notes); } else if ((c === "c" || c === "x") && mine.length) { eat(); clip = mine; if (c === "x") { drop(new Set(mine)); pick([]); } studio.set({ say: w(mine.length === 1 ? "{n} note copied" : "{n} notes copied", { n: mine.length }) }); }
       else if (c === "v" && clip.length) { eat(); const { a, long } = span(clip), to = mine.length ? span(mine).a + span(mine).long : x.notes.some((n) => clip.some((o) => o.t === n.t && o.p === n.p)) ? a + long : a; lay(clip.map((n) => ({ ...n, t: n.t - a + to }))); }
       else if (c === "d" && mine.length) { eat(); const { long } = span(mine); lay(mine.map((n) => ({ ...n, t: n.t + long }))); }
+      else if (c === "q") { eat(); studio.quantize(); }
       return;
     }
     const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key], gone = e.key === "Delete" || e.key === "Backspace";

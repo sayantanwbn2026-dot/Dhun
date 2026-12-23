@@ -6,7 +6,7 @@ import { build } from "vite";
 
 const src = fileURLToPath(new URL("../src", import.meta.url));
 const made = await build({ configFile: false, logLevel: "error", resolve: { alias: { "@": src } }, publicDir: false, ssr: { noExternal: true }, build: { ssr: fileURLToPath(new URL("./sideb-entry.ts", import.meta.url)), write: false, minify: false } });
-const { model, recipe, tools, starters, make, fx, midi, fromMidi, readMidi, zip, unzip, take, wavBytes } = await import(`data:text/javascript;base64,${Buffer.from((Array.isArray(made) ? made[0] : made).output[0].code).toString("base64")}`);
+const { model, recipe, tools, starters, make, fx, midi, fromMidi, readMidi, zip, unzip, take, wavBytes, clips, keys, energy } = await import(`data:text/javascript;base64,${Buffer.from((Array.isArray(made) ? made[0] : made).output[0].code).toString("base64")}`);
 /** Without the numbers things are given while a piece is open, and with notes in the order saving puts them. */
 const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (k === "id" || v === undefined ? undefined : k === "notes" ? [...v].sort((a, b) => a.t - b.t || a.p - b.p) : v)));
 const bytes = (b) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -152,3 +152,45 @@ test("a recording with several takes survives being saved, and knows its takes",
   assert.equal(model.roundsOf({ ...song, pass: undefined }), null);
 });
 test("one channel makes a proper WAV half the size", () => { const x = new Float32Array(480).fill(0.5), a = wavBytes(x, null, 48000), b = wavBytes(x, x, 48000), v = new DataView(a.buffer); assert.equal(v.getUint16(22, true), 1); assert.equal(v.getUint32(28, true), 48000 * 3); assert.equal(a.length - 44, (b.length - 44) / 2); });
+
+/* ---------- clips under the hand ---------- */
+const { BAR, STEP, END } = model;
+const two = () => { let id = 1; const n = (t, p) => ({ t, d: 24, p, v: 100 }), part = (at, len, notes = [n(0, 60)]) => ({ id: id++, at, len, loop: BAR, from: 0, notes }); const p = starters.starter(0), l = (kind, parts) => ({ ...p.layers.find((x) => x.kind === kind), id: id++, mute: false, solo: false, parts }); return { ...p, meter: undefined, marks: [], layers: [l("tone", [part(0, BAR), part(BAR * 2, BAR * 2)]), l("tone", [part(0, BAR * 4)]), l("drums", [part(0, BAR, [n(0, 1)])])] }; };
+const sound = (p) => { for (const l of p.layers) { let end = 0; for (const x of l.parts) { assert.ok(x.at >= end, "clips never lie on each other"); assert.ok(x.len >= STEP && x.at % STEP === 0 && x.len % STEP === 0 && x.at + x.len <= END); end = x.at + x.len; } } assert.ok(recipe.decode(recipe.encode(p)), "and it can still be saved"); };
+test("a clip moves along the bars, and to another track of its kind", () => {
+  const p = two(), [a, b] = p.layers, id = a.parts[0].id;
+  let q = clips.moveClips(p, new Set([id]), BAR).piece; sound(q); assert.deepEqual(q.layers[0].parts.map((x) => x.at), [BAR, BAR * 2]);
+  q = clips.moveClips(p, new Set([id]), -BAR * 9).piece; assert.equal(q.layers[0].parts[0].at, 0, "never before the start");
+  q = clips.moveClips(p, new Set([id]), BAR, 1).piece; sound(q); assert.equal(q.layers[0].parts.length, 1); assert.deepEqual(q.layers[1].parts.map((x) => [x.at, x.len]), [[0, BAR], [BAR, BAR], [BAR * 2, BAR * 2]], "what is under it makes room");
+  q = clips.moveClips(p, new Set([id]), 0, 2).piece; sound(q); assert.equal(q.layers[2].parts.length, 1, "notes can't go on a drum track"); assert.equal(b.parts.length, 1);
+  const c = clips.moveClips(p, new Set([id]), BAR, 0, true); sound(c.piece); assert.equal(c.piece.layers[0].parts.length, 3, "a copy leaves the first one where it was"); assert.equal(c.made.length, 1);
+});
+test("both ends of a clip can be pulled, and its notes stay where they are", () => {
+  const p = two(), id = p.layers[0].parts[1].id;
+  let q = clips.sizeClips(p, new Set([id]), "end", -BAR); sound(q); assert.equal(q.layers[0].parts[1].len, BAR);
+  q = clips.sizeClips(p, new Set([id]), "start", BAR); sound(q); const x = q.layers[0].parts[1]; assert.equal(x.at, BAR * 3); assert.equal(x.len, BAR); assert.equal(x.notes[0].t % BAR, 0);
+  q = clips.sizeClips(p, new Set([id]), "end", -BAR * 50); sound(q); assert.ok(q.layers[0].parts[1].len >= STEP, "it never disappears");
+  q = clips.sizeClips(p, new Set([id]), "start", -BAR * 50); sound(q);
+});
+test("a clip that is cut and joined again is what it was", () => {
+  const p = two(), id = p.layers[1].parts[0].id, cut = clips.splitClip(p, id, BAR * 1.5); sound(cut.piece); assert.equal(cut.piece.layers[1].parts.length, 2);
+  const one = clips.joinClips(cut.piece, new Set(cut.piece.layers[1].parts.map((x) => x.id)), 1024); assert.ok(one); sound(one.piece); assert.equal(one.piece.layers[1].parts.length, 1); assert.equal(one.piece.layers[1].parts[0].len, BAR * 4);
+});
+test("no key means two things in the same software, and none is one a browser keeps", () => {
+  const list = keys.TABLE.flatMap(([, rows]) => rows.map((r) => r[0])), press = (key) => { const b = key.replace(/^~/, "").split("+"), code = b.pop(); return { code, key: code === "?" ? "?" : "", ctrlKey: b.includes("mod") || b.includes("ctrl"), metaKey: false, altKey: b.includes("alt"), shiftKey: b.includes("shift") }; };
+  assert.equal(new Set(list).size, list.length);
+  for (const [set] of keys.KEY_SETS) for (const id of list) for (const key of keys.keysOf(id, set)) { assert.equal(keys.meaning(press(key), set), id, `${set}: ${key}`); assert.ok(!/^~?mod\+Key[TNWR]$|^~?F(5|11|12)$/.test(key), `${key} belongs to the browser`); }
+  assert.equal(keys.printed("mod+KeyB", false), "Ctrl B"); assert.equal(keys.printed("mod+shift+KeyZ", true), "⌘⇧Z");
+});
+
+/* ---------- the energy line ---------- */
+test("the energy line shows what plays, brings tracks in and takes them out", () => {
+  for (let i = 0; i < 4; i++) {
+    const p = starters.starter(i), bars = model.barsOf(p), e = energy.energyOf(p); assert.equal(e.length, bars); assert.ok(e.every((v) => v >= 0 && v <= 1));
+    const low = energy.setEnergy(p, new Map([[1, 0]])); sound(low); assert.equal(energy.energyOf(low)[1], 0, "pulled down, nothing plays there"); assert.deepEqual(energy.energyOf(low).filter((_, j) => j !== 1), e.filter((_, j) => j !== 1), "and every other bar is as it was");
+    const full = energy.setEnergy(low, new Map([[1, 1]])); sound(full); assert.equal(energy.energyOf(full)[1], 1, "pulled up, everybody plays");
+    const long = energy.setEnergy(p, new Map([[bars + 2, 1]])); sound(long); assert.equal(energy.energyOf(long)[bars + 2], 1, "it can go on past the end");
+    for (const x of energy.SHAPES) { const q = energy.drawShape(p, x.id); sound(q); assert.ok(model.barsOf(q) >= 24); }
+  }
+});
+test("down and up again leaves the clips in one piece", () => { const p = starters.starter(0), full = energy.setEnergy(p, new Map([[6, 1]])), back = energy.setEnergy(energy.setEnergy(full, new Map([[6, 0]])), new Map([[6, 1]])); assert.deepEqual(back.layers.map((l) => l.parts.length), full.layers.map((l) => l.parts.length)); });
