@@ -16,7 +16,7 @@ export function Settings({ me, orders, beats }: { me: MeView; orders: MyOrder[] 
       <Row title="Your details" about="We use your phone number only when something about an order needs a call or a message."><You me={me} /></Row>
       <Row title="Signing in" about={me.ways.password ? "Changing your password signs out your other devices." : undefined}><Way me={me} /></Row>
       <Row title="Other devices" about="For when you signed in somewhere and left it open."><Others /></Row>
-      <Row title="Your data" about="Your details, orders and saved beats in one file."><Copy me={me} orders={orders} beats={beats} /></Row>
+      <Row title="Your data" about="Your details, orders and saved pieces in one file."><Copy me={me} orders={orders} beats={beats} /></Row>
       <Row title="Leave"><Leave /></Row>
     </div>
   );
@@ -100,7 +100,7 @@ function Leave() {
   const erase = async () => { if (busy) return; setBusy(true); const r = await send("/api/me/delete", { sure: true }).catch(() => null); if (r?.status === 200) location.href = "/"; else { setBusy(false); setSaid("We couldn't delete the account. Nothing was removed. Try again."); } };
   return (
     <><div className="me-acts"><button type="button" className="btn btn-line" aria-disabled={busy} onClick={() => void out()}>Sign out</button>{!sure && <button type="button" className="link" onClick={() => setSure(true)}>Delete account</button>}</div>
-      {sure && <div className="ac-sure" role="alert"><p>This removes your details and saved beats for good. Records of paid orders stay with the shop.</p><div className="me-acts"><button type="button" className="link" aria-disabled={busy} onClick={() => void erase()}>Yes, delete my account</button><button type="button" className="link" onClick={() => setSure(false)}>Keep it</button></div></div>}
+      {sure && <div className="ac-sure" role="alert"><p>This removes your details and saved pieces for good. Records of paid orders stay with the shop.</p><div className="me-acts"><button type="button" className="link" aria-disabled={busy} onClick={() => void erase()}>Yes, delete my account</button><button type="button" className="link" onClick={() => setSure(false)}>Keep it</button></div></div>}
       <p className="co-err" role="alert">{said}</p></>
   );
 }

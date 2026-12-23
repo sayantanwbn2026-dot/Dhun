@@ -30,7 +30,7 @@ export function Home({ orders, beats }: { orders: List<MyOrder>; beats: BeatsSta
       <Plan orders={orders} />
       <div className="me-two">
         <Part title="Latest orders" all={Array.isArray(orders) && orders.length > 3 ? "orders" : undefined}><OrderRows orders={orders} most={3} /></Part>
-        <Part title="Latest beats" all={Array.isArray(beats.list) && beats.list.length > 3 ? "beats" : undefined}><BeatRows beats={beats} most={3} /></Part>
+        <Part title="Latest pieces" all={Array.isArray(beats.list) && beats.list.length > 3 ? "beats" : undefined}><BeatRows beats={beats} most={3} /></Part>
       </div>
     </>
   );
@@ -83,11 +83,11 @@ function OrderRows({ orders, most = 50 }: { orders: List<MyOrder>; most?: number
   if (!orders.length) return <div className="ac-none"><p className="quiet">Nothing bought yet.</p><BuyLink plan={SHOP.defaultPlan} className="link">See the plans</BuyLink></div>;
   return <ul className="ac-rows">{orders.slice(0, most).map((o) => <li key={o.id}><a href={o.href}><b>{planOf(o.plan).label} of Premium</b><span>{o.total}, {day(o.paidAt)}</span><em>{state(o)}</em></a></li>)}</ul>;
 }
-export const Beats = ({ beats }: { beats: BeatsState }) => <section className="me-part"><p className="quiet">Beats you saved on Side B. Open one to play it or change it. <Link className="link" to="/side-b">Make a new one</Link></p><BeatRows beats={beats} can /></section>;
+export const Beats = ({ beats }: { beats: BeatsState }) => <section className="me-part"><p className="quiet">Pieces you saved on Side B. Open one to play it or change it. <Link className="link" to="/side-b">Make a new one</Link></p><BeatRows beats={beats} can /></section>;
 function BeatRows({ beats: { list, load, remove }, most = 100, can }: { beats: BeatsState; most?: number; can?: boolean }) {
   const [sure, setSure] = useState<string | null>(null), [said, setSaid] = useState("");
   if (list === null) return <p className="quiet">One moment.</p>;
-  if (list === "down") return <div className="ac-none"><p className="quiet">Your beats didn't load. They're safe.</p><button type="button" className="link" onClick={load}>Try again</button></div>;
+  if (list === "down") return <div className="ac-none"><p className="quiet">Your pieces didn't load. They're safe.</p><button type="button" className="link" onClick={load}>Try again</button></div>;
   if (!list.length) return <div className="ac-none"><p className="quiet">Nothing saved yet.</p>{!can && <Link className="link" to="/side-b">Make a beat</Link>}</div>;
   const drop = async (id: string) => { setSaid(""); setSure(null); if (!(await remove(id))) setSaid("That beat wasn't deleted. Try again."); };
   return (

@@ -1,17 +1,15 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
-import { CONFIG, SHOP } from "@/config";
-import { Corner } from "@/components/ui/SiteBar";
-import { BuyLink } from "@/components/ui/BuyButton";
+import { createFileRoute } from "@tanstack/react-router";
+import { CONFIG } from "@/config";
 
-// The instruments, the audio engine and Three.js are only for this page.
-const SideB = lazy(() => import("@/sideb/SideB"));
+// The instruments and the audio engine are only for this page.
+const Studio = lazy(() => import("@/sideb/Page"));
 
 export const Route = createFileRoute("/side-b")({
   head: () => ({
     meta: [
-      { title: `Side B: a beat studio in your browser | ${CONFIG.brand}` },
-      { name: "description", content: "Write a beat, play strings and melodies over it, and take the audio, the separate parts and the MIDI with you. Free, and made in your browser." },
+      { title: `Side B: make music in your browser | ${CONFIG.brand}` },
+      { name: "description", content: "A free music maker in your browser. Drums, 18 instruments and your own songs, in layers. Arrange a full piece and download it as WAV, M4A or MIDI." },
     ],
   }),
   component: Page,
@@ -20,16 +18,11 @@ export const Route = createFileRoute("/side-b")({
 function Page() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
+  const wait = <p className="st-load">Opening Side B</p>;
   return (
-    <main className="sb-page">
-      <h1 className="sr-only">Side B, a beat studio you play by hand</h1>
-      <Link className="sb-brand" to="/" search={(prev) => prev} aria-label={`${CONFIG.brand}, front page`}>{CONFIG.brand}</Link>
-      <button type="button" className="sb-ask" onClick={() => dispatchEvent(new Event("sideb-guide"))}>Guide</button>
-      <nav className="sb-top" aria-label="Site">
-        <BuyLink plan={SHOP.defaultPlan} className="link">Get Premium</BuyLink>
-        <Corner />
-      </nav>
-      {ready && <Suspense fallback={null}><SideB /></Suspense>}
+    <main className="st-page">
+      <h1 className="sr-only">Side B, make music in your browser</h1>
+      {ready ? <Suspense fallback={wait}><Studio /></Suspense> : wait}
     </main>
   );
 }

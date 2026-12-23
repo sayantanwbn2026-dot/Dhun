@@ -1,21 +1,5 @@
-import type { Layer } from "../data";
-
-export type Take = { id: number; l: Float32Array; r: Float32Array; sr: number; seconds: number; name: string; peaks: number[]; file: string; pack?: Pack };
-/** What a musician needs next to the mix: each part alone, the notes, and the facts. */
-export type Pack = { bpm: number; key: string | null; bars: number; midi: Uint8Array<ArrayBuffer>; parts: Partial<Record<Layer, [Float32Array, Float32Array]>> };
-
-export function findPeaks(l: Float32Array, r: Float32Array, n: number) {
-  const out: number[] = [], w = l.length / n;
-  for (let k = 0; k < n; k++) {
-    let p = 0;
-    for (let i = Math.floor(k * w); i < (k + 1) * w; i += 4) p = Math.max(p, Math.abs(l[i] ?? 0), Math.abs(r[i] ?? 0));
-    out.push(p);
-  }
-  return out;
-}
-
-/** How much louder a take can go before its highest peak reaches one decibel under full. */
-export function headroom({ l, r }: Pick<Take, "l" | "r">) {
+/** How much louder a mix can go before its highest peak reaches one decibel under full. */
+export function headroom({ l, r }: { l: Float32Array; r: Float32Array }) {
   let p = 0;
   for (let i = 0; i < l.length; i++) { const a = Math.abs(l[i]), b = Math.abs(r[i]); if (a > p) p = a; if (b > p) p = b; }
   return p > 0.0005 ? 0.891 / p : 1;

@@ -1,9 +1,7 @@
 import { useEffect, useRef } from "react";
 import { animate } from "framer-motion";
 import { scratch } from "@/lib/sound";
-import { GROOVES } from "@/sideb/data";
-import { sb } from "@/sideb/engine/engine";
-import { director, span } from "./director";
+import { director } from "./director";
 import * as THREE from "three";
 import { vinylVert, vinylFrag } from "@/shaders/vinyl";
 import { createLabelTexture } from "@/lib/labelTexture";
@@ -279,13 +277,8 @@ function drawFallbackVinyl(
 
 /** 33 1/3 RPM is one turn every 1.8 seconds, clockwise, which is negative here. */
 const CRUISE = (-Math.PI * 2) / 1.8;
-const TURN = 1.8;
-/** The canvas is 961 by 760 units. These two views share its shape. */
-const VIEW_A = { fov: 39.33, y: 1.806, z: 2.869 };
-const VIEW_B = { fov: 32.6, y: 2.355, z: 2.439 };
-/** The tilt at which the record is edge-on to the camera, where Side A becomes Side B. */
-const EDGE = Math.PI - Math.atan(VIEW_A.y / VIEW_A.z);
-const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255); };
+/** The canvas is 961 by 760 units, seen from here. */
+const VIEW = { fov: 39.33, y: 1.806, z: 2.869 };
 
 export default function RecordScene({ reduced, onReady }: Props) {
   const ready = useRef(onReady);
@@ -329,13 +322,8 @@ export default function RecordScene({ reduced, onReady }: Props) {
     let labelMesh: THREE.Group | null = null;
     let armPivot: THREE.Group | null = null;
     let disc: THREE.Group | null = null;
-    let labelFor: ((b: boolean) => THREE.Texture) | null = null;
-    let heardPos: { deck: unknown; pos: number } | null = null;
-    let lit = 1;
-    let shown = 1;
     let slow = 0;
     let quality = 1;
-    const tint = { main: rgb(sb.light.colors[0]), second: rgb(sb.light.colors[1]) };
     let fadeMats: THREE.Material[] = [];
     let raf = 0;
     let last = performance.now();
@@ -356,8 +344,6 @@ export default function RecordScene({ reduced, onReady }: Props) {
     let turned = 0;
     let speed = reduced ? 0 : CRUISE;
     let wobble = 0;
-    let moved = 0;
-    let lastDir = 0;
     const ray = new THREE.Raycaster();
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const spot = new THREE.Vector3();
@@ -371,17 +357,14 @@ export default function RecordScene({ reduced, onReady }: Props) {
       if (!ray.ray.intersectPlane(plane, spot)) return { a: 0, r: 9 };
       return { a: Math.atan2(-spot.z, spot.x), r: Math.hypot(spot.x, spot.z) };
     };
-    const live = () => director.p > 0.9;
     const grab = (e: PointerEvent) => {
       const at = touch(e);
-      if (at.r > 1.02 || at.r < 0.12 || (director.p > 0.02 && !live())) return;
-      if (live() && !sb.on) sb.power();
+      if (at.r > 1.02 || at.r < 0.12) return;
       held = true;
       heldAngle = at.a;
-      turned = moved = 0;
+      turned = 0;
       hit!.setPointerCapture(e.pointerId);
       hit!.dataset.held = "";
-      if (live()) sb.grab();
     };
     const pull = (e: PointerEvent) => {
       if (!held) return;
@@ -397,19 +380,11 @@ export default function RecordScene({ reduced, onReady }: Props) {
         if (at.r > 0.12) sum += d;
       }
       turned += sum;
-      if (!live() || !sum || !sb.ctx) return;
-      sb.move((-sum / (Math.PI * 2)) * TURN * sb.ctx.sampleRate);
-      moved = sum;
-      const dir = Math.sign(sum);
-      if (lastDir && dir !== lastDir && director.compact) navigator.vibrate?.(6);
-      lastDir = dir;
     };
     const drop = () => {
       if (!held) return;
       held = false;
-      moved = 0;
       delete hit!.dataset.held;
-      sb.drop();
     };
     const raw = "onpointerrawupdate" in window ? "pointerrawupdate" : "pointermove";
     hit?.addEventListener("lostpointercapture", drop);
@@ -449,7 +424,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
       scene = new THREE.Scene();
-      camera = new THREE.PerspectiveCamera(VIEW_A.fov, 961 / 760, 0.05, 20);
+      camera = new THREE.PerspectiveCamera(VIEW.fov, 961 / 760, 0.05, 20);
       camera.position.set(0, 1.806, 2.869);
       camera.lookAt(0, 0, 0);
 
@@ -472,10 +447,6 @@ export default function RecordScene({ reduced, onReady }: Props) {
         uLobeSweep: { value: motion.current.sweep },
         uPointer: { value: 0 },
         uTime: { value: 0 },
-        uLight: { value: 1 },
-        uTint: { value: 0 },
-        uMain: { value: new THREE.Vector3(0.918, 0.98, 0.259) },
-        uSecond: { value: new THREE.Vector3(0.969, 0.608, 0.204) },
       };
       vinylUniforms = uniforms;
       const vinylMat = new THREE.ShaderMaterial({
@@ -510,13 +481,6 @@ export default function RecordScene({ reduced, onReady }: Props) {
         return t;
       };
       const sideA = texture();
-      let sideB: THREE.CanvasTexture | null = null;
-      let named = "";
-      labelFor = (b: boolean) => {
-        const name = (sb.s.track?.name ?? GROOVES[sb.s.groove].name).toUpperCase();
-        if (b && name !== named) { sideB?.dispose(); sideB = texture(`SIDE B / ${name}`); named = name; }
-        return b ? sideB! : sideA;
-      };
       const label = new THREE.Mesh(
         new THREE.CircleGeometry(0.33, 80),
         new THREE.MeshBasicMaterial({
@@ -592,7 +556,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
     const resize = () => {
       const w = wrap.clientWidth;
       const h = wrap.clientHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, director.compact ? 1.5 : 2) * quality;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2) * quality;
       if (useGL && renderer) {
         renderer.setPixelRatio(dpr);
         renderer.setSize(w, h, false);
@@ -606,13 +570,13 @@ export default function RecordScene({ reduced, onReady }: Props) {
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
 
-    const paintStreaks = (boost: number, t: number, zoom: number, clear = true) => {
+    const paintStreaks = (boost: number, t: number, clear = true) => {
       const ctx = streakCanvas.getContext("2d");
       if (!ctx) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (clear) ctx.clearRect(0, 0, streakCanvas.width, streakCanvas.height);
       if (boost < 0.01) return;
-      const k = (streakCanvas.width / 961) * zoom;
+      const k = streakCanvas.width / 961;
       ctx.setTransform(k, 0, 0, k, streakCanvas.width / 2, streakCanvas.height / 2);
 
       const drift = 1 + 0.08 * Math.sin((t * Math.PI * 2) / 6);
@@ -621,8 +585,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
       const cy = 0;
 
       // Two rays, not a firework: one through the spindle, one trailing off the rim.
-      const own = `rgba(${tint.main.map((v, i) => Math.round(255 * (v * lit + [0.97, 0.61, 0.2][i] * (1 - lit)))).join()},0.9)`;
-      drawStreak(ctx, cx + 177, cy - 178, cx - 95, cy + 108, own, "rgba(255,255,180,1)", op * 0.85);
+      drawStreak(ctx, cx + 177, cy - 178, cx - 95, cy + 108, "rgba(247,156,51,0.9)", "rgba(255,255,180,1)", op * 0.85);
       drawStreak(ctx, cx + 100, cy + 48, cx + 382, cy + 222, "rgba(242,251,86,0.7)", "rgba(140,210,180,0.35)", op * 0.5);
     };
 
@@ -636,88 +599,36 @@ export default function RecordScene({ reduced, onReady }: Props) {
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       const m = motion.current;
-      const p = director.p;
-      const station = p > 0.9;
-      // Fold away when another instrument has the stage, and stop drawing.
-      const want = p < 0.75 || director.vinyl ? 1 : 0;
-      shown = reduced ? want : shown + (want - shown) * Math.min(1, dt * 14);
-      wrap.style.scale = shown > 0.995 ? "" : `1 ${shown.toFixed(3)}`;
-      wrap.style.visibility = shown < 0.02 ? "hidden" : "";
-      if (shown < 0.02) return;
-
-      const heard = sb.heard();
-      const deck = sb.on ? sb.deckAt(heard) : null;
-      if (deck && sb.ctx) {
-        // The picture is the sound: both come from where the needle is.
-        const pos = deck.posAt(heard);
-        if (heardPos?.deck === deck) {
-          const d = (-(pos - heardPos.pos) / (TURN * sb.ctx.sampleRate)) * Math.PI * 2;
-          rotation += reduced ? d * 0.25 : d;
-          speed = d / Math.max(dt, 0.001);
-        }
-        heardPos = { deck, pos };
-        if (held) wobble += (Math.max(-6, Math.min(6, speed * 0.5)) - wobble) * Math.min(1, dt * 14);
-        turned = 0;
-        if (moved && Math.abs(speed) < 0.2) moved = 0;
-      } else if (held && !station) {
+      if (held) {
         speed = speed * 0.5 + (turned / Math.max(dt, 0.001)) * 0.5;
         rotation += turned;
         wobble += turned * 10;
         turned = 0;
-        heardPos = null;
         scratch(speed);
       } else {
-        const target = m.spin && p < 0.5 ? CRUISE : 0;
+        const target = m.spin ? CRUISE : 0;
         speed += (target - speed) * Math.min(1, dt * 2.6);
         rotation += speed * dt;
         turned = 0;
-        heardPos = null;
-        scratch(!station && Math.abs(speed - target) > 1.2 ? speed - target : 0);
+        scratch(Math.abs(speed - target) > 1.2 ? speed - target : 0);
       }
       if (!held) wobble *= Math.exp(-dt * 5);
       dampX += (pointerX - dampX) * 0.04;
       dampY += (pointerY - dampY) * 0.04;
 
-      const flip = reduced ? (p > 0.5 ? 1 : 0) : span(p, 0.2, 0.7);
-      const cam = reduced ? flip : span(p, 0.7, 0.9);
-      const lift = Math.sin(flip * Math.PI);
-      const armAway = reduced ? 0 : span(p, 0, 0.2) - span(p, 0.72, 0.92);
-      const fade = reduced ? Math.min(1, Math.abs(p - 0.5) * 4) : 1;
-      lit += ((p > 0.5 ? 1 : 0) - lit) * Math.min(1, dt * 3);
-      const L = sb.light;
-      const music = 1 + (L.power * (1 + 0.35 * L.low) - 1) * lit;
-      // A new record brings its own two colours, over about a bar.
-      const slide = Math.min(1, dt * 1.6);
-      [tint.main, tint.second].forEach((c, k) => rgb(L.colors[k]).forEach((v, i) => (c[i] += (v - c[i]) * slide)));
-      wrap.style.rotate = `${2 * (1 - cam)}deg`;
-      if (hit) hit.dataset.view = station ? "b" : "a";
-
       // On a slow machine give up sharpness before smoothness. Sound is never touched.
       slow = dt > 1 / 45 ? slow + dt : Math.max(0, slow - dt * 2);
       if (slow > 2 && quality > 0.5) { quality *= 0.75; slow = 0; resize(); }
 
-      const flare = (m.streak + Math.min(0.5, Math.abs(wobble) * 0.02)) * (1 - lift) * (1 + (L.power * (1 + 0.4 * L.high) - 1) * lit) * fade;
-      if (useGL) paintStreaks(flare, now / 1000, 1 + 0.2 * cam);
+      const flare = m.streak + Math.min(0.5, Math.abs(wobble) * 0.02);
+      if (useGL) paintStreaks(flare, now / 1000);
 
       if (useGL && renderer && scene && camera && vinylUniforms) {
         vinylUniforms.uRotation.value = rotation;
-        vinylUniforms.uOpacity.value = m.opacity * fade;
+        vinylUniforms.uOpacity.value = m.opacity;
         vinylUniforms.uLobeSweep.value = m.sweep + wobble;
-        vinylUniforms.uPointer.value = station ? 0 : dampX * 4;
+        vinylUniforms.uPointer.value = dampX * 4;
         vinylUniforms.uTime.value = now / 1000;
-        vinylUniforms.uLight.value = music;
-        vinylUniforms.uTint.value = lit;
-        vinylUniforms.uMain.value.set(...(tint.main as [number, number, number]));
-        vinylUniforms.uSecond.value.set(...(tint.second as [number, number, number]));
-        if (disc) {
-          const tilt = flip * Math.PI, over = reduced ? flip === 1 : tilt > EDGE;
-          // Past edge-on, the far face is showing. It is the same disc with a new label.
-          disc.rotation.x = reduced ? 0 : over ? tilt - Math.PI : tilt;
-          disc.position.y = lift * 0.35;
-          const lm = (labelMesh!.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
-          const map = labelFor!(over);
-          if (lm.map !== map) { lm.map = map; lm.needsUpdate = true; }
-        }
         if (labelMesh) {
           labelMesh.rotation.y = rotation;
           const lm = (labelMesh.children[0] as THREE.Mesh)
@@ -729,8 +640,8 @@ export default function RecordScene({ reduced, onReady }: Props) {
           mat.transparent = true;
         });
         if (armPivot) {
-          armPivot.rotation.y = ((m.arm - 46 * armAway) * Math.PI) / 180;
-          armPivot.position.y = 0.22 + 0.16 * armAway;
+          armPivot.rotation.y = (m.arm * Math.PI) / 180;
+          armPivot.position.y = 0.22;
           armPivot.traverse((obj) => {
             const mesh = obj as THREE.Mesh;
             if (!mesh.isMesh) return;
@@ -748,10 +659,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
             });
           });
         }
-        const near = station ? 0 : 1, back = 1 + 0.3 * lift, mixAt = (a: number, b: number) => a + (b - a) * cam;
-        camera.fov = mixAt(VIEW_A.fov, VIEW_B.fov);
-        camera.updateProjectionMatrix();
-        camera.position.set(dampX * 0.05 * near, (mixAt(VIEW_A.y, VIEW_B.y) + dampY * -0.03 * near) * back, mixAt(VIEW_A.z, VIEW_B.z) * back);
+        camera.position.set(dampX * 0.05, VIEW.y - dampY * 0.03, VIEW.z);
         camera.lookAt(0, 0, 0);
         renderer.render(scene, camera);
       } else if (fallback2d) {
@@ -763,7 +671,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
           rotation,
           m.opacity
         );
-        paintStreaks(flare, now / 1000, 1, false);
+        paintStreaks(flare, now / 1000, false);
       }
       if (ready.current && m.opacity > 0.9) { ready.current(); ready.current = undefined; }
     };

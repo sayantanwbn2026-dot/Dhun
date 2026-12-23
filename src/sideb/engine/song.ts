@@ -120,39 +120,3 @@ function fft(re: Float32Array, im: Float32Array) {
     }
   }
 }
-
-/* ---------- the effects ---------- */
-export type Fx = { low: number; mid: number; high: number; /** -1 only bass, 0 open, 1 only treble. */ filter: number; room: number; voice: boolean };
-export const PLAIN: Fx = { low: 0, mid: 0, high: 0, filter: 0, room: 0, voice: true };
-
-/** Built the same way for playing and for exporting, so both sound alike. Left alone, it changes nothing. */
-export function effects(ctx: BaseAudioContext, room: AudioBuffer | null, fx: Fx) {
-  const gain = (v: number) => { const g = ctx.createGain(); g.gain.value = v; return g; };
-  const biquad = (type: BiquadFilterType, f: number, q = 0.707) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
-  const input = gain(1), sum = gain(1), nyq = ctx.sampleRate / 2;
-  input.channelCount = 2; input.channelCountMode = "explicit";
-  const all = gain(1), sides = gain(0);
-  input.connect(all).connect(sum);
-  // A voice sits in the middle. What differs between left and right stays, with the bass and the air put back.
-  const split = ctx.createChannelSplitter(2), join = ctx.createChannelMerger(2), l = [gain(0.5), gain(-0.5)], r = [gain(-0.5), gain(0.5)], mono = gain(1);
-  input.connect(split);
-  split.connect(l[0], 0); split.connect(l[1], 1); split.connect(r[0], 0); split.connect(r[1], 1);
-  l.forEach((g) => g.connect(join, 0, 0)); r.forEach((g) => g.connect(join, 0, 1));
-  mono.channelCount = 1; mono.channelCountMode = "explicit";
-  const b1 = biquad("lowpass", 130), b2 = biquad("lowpass", 130), h1 = biquad("highpass", 9500);
-  input.connect(mono); mono.connect(b1).connect(b2).connect(sides); mono.connect(h1).connect(sides); join.connect(sides); sides.connect(sum);
-
-  const low = biquad("lowshelf", 180), mid = biquad("peaking", 1000, 0.7), high = biquad("highshelf", 4200), lp = biquad("lowpass", nyq), hp = biquad("highpass", 0), out = gain(1);
-  sum.connect(low).connect(mid).connect(high).connect(lp).connect(hp).connect(out);
-  const send = gain(0), verb = ctx.createConvolver();
-  verb.buffer = room; hp.connect(send).connect(verb).connect(out);
-  const set = (f: Fx, t: number, k: number) => {
-    const go = (p: AudioParam, v: number) => { if (k) p.setTargetAtTime(v, t, k); else p.value = v; };
-    go(all.gain, f.voice ? 1 : 0); go(sides.gain, f.voice ? 0 : 1);
-    go(low.gain, f.low); go(mid.gain, f.mid); go(high.gain, f.high);
-    go(lp.frequency, f.filter < 0 ? 120 * (nyq / 120) ** (1 + f.filter) : nyq); go(hp.frequency, f.filter > 0 ? 20 * 300 ** f.filter : 0);
-    go(send.gain, f.room * 2.2);
-  };
-  set(fx, 0, 0);
-  return { input, out, set, verb };
-}

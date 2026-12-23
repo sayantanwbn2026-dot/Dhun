@@ -83,7 +83,7 @@
 @keyframes who { from { opacity: 0; transform: translateY(-6px); } } @media (prefers-reduced-motion: reduce) { .who-menu { animation: none; } }
 .who-menu p { margin: 0; padding: var(--s4); } .who-menu p.co-err { padding-top: 0; } .who-menu p > :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; } .who-menu b { font-weight: 600; } .who-menu p > span { color: var(--muted); font-size: var(--t-data); }
 .who-menu ul { margin: 0; padding: var(--s2) 0; list-style: none; border: solid var(--rule-soft); border-width: 1px 0; }
-.who-menu li a, .who-menu > button, .sb-top .who-menu > button { display: flex; align-items: center; width: 100%; min-height: 2.75rem; padding: 0 var(--s4); border: 0; background: none; color: var(--paper); font: inherit; letter-spacing: inherit; text-decoration: none; text-align: left; } .who-menu > button { min-height: 3.25rem; }
+.who-menu li a, .who-menu > button { display: flex; align-items: center; width: 100%; min-height: 2.75rem; padding: 0 var(--s4); border: 0; background: none; color: var(--paper); font: inherit; letter-spacing: inherit; text-decoration: none; text-align: left; } .who-menu > button { min-height: 3.25rem; }
 .who-menu li a:hover, .who-menu > button:hover { background: rgb(255 255 255 / 0.07); color: var(--signal); } .who-menu :focus-visible { outline-offset: -3px; }
 @media (max-width: 1023px) { .who-name { display: none; } }
 

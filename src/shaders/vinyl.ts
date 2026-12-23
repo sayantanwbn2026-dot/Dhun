@@ -17,10 +17,6 @@ uniform float uOpacity;
 uniform float uLobeSweep;
 uniform float uPointer;
 uniform float uTime;
-uniform float uLight;
-uniform float uTint;
-uniform vec3 uMain;
-uniform vec3 uSecond;
 
 varying vec3 vPos;
 varying vec3 vNormal;
@@ -64,14 +60,12 @@ void main() {
   {
     float t = lobe(a, 318.0, 10.0, r, 0.35, 1.0);
     vec3 c = mix(vec3(0.918, 0.980, 0.259), vec3(1.0, 1.0, 0.96), smoothstep(0.72, 1.0, r));
-    c = mix(c, mix(uMain, vec3(1.0), smoothstep(0.78, 1.0, r) * 0.85), uTint);
     light += t * c * 1.35;
   }
   // 60 orange → peach at rim, upper right
   {
     float t = lobe(a, 60.0, 12.0, r, 0.35, 0.8);
     vec3 c = mix(vec3(0.969, 0.608, 0.204), vec3(0.906, 0.824, 0.796), smoothstep(0.55, 0.82, r));
-    c = mix(c, uSecond, uTint * 0.75);
     light += t * c * 0.95;
   }
   // 75 darker orange
@@ -110,8 +104,6 @@ void main() {
     float t = lobe(a, 192.0, 8.0, r, 0.85, 1.0);
     light += t * vec3(0.408, 0.373, 0.325) * 0.5;
   }
-
-  light *= uLight;
 
   // grooves — concentric, AA with fwidth, ~200 rings
   float rings = r * 200.0;

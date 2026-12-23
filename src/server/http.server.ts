@@ -16,10 +16,10 @@ function ours(r: Request) {
   try { const host = new URL(from).host; return host === r.headers.get("host") || (!!env("SITE_URL") && host === new URL(env("SITE_URL")!).host); } catch { return false; }
 }
 /** Every POST from a page goes through here: right origin, small body, right shape. */
-export async function read<T extends z.ZodType>(r: Request, shape: T): Promise<z.infer<T> | Response> {
+export async function read<T extends z.ZodType>(r: Request, shape: T, most = 10_000): Promise<z.infer<T> | Response> {
   if (!ours(r)) return json({ error: "origin" }, 403);
   const raw = await r.text();
-  if (raw.length > 10_000) return json({ error: "size" }, 413);
+  if (raw.length > most) return json({ error: "size" }, 413);
   try { const got = shape.safeParse(JSON.parse(raw)); return got.success ? got.data : json({ error: "shape", fields: got.error.issues.map((i) => i.path.join(".")) }, 400); } catch { return json({ error: "shape" }, 400); }
 }
 /** Runs a handler, keeps details of a crash out of the answer and personal data out of the log. */

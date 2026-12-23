@@ -5,7 +5,7 @@ import { under } from "@/server/orders.server";
 
 export type Beat = { id: string; name: string; recipe: string; created_at: string };
 const Shape = z.union([
-  z.object({ name: z.string().max(200).transform((s) => s.replace(/\p{C}/gu, "").trim().slice(0, 40)).pipe(z.string().min(1)), recipe: z.string().min(40).max(1500).regex(/^[\w-]+$/) }),
+  z.object({ name: z.string().max(200).transform((s) => s.replace(/\p{C}/gu, "").trim().slice(0, 40)).pipe(z.string().min(1)), recipe: z.string().min(24).max(32_000).regex(/^[\w-]+$/) }),
   z.object({ remove: z.uuid() }),
 ]);
 export const Route = createFileRoute("/api/beats")({
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api/beats")({
       return r.status === 200 ? json({ beats: r.body }) : json({ error: "server" }, 500);
     })),
     POST: ({ request }) => safely("beats", async () => {
-      const input = await read(request, Shape);
+      const input = await read(request, Shape, 34_000);
       if (input instanceof Response) return input;
       return signedIn(request, async (s) => {
         if (!s.me.completed_at) return json({ error: "welcome" }, 403);
