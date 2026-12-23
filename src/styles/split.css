@@ -46,7 +46,7 @@
 
 /* ---------- a phone ---------- */
 @media (max-width: 767px), (max-height: 540px) {
-  .sb-head .sw { display: none; } .sb-head .st-right { gap: 0.25rem; } .st-site .sb-menu-btn { display: block; width: 2.75rem; height: 2.75rem; }
+  .st-head .sw, .rg-head .sw, .sb-head .sw { display: none; } .sb-menu .menu-bar .bar-logo { margin-left: var(--margin); } .sb-head .st-right { gap: 0.25rem; } .st-site .sb-menu-btn { display: block; width: 2.75rem; height: 2.75rem; }
   .sp-empty { padding: var(--s6) var(--s4); }
   .sp[data-song] .sp-main { grid-template-rows: auto 3.5rem minmax(0, 1fr) auto; } .sp-top { grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem var(--s4); padding: 0.625rem var(--s4); } .sp-status { margin: 0; grid-column: 1 / -1; grid-row: 2; justify-items: stretch; text-align: left; } .sp-status .sp-bar { min-width: 0; } .st .sp-take.btn { min-height: 2.5rem; }
   .sp-mixes.seg { padding: 0 var(--s4) 0.75rem; } .sp-mixes.seg button { min-height: 2.75rem; padding: 0 1rem; font-size: 0.875rem; }
@@ -55,3 +55,5 @@
 }
 @media (max-height: 540px) and (orientation: landscape) { .sp[data-song] .sp-main { grid-template: "top play" 3.25rem "mixes play" 3.25rem "parts parts" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); } .sp-status { display: none; } .sp-parts { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(4.5rem, 1fr); } .sp-part { grid-template: "c" 2.75rem "w" minmax(1.75rem, 1fr) / minmax(0, 1fr); } .sp-play { margin: 0; align-content: center; padding-block: 0; } }
 @media (prefers-reduced-motion: reduce) { .sp-bar i { transition: none; } .sp-bar[data-go] i { animation: none; } }
+/* A tablet held upright has no room for the tools beside the menus: they are in the menu on the right. */
+@media (max-width: 900px) and (min-width: 768px) { .st-head .sw, .rg-head .sw { display: none; } }
