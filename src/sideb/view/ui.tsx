@@ -27,7 +27,7 @@ const PATHS = {
   dial: "M10 3.500a6.500 6.500 0 1 0 0 13a6.500 6.500 0 1 0 0-13M10 3.500v5.500",
   cycle: "M4.500 10a5.500 5.500 0 0 1 9.700-3.500M14.500 3.500v3.200h-3.200M15.500 10a5.500 5.500 0 0 1-9.700 3.500M5.500 16.500v-3.200h3.200",
   layers: "M3.500 4h9v3h-9zM6.500 8.500h10v3h-10zM3.500 13h7v3h-7z",
-  tick: "m4 10.500 4 4L16 5.500", tour: "M10 3.500 16.500 7v6L10 16.500 3.500 13V7zM10 10v6M10 10 3.900 7.200M10 10l6.100-2.800",
+  tick: "m4 10.500 4 4L16 5.500", point: "M5.500 3.500l9 7-4.200.700L8 15.500z", window: "M4.500 5.500h11v9h-11zM4.500 8.500h11", dock: "M3.500 4h13v12h-13zM3.500 11.500h13", side: "M3.500 4h13v12h-13zM8 4v12", snap: "M5 4v6a5 5 0 0 0 10 0V4M5 7.500h3M12 7.500h3M8 4v6a2 2 0 0 0 4 0V4", energy: "M3 15l4-3 3-6 3 4 4-7", check: "M4 10.500l4 4 8-9", tour: "M10 3.500 16.500 7v6L10 16.500 3.500 13V7zM10 10v6M10 10 3.900 7.200M10 10l6.100-2.800",
   help: "M7.300 7.500a2.700 2.700 0 1 1 3.900 2.400c-.8.400-1.200 1-1.200 2M10 15v.300", save: "M4 4h9.500L16 6.500V16H4zM7 4v3.500h5V4M7 16v-4.500h6V16", search: "M9 4a5 5 0 1 1 0 10A5 5 0 0 1 9 4zM12.800 12.800 17 17", magic: "M10 3v4M10 13v4M3 10h4M13 10h4M5.500 5.500 7.300 7.300M12.700 12.700l1.800 1.800M14.500 5.500l-1.800 1.800M7.300 12.700l-1.800 1.800", song_plan: "M3 5h5.500v3H3zM7.500 8.500H13v3H7.500zM11.500 12H17v3h-5.500z", tap: "M10 3.500V12M6.500 8.500 10 12l3.500-3.500M5 16h10", files: "M3.500 5.500H8l1.500 2h7v8h-13z", fx: "M3 14c2.500 0 2.500-9 4.800-9s2.200 9 4.500 9 2-4.500 4.700-4.500", take: "M10 5.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM10 2.500v1M10 16.500v1",
 };
 /** The picture beside a layer says what kind of thing it is. */
@@ -71,7 +71,7 @@ type Spot = { left: number; right: number; top: number; bottom: number; width: n
 /** Next to what opened it, on the side with room, and never past the edge of the screen. */
 function place(el: HTMLElement, r: Spot) {
   el.style.maxHeight = ""; el.style.minWidth = `${r.width}px`;
-  const high = el.scrollHeight + 2, below = innerHeight - r.bottom - 10, above = r.top - 10, up = below < Math.min(high, 260) && above > below, h = Math.min(high, 420, up ? above : below);
+  const high = el.scrollHeight + 2, below = innerHeight - r.bottom - 10, above = r.top - 10, up = below < Math.min(high, 260) && above > below, h = Math.min(high, el.matches(".pop-menu") ? 600 : 420, up ? above : below);
   el.style.maxHeight = `${h}px`; el.style.left = `${clamp(r.left, 8, Math.max(8, innerWidth - el.offsetWidth - 8))}px`; el.style.top = `${up ? r.top - h - 2 : r.bottom + 2}px`;
 }
 export type Option<T> = readonly [value: T, name: string, group?: string];
@@ -107,22 +107,24 @@ export function Pick<T extends string | number>({ label, value, options, onPick,
     </span>
   );
 }
-export type Act = { name: string; run: () => void; /** The keys that do the same. */ keys?: string; note?: string; off?: boolean; /** A line above it. */ apart?: boolean };
+export type Act = { name: string; run: () => void; /** The keys that do the same. */ keys?: string; note?: string; off?: boolean; /** It is on now, or it isn't. */ on?: boolean; /** A line above it. */ apart?: boolean };
 /** A short list of things to do, opened by a button or by a right click. */
-export function Menu({ at, acts, label, close }: { at: Spot; acts: Act[]; label: string; close: () => void }) {
+export function Menu({ at, acts, label, close, beside }: { at: Spot; acts: Act[]; label: string; close: () => void; /** The menu on its left or right, when it is one of a row. */ beside?: (d: 1 | -1) => void }) {
+  const ticks = acts.some((a) => a.on !== undefined);
   const box = useRef<HTMLDivElement>(null), back = useRef<Element | null>(null), end = useRef(close); end.current = close;
   useLayoutEffect(() => {
     const el = box.current!; back.current = document.activeElement; el.showPopover?.(); place(el, at); el.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true });
-    const away = (e: Event) => { if (!(e.target instanceof Node && el.contains(e.target))) end.current(); };
+    const away = (e: Event) => { if (!(e.target instanceof Node && el.contains(e.target)) && !(beside && e.target instanceof Element && e.target.closest(".mb"))) end.current(); };
     addEventListener("pointerdown", away, true); addEventListener("resize", away); return () => { removeEventListener("pointerdown", away, true); removeEventListener("resize", away); if (back.current instanceof HTMLElement && back.current.isConnected) back.current.focus({ preventScroll: true }); };
   }, []);
   const key = (e: React.KeyboardEvent) => {
     e.stopPropagation(); if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); close(); return; }
+    const b = { ArrowRight: 1, ArrowLeft: -1 }[e.key] as 1 | -1 | undefined; if (b && beside) { e.preventDefault(); beside(b); return; }
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const all = [...box.current!.querySelectorAll<HTMLElement>("button:not(:disabled)")]; all[(all.indexOf(document.activeElement as HTMLElement) + d + all.length) % all.length]?.focus();
   };
   return (
-    <div ref={box} popover="manual" role="menu" aria-label={label} className="pop pop-menu" data-lenis-prevent="" onKeyDown={key} onContextMenu={(e) => e.preventDefault()}>
-      {acts.map((a) => <button key={a.name} type="button" role="menuitem" disabled={a.off} data-apart={a.apart || undefined} onClick={() => { close(); a.run(); }}><span>{a.name}{a.note && <small>{a.note}</small>}</span>{a.keys && <kbd>{a.keys}</kbd>}</button>)}
+    <div ref={box} popover="manual" role="menu" aria-label={label} className="pop pop-menu" data-ticks={ticks || undefined} data-lenis-prevent="" onKeyDown={key} onContextMenu={(e) => e.preventDefault()}>
+      {acts.map((a) => <button key={a.name} type="button" role={a.on === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={a.on} disabled={a.off} data-apart={a.apart || undefined} onClick={() => { close(); a.run(); }}><span>{a.name}{a.note && <small>{a.note}</small>}</span>{a.keys && <kbd>{a.keys}</kbd>}</button>)}
     </div>
   );
 }

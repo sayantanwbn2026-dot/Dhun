@@ -19,7 +19,7 @@ export function Tape() {
   const off = i.on === "off" || (i.on === "asking" && !i.list.length);
   return (
     <section className="ed tp" aria-label={w("Record")}>
-      <div className="ed-top"><h2>{phone && <Btn icon="back" label={w("Back to all layers")} onClick={() => studio.close()} />}<Icon name="mic" /><span>{w("Record")}</span></h2><span className="ed-gap" />{!phone && <Btn icon="close" label={w("Close the recorder")} className="ed-close" onClick={() => studio.mixer("tape")} />}</div>
+      <div className="ed-top"><h2>{phone && <Btn icon="back" label={w("Back to all tracks")} onClick={() => studio.close()} />}<Icon name="mic" /><span>{w("Record")}</span></h2><span className="ed-gap" />{!phone && <Btn icon="close" label={w("Close the recorder")} className="ed-close" onClick={() => studio.mixer("tape")} />}</div>
       <div className="ed-body" id="ed-body">
         {off ? <div className="ed-empty tp-off"><p role={i.wrong ? "alert" : undefined}>{i.wrong || w("Sing, or play a guitar or anything else that plugs into a sound card or a microphone. Your browser will ask to use the microphone, and that includes sound cards. Nothing leaves your device.")}</p><button type="button" className="btn" disabled={i.on === "asking" || s.status === "none"} onClick={() => void input.open()}>{i.on === "asking" ? w("Waiting for your answer") : i.wrong ? w("Try again") : w("Turn on the input")}</button></div>
           : <div className="tp-in" data-lenis-prevent=""><Run /><Setup /></div>}

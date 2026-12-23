@@ -31,7 +31,7 @@ function New({ close }: { close: () => void }) {
     <Sheet title={w("New piece")} close={close} wide>
       <div className="nw">
         <div className="nw-first"><button type="button" className="sh-card" data-hot="" onClick={() => make()}><b>{w("Surprise me")}</b><small>{w("A beat, a bass, chords and a tune that fit together")}</small></button>
-          <button type="button" className="sh-card" onClick={() => go(null)}><b>{w("Empty piece")}</b><small>{w("One layer of drums, and nothing in it yet")}</small></button>
+          <button type="button" className="sh-card" onClick={() => go(null)}><b>{w("Empty piece")}</b><small>{w("One track of drums, and nothing in it yet")}</small></button>
           <FileButton className="sh-card" accept={PIECE_FILES} words={<><b>{w("Open a project file")}</b><small>{w("One you saved with Export")}</small></>} pick={(f) => { close(); void studio.bringProject(f); }} /></div>
         <section><h3>{w("Make something in a style")}</h3><div className="nw-styles">{STYLES.map((x) => <button key={x.id} type="button" onClick={() => make(x.id)}><b>{w(x.name)}</b><small>{w("{bpm} BPM", { bpm: `${x.bpm[0]}–${x.bpm[1]}` })}</small></button>)}</div></section>
         <section><h3>{w("Or start from a finished one")}</h3><div className="nw-styles">{STARTERS.map((g) => <button key={g.i} type="button" onClick={() => go(g.i)}><b>{w(g.name)}</b><small>{w("{bpm} BPM, {key}", { bpm: g.bpm, key: keyName(g) })}</small></button>)}</div></section>
@@ -45,17 +45,17 @@ function Plan({ close }: { close: () => void }) {
   const { piece } = useStudio(), some = piece.layers.some((l) => l.kind !== "song" && l.parts.some((x) => x.notes.length)), B = barOf(piece);
   return (
     <Sheet title={w("Song layout")} close={close}>
-      <p className="sh-fact">{some ? w("Your layers come in and drop out the way they do in a song, with a drum fill before each change. Every block can still be moved.") : w("Add some notes first. Then this lays them out along a whole song.")}</p>
+      <p className="sh-fact">{some ? w("Your tracks come in and drop out the way they do in a song, with a drum fill before each change. Every clip can still be moved.") : w("Add some notes first. Then this lays them out along a whole song.")}</p>
       {some && <ul className="pl">{PLANS.map((p) => { const all = planBars(p.id); return <li key={p.id}><button type="button" onClick={() => { close(); studio.arrange(p.id); }}><span><b>{w(p.name)}</b><small>{w(p.about)}</small></span><em>{clock(all * B * tickSeconds(piece.bpm))}</em><i aria-hidden="true">{p.shape.map(([name, n], i) => <s key={i} data-loud={name === "Chorus" || undefined} style={{ flexGrow: n }}>{w(name)}</s>)}</i></button></li>; })}</ul>}
-      <p className="sh-note">{w("This takes the place of the blocks that are there. Undo brings them back.")}</p>
+      <p className="sh-note">{w("This takes the place of the clips that are there. Undo brings them back.")}</p>
     </Sheet>
   );
 }
 function Add({ close }: { close: () => void }) {
-  const phone = usePhone(); if (phone) return <Sheet title={w("Add a layer")} close={close}><Lib done={close} /></Sheet>;
+  const phone = usePhone(); if (phone) return <Sheet title={w("Add a track")} close={close}><Lib done={close} /></Sheet>;
   const OWN = [[w("Your own song"), w("MP3, WAV, M4A or MP4. It stays on your device."), SOUND_FILES, (f: File) => studio.bringSong(f)], [w("One sound"), w("A voice, a bottle, a door. Play it from the keys."), SOUND_FILES, (f: File) => studio.bringOwn(f, null)], [w("Notes"), w("A MIDI file from any other music software."), MIDI_FILES, (f: File) => studio.bringMidi(f)]] as const;
   return (
-    <Sheet title={w("Add a layer")} close={close} wide>
+    <Sheet title={w("Add a track")} close={close} wide>
       <ul className="sh-own"><li><button type="button" className="sh-card" onClick={() => { close(); studio.set({ mix: "tape", open: true }); }}><b>{w("Your voice or instrument")}</b><small>{w("Recorded through a microphone or a sound card.")}</small></button></li>{OWN.map(([name, about, accept, bring]) => <li key={name}><FileButton className="sh-card" accept={accept} words={<><b>{name}</b><small>{about}</small></>} pick={(f) => { close(); void bring(f); }} /></li>)}</ul>
       <div className="sh-groups"><Groups kind="all" pick={(kind, id) => { studio.addLayer(kind, id); close(); }} /></div>
     </Sheet>
@@ -78,7 +78,7 @@ function Marks({ close }: { close: () => void }) {
 
 const KEYS: readonly [string, readonly (readonly [string, string])[]][] = [
   [k("Playing"), [["Space", k("Play or stop")], ["Home", k("Back to the start")], ["L", k("Loop")], ["R", k("Record")], ["X", k("Mixer")], ["B", k("Open or close the list of sounds")], ["W", k("Waves")], ["I", k("Record a microphone or sound card")], ["T", k("Tap the tempo")], ["Esc", k("Close the editor")]]],
-  [k("Blocks"), [["Shift", k("Hold and drag to pick several")], ["{cmd}C  {cmd}X  {cmd}V", k("Copy, cut, paste at the line")], ["{cmd}D", k("Duplicate")], ["{cmd}A", k("Pick every block")], ["S", k("Split at the line")], ["M", k("Mute")], ["Del", k("Delete")], [k("Up and down"), k("The layer above or below")]]],
+  [k("Clips"), [["Shift", k("Hold and drag to pick several")], ["{cmd}C  {cmd}X  {cmd}V", k("Copy, cut, paste at the playhead")], ["{cmd}D", k("Duplicate")], ["{cmd}A", k("Pick every clip")], ["S", k("Split at the playhead")], ["M", k("Mute")], ["Del", k("Delete")], [k("Up and down"), k("The track above or below")]]],
   [k("Notes"), [["Shift", k("Hold and drag to pick several")], [k("Right button"), k("Erase")], ["{cmd}C  {cmd}X  {cmd}V", k("Copy, cut, paste")], ["{cmd}D", k("Repeat what is picked")], [k("Arrows"), k("Move what is picked")], [k("Shift and arrows"), k("Longer, shorter, or an octave")]]],
   [k("Everywhere"), [["{cmd}Z", k("Undo")], ["{cmd}Y", k("Redo")], [k("Double press"), k("A dial goes back to where it was")], ["?", k("This list")]]],
   [k("Under Play"), [["A S D F G H J K", k("White keys, or the drum pads")], ["W E T Y U O", k("Black keys")], ["Z  X", k("An octave lower or higher")], ["1 2 3 4 5 6 7", k("Chords on the strings")]]],
@@ -96,7 +96,7 @@ function Export({ close }: { close: () => void }) {
   const LIST: { id: Kind; name: string; about: string; size: string; off?: boolean }[] = [
     { id: "wav", name: w("Best quality"), about: w("WAV, 24 bit. For publishing, or for more work in a studio."), size: mb(288000) },
     ...(small ? [{ id: "m4a" as const, name: w("Small file"), about: w("M4A. For sending to people and posting."), size: mb(24000) }] : []),
-    { id: "stems", name: w("Each layer on its own"), about: w("A ZIP of WAV files that line up in any music software."), size: mb(288000, Math.max(1, filled.length)) },
+    { id: "stems", name: w("Each track on its own"), about: w("A ZIP of WAV files that line up in any music software."), size: mb(288000, Math.max(1, filled.length)) },
     { id: "midi", name: w("Just the notes"), about: w("MIDI, to play with other instruments."), size: w("Tiny"), off: !notes },
     { id: "sideb", name: w("Project file"), about: w("Opens here again on any device, with your own sounds inside."), size: inside > 1e5 ? `${(inside / 1e6).toFixed(inside < 1e7 ? 1 : 0)} MB` : w("Tiny") },
   ];
@@ -153,7 +153,7 @@ function PieceSheet({ open, close }: { open: (p: Panel | null) => void; close: (
         <li><button type="button" onClick={keep}><span>{said ? text : w("Save to your account")}</span><small>{w("Open it later on any device")}</small></button></li>
         <li><button type="button" onClick={() => open("help")}><span>{w("Guide")}</span><small>{w("A walk around, and help on every part")}</small></button></li>
       </ul>}
-      <p className="sh-note">{phone ? <BuyLink plan={SHOP.defaultPlan} className="link">{w("Get Premium")}</BuyLink> : w("A new key or scale moves every tune with it, so the layers still fit together.")}</p>
+      <p className="sh-note">{phone ? <BuyLink plan={SHOP.defaultPlan} className="link">{w("Get Premium")}</BuyLink> : w("A new key or scale moves every tune with it, so the tracks still fit together.")}</p>
     </Sheet>
   );
 }

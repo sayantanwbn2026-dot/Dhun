@@ -50,7 +50,7 @@ function Loud({ x, k, name, only }: { x: Part; k: number; name: string; only?: n
     el.addEventListener("pointermove", go); el.addEventListener("pointerup", stop); el.addEventListener("pointercancel", stop);
   };
   return (
-    <div className="gr-row gr-loud"><span className="gr-name"><b>{w("Loudness")}</b><small>{name}</small></span>
+    <div className="gr-row gr-loud"><span className="gr-name"><b>{w("Velocity")}</b><small>{name}</small></span>
       <div className="gr-cells" onPointerDown={down} style={{ width: x.loop * k }}>{x.notes.filter((n) => only === undefined || n.p === only).map((n, i) => <i key={i} style={{ left: n.t * k, height: `${(n.v / 127) * 100}%` }} />)}</div>
     </div>
   );
@@ -90,7 +90,7 @@ export function Beats({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
         {nextPad(l) !== null && <div className="gr-row gr-new"><button type="button" className="gr-name" onClick={() => addPad(l)}><Icon name="add" /><span>{w("Add a sound")}</span></button><div /></div>}
         {s.loud && <Loud x={x} k={k} only={row} name={padName(l, row)} />}
         <i className="gr-line" ref={line} />
-        {x.len < x.loop && <i className="gr-cut" style={{ left: `calc(var(--side) + ${x.len * k}px)` }}><span>{w("The block ends here")}</span></i>}
+        {x.len < x.loop && <i className="gr-cut" style={{ left: `calc(var(--side) + ${x.len * k}px)` }}><span>{w("The clip ends here")}</span></i>}
       </div>
     </div>
   );
@@ -218,7 +218,7 @@ export function Roll({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
         </div>
         {s.loud && <Loud x={x} k={k} name={w("All notes")} />}
         <i className="gr-line" ref={line} />
-        {x.len < x.loop && <i className="gr-cut" style={{ left: `calc(var(--side) + ${x.len * k}px)` }}><span>{w("The block ends here")}</span></i>}
+        {x.len < x.loop && <i className="gr-cut" style={{ left: `calc(var(--side) + ${x.len * k}px)` }}><span>{w("The clip ends here")}</span></i>}
       </div>
     </div>
   );
@@ -244,7 +244,7 @@ export function Wave({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
     <div className="gr wv" ref={box} data-lenis-prevent="">
       <div className="wv-in" style={{ width: W }}>
         <canvas ref={pic} />
-        <div className="wv-part" style={{ left: x.from * pps, width: long * pps }} onPointerDown={drag("all")}>{(x.in || x.out) && <svg viewBox={`0 0 ${x.len} 1`} preserveAspectRatio="none" aria-hidden="true"><path d={`M0 0H${x.in ?? 0}L0 1zM${x.len} 0V1L${x.len - (x.out ?? 0)} 0z`} /></svg>}<b onPointerDown={drag("a")} data-tip={w("Start of the block")} /><b onPointerDown={drag("b")} data-tip={w("End of the block")} /></div>
+        <div className="wv-part" style={{ left: x.from * pps, width: long * pps }} onPointerDown={drag("all")}>{(x.in || x.out) && <svg viewBox={`0 0 ${x.len} 1`} preserveAspectRatio="none" aria-hidden="true"><path d={`M0 0H${x.in ?? 0}L0 1zM${x.len} 0V1L${x.len - (x.out ?? 0)} 0z`} /></svg>}<b onPointerDown={drag("a")} data-tip={w("Start of the clip")} /><b onPointerDown={drag("b")} data-tip={w("End of the clip")} /></div>
         <i className="gr-line" ref={line} />
       </div>
     </div>

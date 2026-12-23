@@ -44,7 +44,7 @@ export const TOOLS: readonly { name: string; tools: readonly Tool[] }[] = [
     { id: "rise", name: k("Play upwards"), about: k("Chords become one note after another"), run: roll((c) => c) },
     { id: "wave", name: k("Up and down"), about: k("One note after another, up and back"), run: roll((c) => (c.length > 2 ? [...c, ...c.slice(1, -1).reverse()] : c)) },
   ] },
-  { name: k("Loudness"), tools: [
+  { name: k("Velocity"), tools: [
     { id: "grow", name: k("Grow louder"), about: k("From quiet to loud"), run: loudness((x) => 45 + x * 75) },
     { id: "fade", name: k("Fade away"), about: k("From loud to quiet"), run: loudness((x) => 120 - x * 80) },
     { id: "even", name: k("All the same"), about: k("Every note at one loudness"), run: loudness(() => 100) },

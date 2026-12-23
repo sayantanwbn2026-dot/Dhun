@@ -62,7 +62,7 @@ const live = (f: Pad[1], size = 0.28, level = 0.22) => (sr: number, r: Rand) => 
 /** Fingers across a ridged gourd. */
 const scrape = (sr: number, r: Rand) => { const x = make(sr, 0.3); for (let i = 0; i < 16; i++) mix(x, fall(filter(noise(sr, 0.012, r), sr, "band", 2600 + i * 70, 1.4), sr, 0.01), 0.4 + (i / 16) * 0.6, Math.floor((0.004 + i * 0.0145) * sr)); return finish(x, sr, 0.5); };
 const NA = skin(330, [[1, 0.35, 0.5], [2, 1, 0.75], [3, 0.7, 0.6], [4, 0.32, 0.4], [5, 0.2, 0.25]], 0.7), GE = baya(82, 46, 0.62);
-const STUDIO = [k("Kick"), k("Snare"), k("Clap"), k("Rim"), k("Closed hat"), k("Open hat"), k("Low tom"), k("High tom"), k("Block"), k("Crash")] as const;
+const STUDIO = [k("Kick"), k("Snare"), k("Clap"), k("Rim"), k("Closed hat"), k("Open hat"), k("Low tom"), k("High tom"), k("Clip"), k("Crash")] as const;
 const kit = (id: string, name: string, about: string, names: readonly string[], makes: Pad[1][]): Kit => ({ id, name, about, pads: names.map((n, i) => [n, makes[i]] as const) });
 
 export const KITS: readonly Kit[] = [

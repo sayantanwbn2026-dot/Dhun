@@ -24,7 +24,7 @@ export function Device({ id }: { id: Strip }) {
     <div className="snd" data-kind={l?.kind ?? "master"}>
       <div className="path" ref={row} role="group" aria-label={w("The path of the sound")} data-lenis-prevent="">
         {l ? <button type="button" className="path-in" data-on={!deep || undefined} aria-pressed={!deep} onClick={() => { setAdding(false); studio.set({ tab: "sound" }); }}><Icon name={iconOf(l)} /><span>{l.kind === "drums" ? w("Drums") : l.kind === "song" ? w("Recording") : nameOf({ ...l, name: undefined })}</span></button>
-          : <span className="path-in">{w("All layers")}</span>}
+          : <span className="path-in">{w("All tracks")}</span>}
         {fx.map((x) => <span key={x.id} className="path-fx" data-on={(x === e && !shelf) || undefined} data-off={!x.on || undefined}>
           <button type="button" className="fx-pow" role="switch" aria-checked={x.on} aria-label={w("{name} on", { name: fxName(x) })} data-tip={x.on ? w("Turn it off") : w("Turn it on")} onClick={() => studio.setFx(id, x.id, { on: !x.on })} />
           <button type="button" className="fx-name" aria-pressed={x === e && !shelf} onClick={() => show(x.id)}>{fxName(x)}</button></span>)}

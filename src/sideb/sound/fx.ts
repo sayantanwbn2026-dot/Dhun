@@ -104,7 +104,7 @@ function space(sr: number, v: number) {
 const roomSeconds = exp(0.25, 8);
 
 /* ---------- the table ---------- */
-const SHAPE = k("Shape the sound"), LEVEL = k("Loudness"), COLOUR = k("Colour"), SPACE = k("Space and movement");
+const SHAPE = k("Shape the sound"), LEVEL = k("Level"), COLOUR = k("Colour"), SPACE = k("Space and movement");
 export const EQ_BANDS = [{ f: 1, g: 2, q: -1, type: "lowshelf" }, { f: 3, g: 4, q: 5, type: "peaking" }, { f: 6, g: 7, q: 8, type: "peaking" }, { f: 9, g: 10, q: -1, type: "highshelf" }] as const;
 export const eqGain = (v: number) => (v - 0.5) * 36, eqQ = exp(0.3, 12), eqCut = (v: number, top: number) => (v <= 0.001 ? 10 : v >= 0.999 ? top : freq(v)), eqFreq = freq;
 /** Only ever add to the end. Saved pieces count on the order. */
@@ -134,7 +134,7 @@ export const EFFECTS: readonly EffectDef[] = [
         for (const [x, hit] of all.sort((m, n) => m[0] - n[0])) if (hit) { put(0, at(x, v), x); last = x + 0.005; put(0, 1 - v[0], last); } else if (x > last) put(0, at(x, v), x);
       }, () => { last = -9; }); } },
   { id: "motion", name: k("Movement"), about: k("Chops the sound, or moves it from side to side"), group: SPACE,
-    params: [choice(k("Moves"), [k("Loudness"), k("Left and right")], 0), rateP(6), range(k("Depth"), 0.8, pctText), choice(k("Shape"), SHAPES, 1)],
+    params: [choice(k("Moves"), [k("Volume"), k("Pan")], 0), rateP(6), range(k("Depth"), 0.8, pctText), choice(k("Shape"), SHAPES, 1)],
     wire: (u, ctx) => { const g = u.gain(), p = u.add(ctx.createStereoPanner()); u.in.connect(g).connect(p).connect(u.out);
       ride(u, [[g.gain, 1], [p.pan, 0]], (s, v, put) => { const r = rateOf(v[1]), side = chosen(v[0], 2), kind = chosen(v[3], 4); dots(s, (t, x) => { const y = shape(kind, (t % r) / r); put(side, side ? (y * 2 - 1) * v[2] : 1 - v[2] * y, x); }); }); } },
   { id: "chorus", name: k("Chorus"), about: k("Makes one sound feel like several"), group: SPACE,

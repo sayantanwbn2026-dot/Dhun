@@ -13,7 +13,7 @@ const ground = (x: Part): Ground => ({ loop: x.loop, snap: studio.s.snap, key: s
 export function newOne(l: Layer) {
   const x = studio.part; if (!x) return;
   const t = toneOf(l.sound), g = { ...ground(x), loop: x.loop }, low = Math.max(t.low, t.home - 10), notes = l.kind === "drums" ? newBeat(g) : newTune(g, low, Math.min(t.high, low + 24), fitting(around(studio.s.piece, l, x, chordal)));
-  studio.setNotes(x.id, notes); studio.set({ sel: new Set(), say: w("A new one is in this block. Undo brings back what was there.") }); if (!studio.s.playing) studio.player.play(x.at);
+  studio.setNotes(x.id, notes); studio.set({ sel: new Set(), say: w("A new one is in this clip. Undo brings back what was there.") }); if (!studio.s.playing) studio.player.play(x.at);
 }
 /** Beats keep to timing and loudness. Pitch and chords are for instruments. */
 const FOR_BEATS = new Set(["tidy", "loose", "fast", "slow", "back", "grow", "fade", "even"]);

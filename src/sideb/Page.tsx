@@ -1,21 +1,21 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { store, studio, useStudio } from "./studio";
+import { dockOf, store, studio, useStudio } from "./studio";
 import { Foot, Head, Rail, Transport, type Panel } from "./view/Bar";
 import { Dialogs } from "./view/Dialogs";
+import { Dock, Drawer, Grip, Windows } from "./view/Desk";
 import { BlockActs, Editor } from "./view/Editor";
+import { press } from "./view/acts";
 import { Tour } from "./view/Guide";
 import { Song } from "./view/Layers";
-import { Lib } from "./view/Lib";
 import { Btn, PHONE, Tips, typing, usePhone } from "./view/ui";
 import { w } from "@/content/say";
 
 /*
   SIDE B
-  Four grounds, and each has one job. The rail names every part of the studio.
-  The drawer beside it holds what can be added. The song is in the middle, with
-  what can be done to it right above. Under it is one editor for whatever is
-  picked. Nothing opens over anything else, except a question that needs an
-  answer first.
+  Laid out the way every other music studio is, so nobody has to look for
+  anything: menus on top, the player and the tools under them, the browser on the
+  left, the tracks in the middle and one panel at the bottom. Any panel can be
+  pulled out into a window of its own. A phone shows one part at a time.
 */
 export default function Studio() {
   const s = useStudio(), phone = usePhone(), [panel, setPanel] = useState<Panel | null>(null), [tour, setTour] = useState(false), [over, setOver] = useState(false), [tall, setTall] = useState<number | null>(null);
@@ -44,17 +44,14 @@ export default function Studio() {
   }, []);
 
   const note = s.status === "none" ? w("This browser can't make sound here. Try a current version of Chrome, Edge, Safari or Firefox.") : s.status === "blocked" && !s.playing ? w("The browser is holding the sound back. Press play once more.") : "";
-  const lib = s.lib && !phone, editing = s.open && (s.layer !== null || !!s.mix);
+  const lib = s.lib && !phone && !s.out.lib, editing = phone ? s.open && (s.layer !== null || !!s.mix) : dockOf(s) !== null;
   return (
-    <div className="st" data-open={editing || undefined} data-lib={lib || undefined} data-over={over || undefined} style={tall ? ({ "--ed": `${tall}px` } as CSSProperties) : undefined}>
+    <div className="st" data-open={editing || undefined} data-lib={lib || undefined} data-right={(s.right && !phone) || undefined} data-over={over || undefined} style={tall ? ({ "--ed": `${tall}px` } as CSSProperties) : undefined}>
       <Head open={setPanel} />
       <Transport open={setPanel} />
-      <Rail open={setPanel} />
-      {lib && <Lib />}
-      <Song add={() => setPanel("add")} marks={() => setPanel("marks")} plan={() => setPanel("plan")} />
-      {phone && !s.open && <BlockActs />}
-      {editing && <>{!phone && <Grip set={setTall} />}<Editor /></>}
-      {!phone && <Foot open={setPanel} />}
+      {lib && <Drawer />}
+      <Song add={() => setPanel("add")} />
+      {phone ? <>{editing ? <Editor /> : <BlockActs />}<Rail open={setPanel} /></> : <>{editing && <Grip set={setTall} />}<Dock /><Foot open={setPanel} /><Windows /></>}
       <div className="st-note">
         {s.error ? <p role="alert"><span>{s.error}</span><Btn icon="close" label={w("Close this message")} onClick={() => studio.set({ error: null })} /></p>
           : s.busy ? <p role="status"><span>{s.busy}</span><i className="st-wait" aria-hidden="true" /></p>
@@ -69,53 +66,15 @@ export default function Studio() {
   );
 }
 
-/** The line above the editor. Pull it up for more room to write, or press it twice to put it back. */
-function Grip({ set }: { set: (v: number | null) => void }) {
-  const box = () => document.querySelector(".ed")!.getBoundingClientRect(), to = (v: number) => { const h = Math.round(Math.max(200, Math.min(innerHeight - 280, v))); set(h); store.set("tall", String(h)); };
-  useEffect(() => { const v = Number(store.get("tall")); if (v > 0) set(v); }, []);
-  return <div className="st-grip" role="separator" tabIndex={0} aria-orientation="horizontal" aria-label={w("Height of the editor")} onDoubleClick={() => { set(null); store.set("tall", ""); }}
-    onKeyDown={(e) => { const d = { ArrowUp: 24, ArrowDown: -24 }[e.key]; if (d) { e.preventDefault(); to(box().height + d); } }}
-    onPointerDown={(e) => { if (e.button) return; e.preventDefault(); const y = e.clientY, h = box().height, go = (m: PointerEvent) => to(h + y - m.clientY), stop = () => { removeEventListener("pointermove", go); removeEventListener("pointerup", stop); removeEventListener("pointercancel", stop); }; addEventListener("pointermove", go); addEventListener("pointerup", stop); addEventListener("pointercancel", stop); }} />;
-}
-
-/** The keys other music apps use. Typing and open questions are left alone. */
+/** The keys of whichever studio someone comes from. Typing and open questions are left alone. */
 function useKeys(open: (p: Panel) => void) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (typing() || document.querySelector("dialog[open], .pop")) return;
-      const cmd = e.ctrlKey || e.metaKey, on = document.activeElement as HTMLElement | null;
-      if (cmd && !e.altKey) {
-        if (e.code === "KeyZ") { e.preventDefault(); if (e.shiftKey) studio.redo(); else studio.undo(); }
-        else if (e.code === "KeyY") { e.preventDefault(); studio.redo(); } else if (e.code === "KeyD" && studio.part) { e.preventDefault(); studio.copyPart(); }
-        else if (e.code === "KeyA") { e.preventDefault(); studio.choose(studio.s.piece.layers.flatMap((l) => l.parts.map((x) => x.id))); }
-        else if (!getSelection()?.toString() && studio.chosen.length && (e.code === "KeyC" || e.code === "KeyX")) { e.preventDefault(); studio.keepParts(e.code === "KeyX"); } else if (e.code === "KeyV" && studio.canPaste) { e.preventDefault(); studio.pasteParts(); }
-        return;
-      }
-      if (e.altKey) return;
-      if (e.code === "Space") {
-        // Someone moving by keyboard presses the focused button. Anyone else means play.
-        if (on?.matches("button:focus-visible, a:focus-visible, summary:focus-visible")) return;
-        e.preventDefault(); if (!e.repeat) studio.toggle(); return;
-      }
-      if (e.repeat) return;
-      if (e.code === "Escape") { if (studio.s.rec !== "off") studio.record(); else if (studio.s.many.length) studio.set({ many: [] }); else if (studio.s.open) studio.close(); return; }
-      if (e.code === "Home" && !on?.matches("input, [role=slider]")) return studio.toStart();
-      if ((e.code === "Delete" || e.code === "Backspace") && studio.part && !(e.target as Element).closest?.(".ed")) { e.preventDefault(); return studio.dropPart(); }
-      if (e.code === "KeyR") return studio.record();
-      if (e.code === "KeyL") return studio.set({ loop: !studio.s.loop, range: null });
-      if (e.key === "?") return open("keys");
-      if ((e.code === "ArrowUp" || e.code === "ArrowDown") && (!on || on === document.body || on.matches(".tl-name, .blk"))) { const all = studio.s.piece.layers, i = all.findIndex((l) => l.id === studio.s.layer), to = all[i < 0 ? 0 : i + (e.code === "ArrowDown" ? 1 : -1)]; if (to) { e.preventDefault(); if (studio.s.open) studio.pick(to.id); else studio.set({ layer: to.id, part: to.parts[0]?.id ?? null }); } return; }
-      if (e.code === "KeyT" && !(studio.s.open && studio.s.tab === "play" && !studio.s.mix)) return studio.tap();
-      // Under Play these letters are piano keys.
-      if (studio.s.open && !studio.s.mix && studio.s.tab === "play") return;
-      if (e.code === "KeyX") return studio.mixer();
-      if (e.code === "KeyI") return studio.mixer("tape");
-      if (e.code === "KeyB") return studio.shelf();
-      if (e.code === "KeyW") return studio.surface("waves");
-      if (e.code === "KeyM" && studio.chosen.length) return studio.mutePart();
-      if (e.code === "KeyS" && studio.part) return studio.split();
-      if (e.code === "KeyN" && !studio.s.open) open("new");
+      if (e.isComposing || typing() || document.querySelector("dialog[open], .pop")) return;
+      if (e.key === "Escape") { if (studio.s.rec !== "off") studio.record(); else if (studio.s.many.length) studio.set({ many: [] }); else if (studio.s.hand !== "pick") studio.set({ hand: "pick" }); return; }
+      press(e, open);
     };
-    addEventListener("keydown", down); return () => removeEventListener("keydown", down);
+    const area = (e: Event) => { const el = e.target as Element, to = el.closest?.(".song") ? "song" : el.closest?.(".dock, .win") ? "pane" : null; if (to && to !== studio.s.area) studio.set({ area: to }); };
+    addEventListener("keydown", down); addEventListener("pointerdown", area, true); addEventListener("focusin", area); return () => { removeEventListener("keydown", down); removeEventListener("pointerdown", area, true); removeEventListener("focusin", area); };
   }, [open]);
 }

@@ -16,7 +16,7 @@ const last: { steps: number[]; hit: Hit; half: boolean; from: string } = { steps
 function ChordMaker({ l }: { l: Layer }) {
   const { piece, chords: full } = useStudio(), [q, setQ] = useState(() => ({ ...last, steps: last.steps.length ? last.steps : [...turnOf("up", piece)], from: last.from || "up" })), B = barOf(piece), long = q.half ? B / 2 : B, names = useMemo(() => [1, 2, 3, 4, 5, 6, 7].map((n) => chordName(chordAt(piece, n, full ? 4 : 3))), [piece.root, piece.minor, piece.scale, full]);
   /** Every choice is heard at once, in the block that is open. */
-  const put = (more: Partial<typeof q>, fuller = full) => { const next = { ...q, ...more }; setQ(next); Object.assign(last, next); const x = studio.part; if (!x) return; const one = next.half ? B / 2 : B, bars = Math.max(1, Math.ceil((next.steps.length * one) / B)), loop = [1, 2, 4, 8, 16].find((n) => n >= bars)! * B, steps = Array.from({ length: Math.round(loop / one) }, (_, i) => next.steps[i % next.steps.length]); studio.fill(chordsFor(piece, { steps, hit: next.hit, full: fuller, long: one }, Math.min(70, Math.max(50, toneOf(l.sound).home + 2))), loop, w("These chords are in the block"), "chords"); };
+  const put = (more: Partial<typeof q>, fuller = full) => { const next = { ...q, ...more }; setQ(next); Object.assign(last, next); const x = studio.part; if (!x) return; const one = next.half ? B / 2 : B, bars = Math.max(1, Math.ceil((next.steps.length * one) / B)), loop = [1, 2, 4, 8, 16].find((n) => n >= bars)! * B, steps = Array.from({ length: Math.round(loop / one) }, (_, i) => next.steps[i % next.steps.length]); studio.fill(chordsFor(piece, { steps, hit: next.hit, full: fuller, long: one }, Math.min(70, Math.max(50, toneOf(l.sound).home + 2))), loop, w("These chords are in the clip"), "chords"); };
   return (
     <section className="mk" aria-label={w("Chord maker")}>
       <div className="mk-top"><h3>{w("Chord maker")}</h3>
@@ -44,7 +44,7 @@ function DrumMaker() {
   return (
     <section className="mk" aria-label={w("Beat maker")}>
       <div className="mk-top"><h3>{w("Beat maker")}</h3>
-        <Pick label={w("Style")} value="" text={w("Choose")} options={STYLES.map((x) => [x.id, w(x.name)] as const)} onPick={(id) => { const x = STYLES.find((q) => q.id === id); if (x) studio.fill(rebar(styleBeat(x), BAR, B), B, w("{name} is in this block. Undo brings back what was there.", { name: w(x.name) }), "beat"); }} />
+        <Pick label={w("Style")} value="" text={w("Choose")} options={STYLES.map((x) => [x.id, w(x.name)] as const)} onPick={(id) => { const x = STYLES.find((q) => q.id === id); if (x) studio.fill(rebar(styleBeat(x), BAR, B), B, w("{name} is in this clip. Undo brings back what was there.", { name: w(x.name) }), "beat"); }} />
         <Btn icon="magic" label={w("Never the same twice")} words={w("Make a new beat")} onClick={() => { const l = studio.layer; if (l) newOne(l); }} />
         <Btn icon="split" label={w("Quiet hits between the loud ones")} words={w("Ghost hits")} onClick={() => studio.drummer("ghosts")} />
         <Btn icon="loud" label={w("Turns the corner at the end of the pattern")} words={w("Fill at the end")} onClick={() => studio.drummer("fill")} /></div>

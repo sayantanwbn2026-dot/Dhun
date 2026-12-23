@@ -27,7 +27,7 @@ function Cable() {
   return <Btn icon="link" label={access ? (names.length ? w("Playing from {name}", { name: names.join(", ") }) : w("No keyboard found. Plug one in.")) : no ? w("The browser said no. Allow MIDI for this page in its settings.") : w("Play from a MIDI keyboard on a cable")} words={access ? (names.length ? names[0].slice(0, 20) : w("Plug one in")) : no ? w("Not allowed") : w("MIDI keyboard")} on={names.length > 0} onClick={() => void plug()} />;
 }
 
-const RHYTHMS: readonly (readonly [number, string])[] = [[0, k("Follow my finger")], [96, "1/4"], [48, "1/8"], [32, k("1/8 triplet")], [24, "1/16"]], SIDES: readonly (readonly [Surf["side"], string])[] = [["tone", k("Brightness")], ["loud", k("Loudness")], ["room", k("Room")], ["echo", k("Echo")]], STRUMS: readonly (readonly [Strum, string])[] = [["once", k("Once")], ["beat", k("On the beat")], ["folk", k("Down and up")], ["off", k("Between the beats")]];
+const RHYTHMS: readonly (readonly [number, string])[] = [[0, k("Follow my finger")], [96, "1/4"], [48, "1/8"], [32, k("1/8 triplet")], [24, "1/16"]], SIDES: readonly (readonly [Surf["side"], string])[] = [["tone", k("Brightness")], ["loud", k("Velocity")], ["room", k("Reverb")], ["echo", k("Delay")]], STRUMS: readonly (readonly [Strum, string])[] = [["once", k("Once")], ["beat", k("On the beat")], ["folk", k("Down and up")], ["off", k("Between the beats")]];
 const baseOf = (l: Layer, octave: number) => clamp(Math.floor(toneOf(l.sound).home / 12) + octave, 2, 7) * 12;
 export function Hands({ l }: { l: Layer }) {
   const s = useStudio(), phone = usePhone(), area = useRef<HTMLDivElement>(null), fingers = useRef(new Map<string, number[]>()), drums = l.kind === "drums", base = baseOf(l, s.octave), wide = !phone || innerWidth > innerHeight, pads = drums ? padsOf(l) : [];
@@ -38,7 +38,7 @@ export function Hands({ l }: { l: Layer }) {
   useEffect(() => { light.add(glow); return () => { light.delete(glow); }; }, []);
   useEffect(() => {
     const at = (code: string) => { if (drums) { const i = PADS.indexOf(code); return i < 0 || !padsOf(l).includes(i) ? null : i; } const j = WHITE.indexOf(code); return j >= 0 ? base + STEPS[j] : code in BLACK ? base + BLACK[code] : null; };
-    const kd = (e: KeyboardEvent) => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing() || document.querySelector("dialog[open], .pop")) return; if (!drums && (e.code === "KeyZ" || e.code === "KeyX")) { studio.set({ octave: clamp(studio.s.octave + (e.code === "KeyX" ? 1 : -1), -3, 3) }); return; } const p = at(e.code); if (p !== null) { e.preventDefault(); now.current.down(e.code, p); } };
+    const kd = (e: KeyboardEvent) => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || typing() || document.querySelector("dialog[open], .pop")) return; if (!drums && (e.code === "KeyZ" || e.code === "KeyX")) { studio.set({ octave: clamp(studio.s.octave + (e.code === "KeyX" ? 1 : -1), -3, 3) }); return; } const p = at(e.code); if (p !== null) { e.preventDefault(); now.current.down(e.code, p); } };
     const ku = (e: KeyboardEvent) => now.current.up(e.code), off = () => { for (const q of [...fingers.current.keys()]) now.current.up(q); };
     addEventListener("keydown", kd); addEventListener("keyup", ku); addEventListener("blur", off);
     return () => { removeEventListener("keydown", kd); removeEventListener("keyup", ku); removeEventListener("blur", off); off(); };
@@ -52,7 +52,7 @@ export function Hands({ l }: { l: Layer }) {
   const whites = Array.from({ length: wide ? 15 : 8 }, (_, i) => base + Math.floor(i / 7) * 12 + STEPS[i % 7]).filter((p) => p <= 108), black = (p: number) => [0, 2, 5, 7, 9].includes(p % 12);
   const way: Way = drums && s.way === "strings" ? "keys" : s.way, { surf } = s, fits = useChords(l), octave = !drums && <div className="st-tempo" role="group" aria-label={w("Octave")}><Btn icon="less" label={w("Lower")} disabled={s.octave <= -3 || base <= 24} onClick={() => studio.set({ octave: s.octave - 1 })} /><label><b>{noteName(base)}</b></label><Btn icon="add" label={w("Higher")} disabled={s.octave >= 3 || base >= 84} onClick={() => studio.set({ octave: s.octave + 1 })} /></div>;
   const chords = !drums && <Btn icon="chord" label={way === "strings" ? w("Four notes in every chord") : w("One note plays a whole chord")} words={way === "strings" ? w("Fuller") : w("Chords")} on={s.chords} onClick={() => studio.set({ chords: !s.chords })} />;
-  const write = <><Btn icon="draw" className="hands-keep" label={surf.keep ? w("What you play is written into the block") : w("Just playing. Nothing is written down.")} words={w("Write it down")} on={surf.keep} onClick={() => studio.setSurf({ keep: !surf.keep })} /><Btn icon="bin" label={w("Empty this block")} disabled={!studio.part?.notes.length} onClick={() => studio.wipe()} /></>;
+  const write = <><Btn icon="draw" className="hands-keep" label={surf.keep ? w("What you play is written into the clip") : w("Just playing. Nothing is written down.")} words={w("Write it down")} on={surf.keep} onClick={() => studio.setSurf({ keep: !surf.keep })} /><Btn icon="bin" label={w("Empty this clip")} disabled={!studio.part?.notes.length} onClick={() => studio.wipe()} /></>;
   return (
     <div className="hands" data-way={way}>
       <div className="hands-top" data-lenis-prevent="">
@@ -60,14 +60,14 @@ export function Hands({ l }: { l: Layer }) {
         {way === "waves" ? <>
           <Pick label={w("Rhythm")} value={surf.every} options={RHYTHMS.map(([v, t]) => [v, w(t)] as const)} onPick={(every) => studio.setSurf({ every })} />
           <Pick label={w("Sideways")} value={surf.side} options={SIDES.map(([v, t]) => [v, w(t)] as const)} onPick={(side) => studio.setSurf({ side })} />
-          {fits && !drums && <Btn icon="link" label={w("Lands on the chords the other layers play")} words={w("Follow chords")} on={surf.follow} onClick={() => studio.setSurf({ follow: !surf.follow })} />}
+          {fits && !drums && <Btn icon="link" label={w("Lands on the chords the other tracks play")} words={w("Follow chords")} on={surf.follow} onClick={() => studio.setSurf({ follow: !surf.follow })} />}
           {chords}{write}{octave}
         </> : way === "strings" ? <>
           <Pick label={w("Hold a chord")} value={surf.strum} options={STRUMS.map(([v, t]) => [v, w(t)] as const)} onPick={(strum) => studio.setSurf({ strum })} />
           {chords}{write}{octave}
         </> : <>
           {octave}{chords}
-          <Btn icon="tidy" label={w("Move what I record onto the beat")} words={w("Tidy timing")} on={s.tidy} onClick={() => studio.set({ tidy: !s.tidy })} />
+          <Btn icon="tidy" label={w("Move what I record onto the beat")} words={w("Quantize")} on={s.tidy} onClick={() => studio.set({ tidy: !s.tidy })} />
           {!phone && <Cable />}
           <p>{s.rec === "off" ? w("Press Record, then play. What you play becomes notes.") : s.rec === "count" ? w("One bar of clicks, then play.") : w("Recording. Press Stop when you're done.")}</p>
         </>}

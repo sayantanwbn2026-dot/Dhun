@@ -18,7 +18,7 @@ export function Groups({ kind, now, pick }: { kind: "drums" | "tone" | "all"; no
   </>;
 }
 const signed = (v: number) => (Math.abs(v) < 0.03 ? 0 : v);
-export const sideText = (v: number) => (v ? w(v < 0 ? "{n} left" : "{n} right", { n: pct(Math.abs(v)) }) : w("Middle")), toneText = (v: number) => (v ? w(v < 0 ? "{n} darker" : "{n} thinner", { n: pct(Math.abs(v)) }) : w("As it is"));
+export const sideText = (v: number) => (v ? w(v < 0 ? "{n} left" : "{n} right", { n: pct(Math.abs(v)) }) : w("Center")), toneText = (v: number) => (v ? w(v < 0 ? "{n} darker" : "{n} thinner", { n: pct(Math.abs(v)) }) : w("As it is"));
 
 /** What makes the sound: an instrument, a set of drums, or a song. */
 export function Maker({ l }: { l: Layer }) {
@@ -41,10 +41,10 @@ export function Place({ l }: { l: Layer }) {
   const set = (key: "vol" | "pan" | "tone" | "room" | "echo") => (v: number) => studio.setLayer(l.id, { [key]: key === "pan" || key === "tone" ? signed(v) : v }, key);
   return <>
     <Slider label={w("Volume")} value={l.vol} text={pct(l.vol)} rest={0.75} onChange={set("vol")} />
-    <Slider label={w("Left and right")} min={-1} value={l.pan} text={sideText(l.pan)} rest={0} onChange={set("pan")} />
+    <Slider label={w("Pan")} min={-1} value={l.pan} text={sideText(l.pan)} rest={0} onChange={set("pan")} />
     <Slider label={w("Tone")} min={-1} value={l.tone} text={toneText(l.tone)} rest={0} onChange={set("tone")} />
-    <Slider label={w("Room")} value={l.room} text={pct(l.room)} rest={0} onChange={set("room")} />
-    <Slider label={w("Echo")} value={l.echo} text={pct(l.echo)} rest={0} onChange={set("echo")} />
+    <Slider label={w("Reverb")} value={l.room} text={pct(l.room)} rest={0} onChange={set("room")} />
+    <Slider label={w("Delay")} value={l.echo} text={pct(l.echo)} rest={0} onChange={set("echo")} />
   </>;
 }
 
@@ -98,7 +98,7 @@ function Pads({ l }: { l: Layer }) {
         <div className="pd-from"><Pick label={w("Sound")} value={there ? from : ""} options={[...(there ? [] : [["", w("Choose")] as const]), ...(x.own ? [["own", x.own.name] as const] : []), ...sounds]} onPick={(v) => { if (v === "own" || !v) return; const [kit, i] = v.split(":"); set(kit === l.sound && +i === pad && pad < 10 ? { kit: undefined, pad: undefined, own: undefined, name: undefined } : { kit, pad: +i, own: undefined, name: undefined }); hear(); }} /><FileButton className="tb" words={w("From your device")} pick={(f) => void studio.bringPad(f, l.id, pad)} /></div>
         {there && <>
           {x.own && <Trim own={x.own} set={(o, tag) => set({ own: { ...x.own!, ...o } }, tag)} />}
-          <div className="dl-row"><Knob label={w("Volume")} mid value={x.vol ?? 0.5} rest={0.5} text={pct((x.vol ?? 0.5) * 2)} onChange={turn("vol", 0.5)} /><Knob label={w("Left and right")} mid value={x.pan ?? 0.5} rest={0.5} text={sideText(((x.pan ?? 0.5) - 0.5) * 2)} onChange={turn("pan", 0.5)} /><Knob label={w("Tune")} mid value={x.tune ?? 0.5} rest={0.5} text={semiText(Math.round(((x.tune ?? 0.5) - 0.5) * 24))} onChange={turn("tune", 0.5)} /><Knob label={w("Length")} value={x.len ?? 1} rest={1} text={pct(x.len ?? 1)} onChange={turn("len", 1)} /></div>
+          <div className="dl-row"><Knob label={w("Volume")} mid value={x.vol ?? 0.5} rest={0.5} text={pct((x.vol ?? 0.5) * 2)} onChange={turn("vol", 0.5)} /><Knob label={w("Pan")} mid value={x.pan ?? 0.5} rest={0.5} text={sideText(((x.pan ?? 0.5) - 0.5) * 2)} onChange={turn("pan", 0.5)} /><Knob label={w("Tune")} mid value={x.tune ?? 0.5} rest={0.5} text={semiText(Math.round(((x.tune ?? 0.5) - 0.5) * 24))} onChange={turn("tune", 0.5)} /><Knob label={w("Length")} value={x.len ?? 1} rest={1} text={pct(x.len ?? 1)} onChange={turn("len", 1)} /></div>
           <div className="pd-acts"><Btn icon="undo" label={w("Play it backwards")} words={w("Backwards")} on={!!x.rev} onClick={() => { set({ rev: !x.rev }); hear(); }} /><Btn icon="hush" label={w("Silence this pad")} words={w("Mute")} on={!!x.mute} onClick={() => set({ mute: !x.mute })} /></div>
         </>}
       </>}
@@ -122,7 +122,7 @@ function SongSound({ l }: { l: Layer }) {
       <div className="snd-row"><span>{w("Pitch")}<small>{w("Changes the pitch, not the speed.")}</small></span><span className="snd-half"><b>{semiText(song.pitch ?? 0)}</b><button type="button" aria-label={w("Half a step lower")} disabled={(song.pitch ?? 0) <= -12} onClick={() => studio.setSong(l.id, { pitch: (song.pitch ?? 0) - 1 || undefined })}>−</button><button type="button" aria-label={w("Half a step higher")} disabled={(song.pitch ?? 0) >= 12} onClick={() => studio.setSong(l.id, { pitch: (song.pitch ?? 0) + 1 || undefined })}>+</button></span></div>
       <Check on={!!song.back} set={(v) => studio.setSong(l.id, { back: v || undefined })} label={w("Play it backwards")} />
       {!mine && <Check on={!song.voice} set={(v) => studio.setSong(l.id, { voice: !v })} label={w("Take out the singer")} note={w("Works when the voice is in the middle of a stereo song.")} />}
-      <div className="snd-row"><span>{w("Chop it onto pads")}<small>{w("Cuts the start of this block into 16 pieces you can play like drums.")}</small></span><button type="button" className="btn-line" onClick={() => studio.chop()}>{w("Chop")}</button></div>
+      <div className="snd-row"><span>{w("Chop it onto pads")}<small>{w("Cuts the start of this clip into 16 pieces you can play like drums.")}</small></span><button type="button" className="btn-line" onClick={() => studio.chop()}>{w("Chop")}</button></div>
     </div>
   </>;
 }
