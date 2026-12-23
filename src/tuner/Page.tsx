@@ -11,6 +11,8 @@ export default function Tuner() {
   useEffect(() => ear.arrive(), []);
   useEffect(() => { const down = (e: KeyboardEvent) => { const n = /^Digit([1-9])$/.exec(e.code); if (!n || typing() || e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector("dialog[open], .pop")) return; const at = ear.notes[+n[1] - 1]; if (at !== undefined) void ear.play(at); }; addEventListener("keydown", down); return () => removeEventListener("keydown", down); }, []);
   const say = s.plays !== null ? w("Tune to this sound") : s.on !== "on" ? "" : !now ? (all ? w("Every string is in tune") : notes.length ? w("Play one string") : w("Play or sing one note")) : now.good ? w("In tune") : now.cents < 0 ? (notes.length ? w("{n} too low, tighten the string", { n: Math.min(999, -now.cents) }) : w("{n} too low", { n: -now.cents })) : notes.length ? w("{n} too high, loosen the string", { n: Math.min(999, now.cents) }) : w("{n} too high", { n: now.cents });
+  // The string to play next waits in grey.
+  const next = notes.find((_, i) => !s.done[i]) ?? notes[0] ?? 69;
   const shown = s.plays ?? now?.note ?? null;
   return (
     <div className="st tn">
@@ -23,7 +25,7 @@ export default function Tuner() {
           {s.on === "on" && s.list.length > 1 && <Pick className="tn-in" label={w("Input")} value={s.id} options={s.list.map((d) => [d.id, d.name] as const)} onPick={(id) => void ear.open(id)} />}
         </div>
         <section className="tn-face" data-good={now?.good || undefined} data-play={s.plays !== null || undefined} aria-label={w("Tuner")}>
-          <p className="rg-note" aria-live="polite">{shown !== null ? <>{letter(shown)[0]}<sup>{letter(shown)[1]}</sup><sub>{Math.floor(shown / 12) - 1}</sub></> : <span aria-hidden="true">–</span>}</p>
+          <p className="rg-note" aria-live="polite">{shown !== null ? <>{letter(shown)[0]}<sup>{letter(shown)[1]}</sup><sub>{Math.floor(shown / 12) - 1}</sub></> : <span aria-hidden="true">{letter(next)}</span>}</p>
           <Scale lost={!now} />
           {s.on === "on" || s.plays !== null ? <p className="tn-say" role="status">{say}</p>
             : <div className="tn-ask">{s.wrong && <p role="alert">{s.wrong}</p>}<button type="button" className="btn" disabled={s.on === "asking"} onClick={() => void ear.open()}><span>{s.on === "asking" ? w("Allow it in the browser") : s.wrong ? w("Try again") : w("Turn on the microphone")}</span></button><p>{w("A sound card works too. Your sound is never recorded or sent.")}</p></div>}
@@ -36,6 +38,6 @@ export default function Tuner() {
 }
 function Scale({ lost }: { lost: boolean }) {
   const hand = useRef<HTMLElement>(null);
-  useEffect(() => { let raf = 0, at = 0; const f = () => { raf = requestAnimationFrame(f); at += (ear.needle - at) * 0.22; hand.current?.style.setProperty("--c", at.toFixed(2)); }; f(); return () => cancelAnimationFrame(raf); }, []);
+  useEffect(() => { let raf = 0, at = 0; const f = () => { raf = requestAnimationFrame(f); at = ear.jump ? ear.needle : at + (ear.needle - at) * 0.22; ear.jump = false; hand.current?.style.setProperty("--c", at.toFixed(2)); }; f(); return () => cancelAnimationFrame(raf); }, []);
   return <div className="rg-scale" data-lost={lost || undefined} aria-hidden="true">{Array.from({ length: 21 }, (_, i) => <span key={i} data-mid={i === 10 || undefined} />)}<i ref={hand} /></div>;
 }

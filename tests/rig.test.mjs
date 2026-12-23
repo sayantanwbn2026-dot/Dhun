@@ -67,3 +67,12 @@ test("patches from files: what doesn't fit is left out, what fits comes back the
   const c = kit.clean({ name: "a\u0000".repeat(60), order: ["amp", "amp", "bomb", "__proto__"], on: ["amp", "cab"], knobs: { amp: [99, -4, "x", NaN, Infinity], __proto__: [1] }, level: 900, bpm: -1 }, 7); assert.deepEqual([c.order, c.on, c.level, c.bpm, c.id], [["amp"], ["amp"], 12, 30, 7]); assert.ok(c.name.length <= kit.NAME); assert.deepEqual(c.knobs.amp.slice(0, 3), [4, 0, 0.5]); assert.ok(c.knobs.amp.every(Number.isFinite));
   assert.equal(kit.slotOf(0), "1A"); assert.equal(kit.slotOf(6), "2C"); assert.equal(engine.KINDS.join(), kit.KINDS.join());
 });
+
+test("the tuner reads every string to the cent, sharp or flat, through hum and hiss", () => {
+  let seed = 7; const dice = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  for (const [low, high, notes] of [[60, 700, [40, 45, 50, 55, 59, 64]], [28, 300, [23, 28, 33, 38, 43]], [150, 1400, [55, 62, 69, 76]]]) for (const note of notes) for (const off of [-40, -3, 0, 12, 49]) {
+    const f = 440 * 2 ** ((note - 69 + off / 100) / 12), x = Float32Array.from({ length: 16384 }, (_, i) => { let v = 0; for (let h = 1; h < 8; h++) v += Math.sin((2 * Math.PI * f * h * i) / SR + h) / h; return 0.1 * v + 0.004 * dice() + 0.006 * Math.sin((2 * Math.PI * 50 * i) / SR); });
+    const got = tuner.listen(x, SR, low, high); assert.ok(got, `${note} ${off}`); assert.ok(Math.abs((got.note - note) * 100 + got.cents - off) < 2.5, `${note} ${off}: ${got.note} ${got.cents}`);
+  }
+  assert.equal(tuner.listen(new Float32Array(16384), SR), null); assert.equal(tuner.listen(Float32Array.from({ length: 16384 }, () => 0.05 * dice()), SR), null);
+});

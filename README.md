@@ -9,7 +9,11 @@ A shop for 1, 3 and 12 months of Spotify Premium at India's price. "Dhun" is a w
 | `/checkout` | Checkout: contact, payment, one button. On other pages it opens over the page |
 | `/order/ID?t=KEY` | A buyer's order: status, code, refund request |
 | `/sign-in`, `/account` | An account with orders, saved music and settings. Buying never needs one |
-| `/side-b` | The music maker: layers, instruments, your own songs, and WAV, M4A or MIDI to keep |
+| `/side-b` | Side B's start page: pick a tool, go on with a project, start a new one or open a file |
+| `/studio` | The studio: tracks, instruments, recording, your own songs, and WAV, M4A or MIDI to keep |
+| `/guitar` | The guitar processor: amps, pedals, patches and MIDI foot control |
+| `/splitter` | Takes a song apart into vocals, drums, bass, guitar, piano and the rest |
+| `/tuner` | A tuner for nine kinds of instrument |
 | `/plans`, `/how-it-works`, `/refunds`, `/questions` | One page for each link in the menu |
 | `/orders` | A lost order link, sent again to the buyer's own address |
 | `/help` | Ways to get help, and a form that writes to the desk |
@@ -47,7 +51,15 @@ How it works: `src/content/schema.ts` lists every field and cleans whatever is s
 
 ## Side B
 
-A music studio in the browser at `/side-b`. Every sound is made by the browser itself: no sample packs, and nothing a visitor loads or records ever leaves their device.
+Four music tools in the browser, with a start page of their own at `/side-b` and one bar and menu for all of them (`src/side`). Nothing a visitor loads, plays or records ever leaves their device.
+
+### The start page and projects
+
+Projects live in the visitor's browser (`src/sideb/library.ts`). Each keeps its own name, sounds and undo. A project can also be saved to an account or as a file.
+
+### The studio, `/studio`
+
+Every sound is made by the browser itself: no sample packs.
 
 - **Layers** play together. Each holds blocks of notes, a beat, or the visitor's own song. Blocks can be moved, split, linked, faded and muted, one or many at a time.
 - **The rail** on the left names every part of the studio. *Sounds* (`B`), *Loops*, *Effects* and *Files* open one drawer with what can be added: press a name to hear it, then press the plus or drag it onto the song. *Waves*, *Record* and *Mixer* open in the editor's place. A phone has the rail along the bottom.
@@ -61,7 +73,15 @@ A music studio in the browser at `/side-b`. Every sound is made by the browser i
 
 How it works: `src/sideb/model.ts` says what a piece is, `studio.ts` changes it, `player.ts` plays it, and `bounce.ts` turns it into a file through the same desk (`sound/desk.ts`), so a download sounds like what was heard. `make.ts` holds the helpers, `view/Device.tsx` the path of the sound, `view/Surface.tsx` the water and the strings, and `view/Guide.tsx` the tour and the book. `recipe.ts` packs a piece into text for links and accounts. When a piece gains something new, add a version there and keep reading the old ones: people's saved music depends on it. `tests/sideb.test.mjs` checks that.
 
-Recording lives in `input.ts` (what is plugged in), `engine/tape.js` (runs on the audio clock and stamps every sample) and `engine/take.ts` (cuts it to the beat). `server.mjs` lets `/side-b` use the microphone and no other page. A browser decides that when a page loads, so links to Side B always load it afresh: keep `reloadDocument` on any new one.
+Recording lives in `input.ts` (what is plugged in), `engine/tape.js` (runs on the audio clock and stamps every sample) and `engine/take.ts` (cuts it to the beat). `server.mjs` lets `/studio`, `/guitar` and `/tuner` use the microphone and no other page. A browser decides that when a page loads, so links to Side B's tools always load them afresh: keep `reloadDocument` on any new one.
+
+### The song splitter, `/splitter`
+
+Reads almost any sound or video file (`src/split/decoder`), then separates it with the open model HT Demucs in a worker (`src/split/engine`), on the graphics card where the browser allows it and on the processor otherwise. The page is closed off from other sites by two headers in `server.mjs`, which is what lets it use every core. The six parts always add up to the song again. The model is 28 MB in `public/split`; the licences are in `public/split/licences.txt` and have to stay there.
+
+### The tuner, `/tuner`
+
+`src/rig/tuner.ts` finds the note, for this page and for the guitar processor. `src/tuner/tunings.ts` holds the instruments and tunings.
 
 ## Before you take real money
 

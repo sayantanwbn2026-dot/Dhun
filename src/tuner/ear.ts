@@ -17,7 +17,7 @@ const GOOD = 4;
 class Ear {
   s: State = { on: "off", wrong: "", list: [], id: "", tool: 0, set: 0, a4: 440, now: null, done: [], plays: null };
   /** How far the needle stands from the middle, for the page to draw without waiting. */
-  needle = 0; level = 0; private heard = new Set<() => void>(); private ctx: AudioContext | null = null; private stream: MediaStream | null = null; private ears: AnalyserNode[] = []; private src: AudioNode | null = null; private clock = 0; private turn = 0;
+  needle = 0; /** A new string starts where it is. The needle doesn't travel there from the last one. */ jump = true; level = 0; private heard = new Set<() => void>(); private ctx: AudioContext | null = null; private stream: MediaStream | null = null; private ears: AnalyserNode[] = []; private src: AudioNode | null = null; private clock = 0; private turn = 0;
   private last: number[] = []; private quiet = 0; private held = 0; private deaf = 0; private tone: { stop: () => void } | null = null;
   sub = (f: () => void) => { this.heard.add(f); return () => { this.heard.delete(f); }; };
   set(p: Partial<State>) { this.s = { ...this.s, ...p }; this.heard.forEach((f) => f()); }
@@ -45,7 +45,9 @@ class Ear {
       const split = ctx.createChannelSplitter(2); this.src.connect(split); this.ears = [0, 1].map((c) => { const a = ctx.createAnalyser(); a.fftSize = 16384; split.connect(a, c); return a; });
       track.onended = () => { this.close(); this.set({ wrong: w("The input stopped. Is it still plugged in?") }); };
       const all = (await md.enumerateDevices().catch(() => [] as MediaDeviceInfo[])).filter((d) => d.kind === "audioinput" && d.deviceId && !/^(default|communications)$/.test(d.deviceId)); if (me !== this.turn) return;
-      this.set({ on: "on", list: all.map((d, i) => ({ id: d.deviceId, name: plain(d.label) || w("Input {n}", { n: i + 1 }) })), id: track.getSettings().deviceId ?? id }); this.keep();
+      // The computer's own choice is one of the others under another name.
+      const now = track.getSettings(); id = [now.deviceId, all.find((d) => d.groupId && d.groupId === now.groupId)?.deviceId, all.find((d) => d.label && track.label.endsWith(d.label))?.deviceId].find((v) => v && all.some((d) => d.deviceId === v)) ?? all[0]?.deviceId ?? "";
+      this.set({ on: "on", list: all.map((d, i) => ({ id: d.deviceId, name: plain(d.label) || w("Input {n}", { n: i + 1 }) })), id }); this.keep();
       this.clock = window.setInterval(() => this.hear(), 60);
     } catch (e) {
       if (me !== this.turn) return; this.close(); const n = (e as Error).name;
@@ -62,7 +64,7 @@ class Ear {
     // The middle one of the last few, so one odd reading never moves the needle.
     const mid = [...this.last].sort((a, b) => a - b)[this.last.length >> 1]; let string = -1, note = Math.round(mid);
     if (notes.length) { notes.forEach((n, i) => { if (string < 0 || Math.abs(n - mid) < Math.abs(notes[string] - mid)) string = i; }); note = notes[string]; }
-    const cents = (mid - note) * 100, good = Math.abs(cents) <= GOOD; this.needle = Math.max(-50, Math.min(50, cents)); this.held = good ? this.held + 1 : 0;
+    const cents = (mid - note) * 100, good = Math.abs(cents) <= GOOD; if (this.s.now?.note !== note) this.jump = true; this.needle = Math.max(-50, Math.min(50, cents)); this.held = good ? this.held + 1 : 0;
     const done = string >= 0 && this.held > 7 && !this.s.done[string] ? notes.map((_, i) => i === string || !!this.s.done[i]) : this.s.done, c = Math.round(cents), was = this.s.now;
     if (!was || was.note !== note || was.cents !== c || was.string !== string || done !== this.s.done) this.set({ now: { note, string, cents: c, good }, done });
   }

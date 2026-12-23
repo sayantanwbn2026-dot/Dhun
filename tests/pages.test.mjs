@@ -16,8 +16,17 @@ test("pages", { skip: process.env.BASE ? false : "Set BASE to a running site" },
     }
     assert.equal(titles.size, FIXED.length);
   });
-  await t.test("Side B and the guitar page may ask for the microphone, and no other page may", async () => {
-    for (const u of [...FIXED.map(path), "/guitar", "/checkout", "/sign-in", "/admin"]) { const rule = (await fetch(BASE + u)).headers.get("permissions-policy"); assert.match(rule, u === "/side-b" || u === "/guitar" ? /microphone=\(self\)/ : /microphone=\(\)/, u); assert.match(rule, /camera=\(\), geolocation=\(\)/, u); }
+  await t.test("the studio, the guitar and the tuner may ask for the microphone, and no other page may", async () => {
+    for (const u of [...FIXED.map(path), "/studio", "/guitar", "/tuner", "/splitter", "/checkout", "/sign-in", "/admin"]) { const rule = (await fetch(BASE + u)).headers.get("permissions-policy"); assert.match(rule, ["/studio", "/guitar", "/tuner"].includes(u) ? /microphone=\(self\)/ : /microphone=\(\)/, u); assert.match(rule, /camera=\(\), geolocation=\(\)/, u); }
+  });
+  await t.test("Side B's tools answer, and the start page leads to each of them", async () => {
+    const start = got.get("side-b").html;
+    for (const u of ["/studio", "/guitar", "/splitter", "/tuner"]) { const r = await fetch(BASE + u), html = await r.text(); assert.equal(r.status, 200, u); assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1, `${u} needs one main heading`); assert.ok(start.includes(`href="${u}"`), u); }
+  });
+  await t.test("the splitter's page is closed off from other sites, so it may use every core, and no other page changes", async () => {
+    const of = async (u) => { const h = (await fetch(BASE + u)).headers; return [h.get("cross-origin-opener-policy"), h.get("cross-origin-embedder-policy")]; };
+    assert.equal((await of("/splitter"))[0], "same-origin"); assert.match((await of("/splitter"))[1] ?? "", /require-corp|credentialless/); for (const u of ["/", "/checkout", "/studio"]) assert.equal((await of(u))[1], null, u);
+    const n = await fetch(BASE + "/split/licences.txt"); assert.equal(n.status, 200); assert.match(await n.text(), /FFmpeg[^]*LESSER GENERAL PUBLIC LICENSE/);
   });
   await t.test("no link in the menu or footer jumps to a part of the front page, and all of them work", async () => {
     const s = startOf("site"), links = [...s.links, ...s.foot.one, ...s.foot.two].map((l) => l.to);
