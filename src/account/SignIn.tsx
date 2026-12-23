@@ -1,43 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { useReducedMotion } from "framer-motion";
-import { SHOP } from "@/config";
-import { Name } from "@/components/ui/Name";
-import ColorField from "@/components/hero/ColorField";
-import { Record } from "@/components/hero/Record";
 import { send } from "@/shop/api";
 import { k, parts, w } from "@/content/say";
-
-
-/** The split page: what you do on the left, whose place it is on the right. */
-function Split({ corner, children }: { corner: ReactNode; children: ReactNode }) {
-  const [art, setArt] = useState<"" | "flat" | "full">(""), reduced = !!useReducedMotion();
-  useEffect(() => {
-    const wide = matchMedia("(min-width: 960px)"), set = () => setArt(wide.matches ? "full" : "flat");
-    set(); wide.addEventListener("change", set); return () => wide.removeEventListener("change", set);
-  }, []);
-  return (
-    <div className="si">
-      <div className="si-form">
-        <header className="si-bar"><Link className="logo" to="/"><Name /></Link><p>{corner}</p></header>
-        <main className="si-main">{children}</main>
-        <footer className="si-foot"><span>© {new Date().getFullYear()} {SHOP.brand}</span><Link to="/privacy">{w("Privacy")}</Link></footer>
-      </div>
-      <aside className="si-art" aria-label={w("About {brand} accounts", { brand: SHOP.brand })}>
-        <div className="si-color" aria-hidden="true">{art && <ColorField reduced={reduced} />}</div>
-        {art === "full" && <Record reduced={reduced} />}
-        <div className="si-say">
-          <p className="op-word" aria-hidden="true"><span className="op-thin">{w("come")}</span><span className="sunrise">{w("Inside")}</span></p>
-          <p className="si-line">{w("Your orders and your beats, *kept in* one place.").split("*").map((t, i) => (i % 2 ? <span key={i}>{t}</span> : t))}</p>
-        </div>
-        <div className="si-more">
-          <div><h2>{w("Only buying?")}</h2><p>{w("You don't need an account.")} <a className="link" href="/plans">{w("See the plans")}</a></p></div>
-          <div><h2>{w("Questions?")}</h2><p>{w("How it works, refunds and more.")} <a className="link" href="/questions">{w("Read the answers")}</a></p></div>
-        </div>
-      </aside>
-    </div>
-  );
-}
+import { Badge, Split } from "./Split";
 
 const SAY: Record<string, string> = {
   wrong: k("That email and password don't match an account. Check both, or reset your password."),
@@ -129,7 +94,7 @@ export function SignInPage({ make, next, problem }: { make: boolean; next?: stri
   if (link === "busy") return <Split corner={null}><h1 className="title">{w("Confirming your email")}</h1><p className="si-sub quiet" role="status">{w("One moment")}</p></Split>;
   return (
     <Split corner={make ? <><span>{w("Have an account?")}</span> <Link className="btn btn-line" to="/sign-in" search={search}>{w("Sign in")}</Link></> : <><span>{w("New here?")}</span> <Link className="btn btn-line" to="/sign-in" search={{ ...search, make: true }}>{w("Make an account")}</Link></>}>
-      <div className="si-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.6">{waiting ? <path d="M3 5.500h18v13H3zM3 6l9 7 9-7" /> : <><circle cx="12" cy="8" r="3.8" /><path d="M4.8 20.500c.6-4.3 3.4-6.5 7.2-6.500s6.6 2.2 7.2 6.5" /></>}</svg></div>
+      <Badge icon={waiting ? "mail" : "person"} />
       <h1 className="title" ref={title} tabIndex={-1}>{head[0]}</h1>
       <p className="si-sub quiet">{head[1] || (view === "new" ? parts(w("For {email}"), { email: <b>{email}</b> }) : parts(typing ? w("Type the code we sent to {email}.") : view === "code" ? w("If {email} can be used, an email is on its way there. Press the link in it to go on.") : w("If {email} has an account, an email is on its way there. Press the link in it to choose a new password."), { email: <b>{email}</b> }))}</p>
       {link && link in LINK && !step && <p className="ac-problem" data-good={link === "no" ? undefined : ""} role={link === "no" ? "alert" : "status"}>{w(LINK[link])}</p>}
@@ -164,7 +129,7 @@ export function SignInPage({ make, next, problem }: { make: boolean; next?: stri
   );
 }
 
-function Field({ label, error, children, ...input }: { label: string; error?: string; children?: ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
+export function Field({ label, error, children, ...input }: { label: string; error?: string; children?: ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   return (
     <div className="si-field">

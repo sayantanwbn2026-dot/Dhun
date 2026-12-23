@@ -4,10 +4,19 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { countryOf, findCountries, phoneOf, phoneOk } from "../src/lib/countries.ts";
 import { fake } from "./fake-supabase.mjs";
 import { ip, key, room, sleep } from "./lib.mjs";
 
 const DIST = process.env.DIST_DIR ?? "dist", built = existsSync(join(DIST, "server/server.js"));
+
+test("the first questions: finding a country and reading a phone number", () => {
+  const top = (t) => findCountries(t)[0]?.code;
+  assert.deepEqual(["ind", "UK", "usa", "uae", "turkey", "cote", "united kingdom", "korea"].map(top), ["IN", "GB", "US", "AE", "TR", "CI", "GB", "KR"]);
+  assert.equal(findCountries("zzz").length, 0); assert.ok(findCountries(" ").length > 200); assert.ok(findCountries("korea").every((c) => /Korea/.test(c.name)));
+  const ok = (t, c) => phoneOk(phoneOf(t, countryOf(c).dial));
+  assert.deepEqual([ok("098123 45678", "IN"), ok("98123", "IN"), ok("98123456789", "IN"), ok("+44 20 7946 0958", "IN"), ok("(212) 555-0100", "US"), ok("555-0100", "US"), ok("5551234", "IS")], [true, false, false, true, true, false, true]);
+});
 
 test("accounts", { skip: built ? false : "run npm run build first" }, async (t) => {
   const sb = await fake(), PORT = 4300 + Math.floor(Math.random() * 400), BASE = `http://localhost:${PORT}`;

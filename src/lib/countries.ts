@@ -13,4 +13,28 @@ export function phoneOf(typed: string, dial: string) {
   // Italy and the Vatican keep the zero.
   return dial + (dial === "+39" ? d : d.replace(/^0+/, ""));
 }
-export const phoneOk = (p: string) => /^\+[1-9]\d{6,14}$/.test(p);
+/** Numbers in India and North America always have ten digits after the code. */
+export const phoneOk = (p: string) => /^\+[1-9]\d{6,14}$/.test(p) && (p.startsWith("+91") ? p.length === 13 : p.startsWith("+1") ? p.length === 12 : true);
+
+/** What people type for a country whose name in the list is another one. */
+const ALSO: Record<string, string> = { US: "usa america", GB: "uk great britain england scotland wales", AE: "uae", NL: "holland", CZ: "czech republic", TR: "turkey", CI: "ivory coast", KR: "korea", SZ: "swaziland", MM: "burma", MK: "macedonia", CD: "congo drc", VA: "vatican" };
+const flat = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** A usual short name, typed in full, wins. Then names that start with what was typed, then names with a word that does. */
+export function findCountries(typed: string) {
+  const q = flat(typed); if (!q) return COUNTRIES;
+  const rank = (c: Country) => { const n = flat(c.name); return ` ${ALSO[c.code] ?? ""} `.includes(` ${q} `) ? -1 : n.startsWith(q) ? 0 : ` ${n}`.includes(` ${q}`) ? 1 : ` ${ALSO[c.code] ?? ""}`.includes(` ${q}`) ? 1 : 9; };
+  return COUNTRIES.map((c) => [rank(c), c] as const).filter(([n]) => n < 9).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+}
+/** The country this device's clock is set to, or nothing. A wrong guess is worse than none, so there is no fallback. */
+export function clockCountry(): string | null {
+  try {
+    const real = (z: string) => new Intl.DateTimeFormat("en", { timeZone: z }).resolvedOptions().timeZone, tz = real(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    if (!tz.includes("/") || tz.startsWith("Etc/")) return null;
+    const city = tz.split("/")[0];
+    for (const { code } of COUNTRIES) {
+      const l = new Intl.Locale("und", { region: code }) as Intl.Locale & { getTimeZones?: () => string[]; timeZones?: string[] }, zones = l.getTimeZones?.() ?? l.timeZones ?? [];
+      if (zones.includes(tz) || zones.some((z) => z.split("/")[0] === city && real(z) === tz)) return code;
+    }
+  } catch { /* an older browser: the person picks */ }
+  return null;
+}

@@ -1,8 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { useReducedMotion } from "framer-motion";
-import { Name } from "@/components/ui/Name";
-import ColorField from "@/components/hero/ColorField";
+import { useState, type FormEvent } from "react";
 import { CountryPick } from "@/components/ui/CountryPick";
 import { COUNTRIES, countryOf, phoneOf, phoneOk } from "@/lib/countries";
 import { setMe, type MeView } from "@/lib/me";
@@ -10,23 +6,8 @@ import { guessRegion } from "@/lib/pricing";
 import { send } from "@/shop/api";
 import { w } from "@/content/say";
 
-export function Page({ words, title, children }: { words: [string, string]; title: string; children: ReactNode }) {
-  const [mounted, setMounted] = useState(false), reduced = !!useReducedMotion();
-  useEffect(() => setMounted(matchMedia("(min-width: 1024px)").matches), []);
-  return (
-    <div className="acp">
-      <div className="acp-color" aria-hidden="true">{mounted && <ColorField reduced={reduced} />}</div>
-      <header className="acp-bar"><Link className="logo" to="/"><Name /></Link><Link className="link" to="/">{w("Back to the shop")}</Link></header>
-      <main className="acp-main">
-        <p className="op-word" aria-hidden="true"><span className="op-thin">{words[0]}</span><span className="sunrise">{words[1]}</span></p>
-        <div className="ac"><h1 className="title">{title}</h1>{children}</div>
-      </main>
-    </div>
-  );
-}
-
 type Field = "name" | "country" | "city" | "phone";
-/** Name, place and phone. Used once when signing up, and again to change them. */
+/** Name, place and phone, all at once, to change them later. The first time they are asked one by one, in Start.tsx. */
 export function Details({ me, save, onSaved, onCancel }: { me: MeView; save: string; onSaved: (m: MeView) => void; onCancel?: () => void }) {
   const [country, setCountry] = useState(() => me.country ?? guessRegion());
   const [errors, setErrors] = useState<Partial<Record<Field | "all", string>>>({}), [busy, setBusy] = useState(false);
