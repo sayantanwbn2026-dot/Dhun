@@ -1,6 +1,7 @@
 import { again, fit, soundOf } from "./files";
-import { BAR, BEAT, MOST_BARS, barsOf, notesIn, tickSeconds, unwarp, warp, type Layer, type Piece } from "./model";
+import { BEAT, END, STEP, barOf, barsOf, clamp, filesOf, notesIn, tickSeconds, unwarp, warp, type Layer, type Piece } from "./model";
 import { Desk, master } from "./sound/desk";
+import { turned } from "./sound/dials";
 import { isReady, struck, toneOf, type Voice } from "./sound/tones";
 
 /*
@@ -55,7 +56,7 @@ export class Player {
   async warm(p: Piece) {
     const sr = this.ctx?.sampleRate, me = ++this.warming;
     if (!sr) return;
-    for (const l of p.layers) if (l.kind === "tone") { const t = toneOf(l.sound); if (t.struck) for (const m of new Set(l.parts.flatMap((x) => x.notes.map((n) => n.p)))) if (!isReady(t, m, sr)) { struck(t, m, sr); await new Promise((ok) => setTimeout(ok, 0)); if (me !== this.warming) return; } }
+    for (const l of p.layers) if (l.kind === "tone") { const t = toneOf(l.sound); if (t.struck) { const up = turned(l.patch, "tune") ?? 0; for (const k of new Set(l.parts.flatMap((x) => x.notes.map((n) => n.p)))) { const m = clamp(k + up, 21, 108); if (isReady(t, m, sr)) continue; struck(t, m, sr); await new Promise((ok) => setTimeout(ok, 0)); if (me !== this.warming) return; } } }
   }
 
   /* ---------- transport ---------- */
@@ -64,17 +65,17 @@ export class Player {
     if (!ctx || !this.desk) return;
     clearTimeout(this.bye);
     if (this.playing) this.halt();
-    const loop = this.host.loop(), end = barsOf(this.host.piece()) * BAR;
+    const p = this.host.piece(), loop = this.host.loop(), bar = barOf(p), end = barsOf(p) * bar;
     if (loop && (from >= loop[1] || from < loop[0]) && !count) from = loop[0]; else if (!loop && !count && end && from >= end) from = 0;
     this.openEnd = !!this.caught && !loop;
     this.counting = count ? from : null;
     this.playing = true; this.spot = from;
-    this.cursor = count ? from - BAR : from; this.time = ctx.currentTime + 0.06; this.marks = [];
-    this.desk.sync(this.host.piece()); this.host.playing(true);
+    this.cursor = count ? from - bar : from; this.time = ctx.currentTime + 0.06; this.marks = [];
+    this.desk.sync(p, ctx.currentTime); this.desk.jump(); this.host.playing(true);
     if (!count) this.songsFrom(this.cursor, this.time);
     this.pump(); this.timer = window.setInterval(() => this.pump(), 25);
   }
-  private halt() { clearInterval(this.timer); this.playing = false; this.counting = null; const t = this.ctx!.currentTime; this.desk!.hush(t); for (const v of this.hands.values()) v.kill(t); this.hands.clear(); }
+  private halt() { clearInterval(this.timer); this.playing = false; this.counting = null; const t = this.ctx!.currentTime; this.desk!.hush(t); this.desk!.still(t); for (const v of this.hands.values()) v.kill(t); this.hands.clear(); }
   /** Recording that starts while playing may run past the end of the piece. */
   arm() { this.caught = []; if (this.playing) this.openEnd = !this.host.loop(); }
   /** Stops where it is. */
@@ -82,25 +83,27 @@ export class Player {
   seek(t: number) { t = Math.max(0, Math.round(t)); if (this.playing && this.counting === null) this.play(t); else if (!this.playing) this.spot = t; }
 
   private pump() {
-    const ctx = this.ctx!, desk = this.desk!, now = ctx.currentTime, p = this.host.piece(), spt = tickSeconds(p.bpm), loop = this.host.loop(), end = Math.max(BAR, barsOf(p) * BAR);
+    const ctx = this.ctx!, desk = this.desk!, now = ctx.currentTime, p = this.host.piece(), spt = tickSeconds(p.bpm), loop = this.host.loop(), bar = barOf(p), end = Math.max(bar, barsOf(p) * bar);
     if (this.time < now - 0.05) this.time = now + 0.03; // the page was asleep
     while (this.time < now + (document.hidden ? HIDDEN : AHEAD)) {
       const m = this.marks[this.marks.length - 1];
       if (!m || m.spt !== spt || m.swing !== p.swing || Math.abs(m.time + (warp(this.cursor, p.swing) - warp(m.tick, p.swing)) * spt - this.time) > 0.0005) this.marks.push({ time: this.time, tick: this.cursor, spt, swing: p.swing });
-      const from = this.cursor, stop = loop && from < loop[1] ? loop[1] : this.openEnd ? MOST_BARS * BAR : Math.max(end, from + 1), to = Math.min(stop, from + BEAT / 4), at = (t: number) => this.time + (warp(t, p.swing) - warp(from, p.swing)) * spt;
+      const from = this.cursor, stop = loop && from < loop[1] ? loop[1] : this.openEnd ? END : Math.max(end, from + 1), to = Math.min(stop, from + STEP), at = (t: number) => this.time + (warp(t, p.swing) - warp(from, p.swing)) * spt;
       if (this.counting !== null && from >= this.counting) { this.counting = null; this.songsFrom(from, this.time); this.host.counted(); }
       const quiet = this.counting !== null;
+      if (!quiet) desk.run(from, to, at);
       if (!quiet) for (const l of p.layers) {
         if (l.kind === "song") { const s = soundOf(l.song!, p.bpm); if (s) for (const x of l.parts) if (x.at >= from && x.at < to && x.at !== this.begun) desk.song(l, x, s, x.at, Math.min(x.at + x.len, stop), at(x.at), p); }
         else for (const n of notesIn(l, from, to)) desk.start(l, n.p, n.v, at(n.t), at(n.t + n.d) - at(n.t));
       }
       this.begun = -1;
-      if (quiet || this.host.click()) for (let t = Math.ceil(from / BEAT) * BEAT; t < to; t += BEAT) this.tap(at(t), t % BAR === 0);
+      if (quiet || this.host.click()) for (let t = Math.ceil(from / BEAT) * BEAT; t < to; t += BEAT) this.tap(at(t), ((t % bar) + bar) % bar === 0);
+      if ((quiet || this.host.click()) && bar % BEAT) { const t = Math.ceil(from / bar) * bar; if (t < to && t % BEAT) this.tap(at(t), true); }
       this.time = at(to); this.cursor = to;
       if (to >= stop) {
-        if (loop) { desk.hushSongs(this.time); this.cursor = loop[0]; this.songsFrom(loop[0], this.time); continue; }
+        if (loop) { desk.hushSongs(this.time); desk.jump(); this.cursor = loop[0]; this.songsFrom(loop[0], this.time); continue; }
         // The end. The last notes ring out, and the line goes back to the start.
-        clearInterval(this.timer); this.bye = window.setTimeout(() => { this.playing = false; this.spot = 0; this.host.playing(false); }, Math.max(0, (this.time - now) * 1000));
+        clearInterval(this.timer); this.bye = window.setTimeout(() => { this.playing = false; this.spot = 0; this.desk?.still(this.ctx!.currentTime + 0.05); this.host.playing(false); }, Math.max(0, (this.time - now) * 1000));
         return;
       }
     }
@@ -155,7 +158,7 @@ export class Player {
   /** Opens the songs of a piece again after a refresh. Returns the ones that are missing. */
   async reopen(p: Piece) {
     const ctx = this.ctx ?? new OfflineAudioContext(2, 1, RATE), gone: string[] = [];
-    for (const l of p.layers) if (l.song && !(await again(ctx, l.song.file))) gone.push(l.song.file);
+    for (const id of new Set(p.layers.flatMap(filesOf))) if (!(await again(ctx, id))) gone.push(id);
     this.fitSongs(p);
     return gone;
   }
@@ -164,7 +167,7 @@ export class Player {
   down(key: string, l: Layer, p: number, v = 100) {
     const ctx = this.wake();
     if (!ctx || !this.desk || l.kind === "song") return;
-    this.up(key); this.desk.sync(this.host.piece());
+    this.up(key); if (!this.playing) this.desk.sync(this.host.piece(), ctx.currentTime);
     this.hands.set(key, this.desk.start(l, p, v, ctx.currentTime + 0.004, null));
     if (this.caught && this.playing) { const t = this.tick(); if (this.counting === null || t > this.counting - 40) this.caught.push({ key, t: Math.max(this.counting ?? 0, t), d: null, p, v }); }
   }
@@ -176,6 +179,8 @@ export class Player {
     if (c) { let d = this.tick() - c.t; const loop = this.host.loop(); if (d < 0 && loop) d += loop[1] - loop[0]; c.d = Math.max(6, d); }
   }
   upAll() { for (const k of [...this.hands.keys()]) this.up(k); }
+  /** How hard an effect holds the sound down, for the picture beside its settings. */
+  held(id: number, layer: number | null) { return this.desk?.held(id, layer) ?? 0; }
   /** A short sound of one note, for writing by eye. */
   sample(l: Layer, p: number, v = 96) { const ctx = this.wake(); if (ctx && this.desk && l.kind !== "song" && !this.playing) this.desk.start(l, p, v, ctx.currentTime + 0.004, 0.28); }
 }

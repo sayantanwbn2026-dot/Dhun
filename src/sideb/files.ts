@@ -1,12 +1,12 @@
 import { study, type Shape } from "./engine/song";
-import type { Song } from "./model";
+import type { Own, Song } from "./model";
 import { w } from "@/content/say";
 
 /*
   Songs people bring. They are opened here, kept in this browser so a refresh
   loses nothing, and never sent anywhere.
 */
-export type Loaded = { buffer: AudioBuffer; shape: Shape; gain: number };
+export type Loaded = { buffer: AudioBuffer; gain: number; shape?: Shape };
 const open = new Map<string, Loaded>(), stretched = new Map<string, AudioBuffer>(), busy = new Map<string, Promise<void>>();
 export const loaded = (id: string) => open.get(id);
 
@@ -20,8 +20,8 @@ function base<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBReques
     } catch { done(undefined); }
   });
 }
-/** Lets go of songs no piece uses any more. */
-export async function tidy(keep: string[]) { const all = await base("readonly", (s) => s.getAllKeys()); for (const k of all ?? []) if (!keep.includes(String(k))) await base("readwrite", (s) => s.delete(k)); }
+/** Lets go of the oldest songs and sounds nothing here uses. The newest stay, for pieces kept in an account. */
+export async function tidy(keep: string[]) { const all = ((await base("readonly", (s) => s.getAllKeys())) ?? []).map(String).filter((k) => !keep.includes(k)).sort((x, y) => (x.slice(1) < y.slice(1) ? 1 : -1)); for (const k of all.slice(24)) await base("readwrite", (s) => s.delete(k)); }
 
 const small = () => matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 900;
 export class Refused extends Error {}
@@ -34,6 +34,9 @@ async function decode(ctx: BaseAudioContext, bytes: ArrayBuffer) {
   for (let c = 0; c < out.numberOfChannels; c++) out.copyToChannel(b.getChannelData(c).subarray(0, n) as Float32Array<ArrayBuffer>, c);
   return out;
 }
+/** Ids that start with s are short sounds, for a pad or an instrument. They have no beat to look for. */
+const short = (id: string) => id[0] === "s";
+const peak = (b: AudioBuffer) => { let top = 0.05; for (let c = 0; c < b.numberOfChannels; c++) for (const v of b.getChannelData(c)) { const a = Math.abs(v); if (a > top) top = a; } return Math.min(4, 0.85 / top); };
 const settle = async (id: string, buffer: AudioBuffer) => { const f = await study(buffer); open.set(id, { buffer, shape: f.shape, gain: Math.min(3, 0.55 / f.shape.top) }); return f; };
 
 export async function bring(ctx: BaseAudioContext, file: File, say: (s: string) => void): Promise<{ song: Song; key: { root: number; minor: boolean } | null }> {
@@ -41,34 +44,53 @@ export async function bring(ctx: BaseAudioContext, file: File, say: (s: string) 
   say(w("Opening your song"));
   const bytes = await file.arrayBuffer(), copy = file.size < 80e6 ? new Blob([bytes]) : null, buffer = await decode(ctx, bytes);
   say(w("Finding the beat"));
-  const id = `f${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, f = await settle(id, buffer);
+  const id = newId("f"), f = await settle(id, buffer);
   if (copy) void base("readwrite", (s) => s.put(copy, id));
-  return { song: { file: id, name: file.name.replace(/\.[^.]+$/, "").replace(/[_\p{C}]/gu, " ").trim().slice(0, 40) || w("Your song"), seconds: buffer.duration, bpm: f.bpm && Math.round(f.bpm * 100) / 100, first: f.first / buffer.sampleRate, fit: false, voice: true }, key: f.key };
+  return { song: { file: id, name: clean(file.name) || w("Your song"), seconds: buffer.duration, bpm: f.bpm && Math.round(f.bpm * 100) / 100, first: f.first / buffer.sampleRate, fit: false, voice: true }, key: f.key };
 }
+/** Takes in one short sound. Quiet at the start and the end is cut off. */
+export async function bringSound(ctx: BaseAudioContext, file: File): Promise<Own> {
+  if (file.size > 60e6) throw new Refused(w("That file is too big for one sound. Bring it in as a song, then chop it."));
+  const bytes = await file.arrayBuffer(), copy = new Blob([bytes]), buffer = await decode(ctx, bytes), x = buffer.getChannelData(0), least = 0.004, sr = buffer.sampleRate;
+  let a = 0, b = x.length - 1; while (a < b && Math.abs(x[a]) < least) a++; while (b > a && Math.abs(x[b]) < least) b--;
+  const id = newId("s"); open.set(id, { buffer, gain: peak(buffer) }); await base("readwrite", (s) => s.put(copy, id));
+  return { file: id, name: clean(file.name) || w("Your sound"), from: Math.max(0, a / sr - 0.002), to: Math.min(buffer.duration, b / sr + 0.02) };
+}
+const newId = (kind: "f" | "s") => `${kind}${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+const clean = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[_\p{C}]/gu, " ").trim().slice(0, 40);
+/** What a project file carries, and how it comes back. */
+export const kept = (id: string) => base<Blob>("readonly", (s) => s.get(id));
+export const putBack = (id: string, b: Blob) => base("readwrite", (s) => s.put(b, id));
+const turned = new WeakMap<AudioBuffer, AudioBuffer>();
+/** The same sound, last moment first. */
+export function backwards(b: AudioBuffer) { let r = turned.get(b); if (!r) { r = new AudioBuffer({ numberOfChannels: b.numberOfChannels, length: b.length, sampleRate: b.sampleRate }); for (let c = 0; c < b.numberOfChannels; c++) r.copyToChannel(Float32Array.from(b.getChannelData(c)).reverse(), c); turned.set(b, r); } return r; }
+
 /** Opens a song again after a refresh. False when this browser doesn't have it. */
 export async function again(ctx: BaseAudioContext, id: string) {
   if (open.has(id)) return true;
   const b = await base<Blob>("readonly", (s) => s.get(id));
   if (!b) return false;
-  try { await settle(id, await decode(ctx, await b.arrayBuffer())); return true; } catch { return false; }
+  try { const x = await decode(ctx, await b.arrayBuffer()); if (short(id)) open.set(id, { buffer: x, gain: peak(x) }); else await settle(id, x); return true; } catch { return false; }
 }
 
-/* ---------- another tempo, the same pitch ---------- */
+/* ---------- another tempo, or another pitch ---------- */
 export const fitOf = (s: Song, bpm: number) => (s.fit && s.bpm ? bpm / s.bpm : 1);
-const name = (id: string, speed: number) => `${id}@${speed.toFixed(4)}`;
+const pitchOf = (s: Song) => 2 ** ((s.pitch ?? 0) / 12), name = (id: string, speed: number) => `${id}@${speed.toFixed(4)}`;
+/** The song as it should sound now. A copy laid out for the new length, played faster or slower, gives any pitch at any speed. */
 export function soundOf(s: Song, bpm: number) {
   const f = open.get(s.file);
   if (!f) return null;
-  const speed = fitOf(s, bpm), copy = Math.abs(speed - 1) < 0.0005 ? f.buffer : stretched.get(name(s.file, speed));
-  return copy ? { buffer: copy, speed: copy === f.buffer ? 1 : speed, rate: 1, gain: f.gain } : { buffer: f.buffer, speed: 1, rate: speed, gain: f.gain };
+  const speed = fitOf(s, bpm), rate = pitchOf(s), lay = speed / rate, copy = Math.abs(lay - 1) < 0.0005 ? f.buffer : stretched.get(name(s.file, lay));
+  return copy ? { buffer: copy, speed: copy === f.buffer ? 1 : lay, rate, gain: f.gain } : { buffer: f.buffer, speed: 1, rate: speed, gain: f.gain };
 }
-/** Makes the stretched copy. Until it is ready the song simply plays faster or slower. */
+/** Makes the copy. Until it is ready the song simply plays faster or slower. */
 export function fit(s: Song, bpm: number) {
-  const f = open.get(s.file), speed = fitOf(s, bpm), k = name(s.file, speed);
-  if (!f || Math.abs(speed - 1) < 0.0005 || stretched.has(k)) return null;
+  const f = open.get(s.file), lay = fitOf(s, bpm) / pitchOf(s), k = name(s.file, lay);
+  if (!f || Math.abs(lay - 1) < 0.0005 || stretched.has(k)) return null;
   let job = busy.get(k);
   if (!job) {
-    job = stretch(f.buffer, speed).then((b) => { for (const x of [...stretched.keys()]) if (x.startsWith(`${s.file}@`)) stretched.delete(x); stretched.set(k, b); }).finally(() => busy.delete(k));
+    // The last three copies of a song stay, for two layers of it in different keys.
+    job = stretch(f.buffer, lay).then((b) => { for (const x of [...stretched.keys()].filter((x) => x.startsWith(`${s.file}@`)).slice(0, -2)) stretched.delete(x); stretched.set(k, b); }).finally(() => busy.delete(k));
     busy.set(k, job);
   }
   return job;

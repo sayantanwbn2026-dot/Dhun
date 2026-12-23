@@ -6,13 +6,13 @@ import { Name } from "@/components/ui/Name";
 import { Corner } from "@/components/ui/SiteBar";
 import { loadMe, useMe } from "@/lib/me";
 import { send } from "@/shop/api";
-import { BAR, BPM, NAMES, barsOf, clock, keyName, tickSeconds } from "../model";
+import { BPM, METERS, NAMES, SCALES, barOf, barsOf, clock, keyName, pulseOf, scaleOf, tickSeconds } from "../model";
 import { LONGEST, encode } from "../recipe";
 import { store, studio, useStudio } from "../studio";
 import { Btn, Icon, Pick, useFrame, usePhone } from "./ui";
 import { k, w } from "@/content/say";
 
-export type Panel = "new" | "add" | "export" | "piece";
+export type Panel = "new" | "add" | "export" | "piece" | "marks" | "keys";
 
 /** Keeps the piece in the account. Someone signed out signs in, and finds it waiting. */
 export function useKeep() {
@@ -57,7 +57,6 @@ export function Head({ open, guide }: { open: (p: Panel) => void; guide: () => v
   );
 }
 
-const keys = () => [true, false].flatMap((minor) => NAMES.map((_, root) => [`${root}${minor ? "m" : ""}`, keyName({ root, minor })] as const));
 const SWINGS = [[50, k("None")], [54, k("Light")], [58, k("Medium")], [62, k("Strong")], [66, k("Full")]] as const;
 
 /** A number to type, or to nudge. */
@@ -73,13 +72,17 @@ export function Tempo() {
     </div>
   );
 }
-export const KeyPick = () => { const { root, minor } = useStudio().piece; return <Pick label={w("Key")} value={`${root}${minor ? "m" : ""}`} options={keys()} onPick={(v) => studio.setKey(parseInt(v, 10), v.endsWith("m"))} />; };
+export const RootPick = () => { const { root, minor, scale } = useStudio().piece; return <Pick label={w("Key")} value={root} options={NAMES.map((n, i) => [i, n] as const)} onPick={(v) => studio.setKey({ root: v, minor, scale })} />; };
+/** The two everyone knows first, then the rest. */
+export const ScalePick = () => { const { piece } = useStudio(); return <Pick label={w("Scale")} value={scaleOf(piece).id} options={SCALES.map((x, i) => [x.id, w(x.name), i < 2 ? undefined : w("More scales")] as const)} onPick={(id) => { const x = SCALES.find((q) => q.id === id)!; studio.setKey({ root: piece.root, minor: x.minor, scale: id === "major" || id === "minor" ? undefined : id }); }} />; };
+export const MeterPick = () => { const { meter = 8 } = useStudio().piece; return <Pick label={w("Beats in a bar")} value={meter} options={METERS.map(([v, t]) => [v, t] as const)} onPick={(v) => studio.setMeter(v)} />; };
+export const meterName = (meter = 8) => METERS.find((m) => m[0] === meter)?.[1] ?? "4/4";
 export const SwingPick = () => { const v = Math.round(useStudio().piece.swing * 100), near = SWINGS.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0]; return <Pick label={w("Swing")} value={near} options={SWINGS.map(([v, t]) => [v, w(t)] as const)} onPick={(x) => studio.setSwing(x / 100)} />; };
 
 function Clock() {
-  const bar = useRef<HTMLElement>(null), time = useRef<HTMLSpanElement>(null), s = useStudio(), all = barsOf(s.piece) * BAR * tickSeconds(s.piece.bpm);
+  const bar = useRef<HTMLElement>(null), time = useRef<HTMLSpanElement>(null), s = useStudio(), bar_ = barOf(s.piece), pulse = pulseOf(s.piece), all = barsOf(s.piece) * bar_ * tickSeconds(s.piece.bpm);
   useFrame((t) => {
-    const count = studio.player.counting, beat = Math.floor(t / 96), a = count !== null && t < count ? `−${Math.min(4, Math.ceil((count - t) / 96))}` : `${Math.floor(beat / 4) + 1}.${(beat % 4) + 1}`, b = clock(Math.max(0, t) * tickSeconds(s.piece.bpm));
+    const count = studio.player.counting, a = count !== null && t < count ? `−${Math.min(bar_ / pulse, Math.ceil((count - t) / pulse))}` : `${Math.floor(t / bar_) + 1}.${Math.floor((t % bar_) / pulse) + 1}`, b = clock(Math.max(0, t) * tickSeconds(s.piece.bpm));
     if (bar.current && bar.current.textContent !== a) bar.current.textContent = a;
     if (time.current && time.current.textContent !== b) time.current.textContent = b;
   });
@@ -91,8 +94,8 @@ function Level() {
   return <span className="st-level" aria-hidden="true"><i ref={ref} /></span>;
 }
 
-export function Transport() {
-  const s = useStudio(), phone = usePhone(), rec = s.rec !== "off";
+export function Transport({ open }: { open: (p: Panel) => void }) {
+  const s = useStudio(), phone = usePhone(), rec = s.rec !== "off", mix = !!s.mix && s.open;
   return (
     <div className="st-bar" role="group" aria-label={w("Player")}>
       <div className="st-run">
@@ -100,10 +103,12 @@ export function Transport() {
         <Btn icon={s.playing ? "stop" : "play"} label={s.playing ? w("Stop") : w("Play")} className="st-play" data-mark="play" disabled={s.status === "none"} onClick={() => studio.toggle()} />
         <Btn icon="rec" label={rec ? w("Stop recording") : w("Record what you play")} words={phone ? undefined : rec ? (s.rec === "count" ? w("Get ready") : w("Recording")) : w("Record")} className="st-rec" on={rec} disabled={s.status === "none"} onClick={() => studio.record()} />
         <Btn icon="loop" label={w("Loop")} words={phone ? undefined : w("Loop")} on={s.loop} onClick={() => studio.set({ loop: !s.loop, range: null })} />
-        <Btn icon="click" label={w("Metronome")} words={phone ? undefined : w("Metronome")} on={s.click} onClick={() => studio.set({ click: !s.click })} />
+        {!phone && <Btn icon="click" label={w("Metronome")} words={w("Metronome")} on={s.click} onClick={() => studio.set({ click: !s.click })} />}
       </div>
       <Clock />
-      {!phone && <div className="st-facts"><Tempo /><KeyPick /><SwingPick /></div>}
+      {!phone && <div className="st-facts"><Tempo />
+        <button type="button" className="st-key" aria-haspopup="dialog" title={w("Key, scale, beats in a bar and swing")} onClick={() => open("piece")}><span>{keyName(s.piece)}</span><small>{meterName(s.piece.meter)}</small><Icon name="down" /></button></div>}
+      <Btn icon="mixer" label={w("Mixer")} words={phone ? undefined : w("Mixer")} className="st-mix" on={mix} onClick={() => studio.mixer()} />
       {!phone && <Level />}
     </div>
   );

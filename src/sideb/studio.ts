@@ -1,32 +1,44 @@
 import { useSyncExternalStore } from "react";
-import { Refused, bring, tidy } from "./files";
-import { BAR, BEAT, BPM, MOST_BARS, MOST_LAYERS, MOST_NOTES, STEP, barsOf, clamp, free, layer, nextHue, part, rekey, tickSeconds, uid, type Kind, type Layer, type Note, type Part, type Piece } from "./model";
+import { Refused, bring, bringSound, tidy } from "./files";
+import { BEAT, BPM, END, LOOPS, MOST_FX, MOST_LAYERS, MOST_NOTES, MOST_PADS, REST, STEP, autoOf, barOf, barsOf, clamp, filesOf, free, layer, nextHue, part, rebar, rekey, remeter, tickSeconds, uid, BAR, type Auto, type Dot, type Effect, type Key, type Kind, type Layer, type Master, type Note, type PadSet, type Part, type Piece } from "./model";
 import { Player, type Caught, type Status } from "./player";
 import { decode, encode, fromLink } from "./recipe";
+import { fromMidi, openProject } from "./project";
 import { blank, starter, type Idea } from "./starters";
 import { kitOf } from "./sound/drums";
+import { effect } from "./sound/fx";
 import { toneOf } from "./sound/tones";
 import { w } from "@/content/say";
 
 /* Everything the screen shows, everything it can do, and the way back from each of them. */
-export type Tab = "notes" | "ideas" | "play" | "sound";
+export type Tab = "notes" | "ideas" | "play" | "sound" | "fx" | "lines";
+/** What the mixer shows: every level, or what is on the whole piece. */
+export type Mix = "levels" | "fx" | "lines";
+/** What a press does on the notes. */
+export type Pen = "draw" | "pick" | "cut" | "rub";
+/** A layer, or the master. */
+export type Strip = number | null;
 export type State = {
-  piece: Piece; layer: number | null; part: number | null; open: boolean; tab: Tab;
+  piece: Piece; layer: number | null; part: number | null; /** Several blocks picked at once. */ many: number[]; open: boolean; tab: Tab; mix: Mix | null;
   status: Status; playing: boolean; rec: "off" | "count" | "on";
   loop: boolean; range: [number, number] | null; click: boolean;
-  snap: number; keyOnly: boolean; loud: boolean; tidy: boolean; octave: number; chords: boolean;
+  snap: number; pen: Pen; tools: boolean; ghosts: boolean; /** The pad whose row or sound is open. */ pad: number; /** The notes that are picked. */ sel: ReadonlySet<Note>; keyOnly: boolean; loud: boolean; tidy: boolean; octave: number; chords: boolean;
   busy: string | null; error: string | null; say: string; gone: string[]; undo: number; redo: number; changed: number; /** Goes up when another piece is opened. */ opened: number;
 };
 export const store = {
   get(k: string) { try { return localStorage.getItem(`sideb.${k}`); } catch { return null; } },
   set(k: string, v: string) { try { if (v) localStorage.setItem(`sideb.${k}`, v); else localStorage.removeItem(`sideb.${k}`); } catch { /* this visit only */ } },
 };
-export const nameOf = (l: Layer) => (l.kind === "drums" ? w(kitOf(l.sound).name) : l.kind === "tone" ? w(toneOf(l.sound).name) : l.song!.name);
+export const nameOf = (l: Layer) => l.name || (l.own ? l.own.name : l.kind === "drums" ? w(kitOf(l.sound).name) : l.kind === "tone" ? w(toneOf(l.sound).name) : l.song!.name);
+
+/** Every pad that makes a sound: the ten of the kit, and those someone added. */
+export const padName = (l: Layer, p: number) => { const x = l.pads?.[p], from = x?.kit ? kitOf(x.kit).pads[x.pad ?? 0] : kitOf(l.sound).pads[p]; return x?.name || x?.own?.name || (from ? w(from[0]) : w("Pad {n}", { n: p + 1 })); };
+export const padsOf = (l: Layer) => Array.from({ length: MOST_PADS }, (_, p) => p).filter((p) => p < 10 || l.pads?.[p]?.kit || l.pads?.[p]?.own);
 
 class Studio {
   s: State = {
-    piece: starter(0), layer: null, part: null, open: false, tab: "notes", status: "off", playing: false, rec: "off", loop: false, range: null, click: false,
-    snap: STEP, keyOnly: true, loud: false, tidy: true, octave: 0, chords: false, busy: null, error: null, say: "", gone: [], undo: 0, redo: 0, changed: 0, opened: 0,
+    piece: starter(0), layer: null, part: null, many: [], open: false, tab: "notes", mix: null, status: "off", playing: false, rec: "off", loop: false, range: null, click: false,
+    snap: STEP, pen: "draw", tools: false, ghosts: false, pad: 0, sel: new Set(), keyOnly: true, loud: false, tidy: true, octave: 0, chords: false, busy: null, error: null, say: "", gone: [], undo: 0, redo: 0, changed: 0, opened: 0,
   };
   private subs = new Set<() => void>(); private past: Piece[] = []; private future: Piece[] = []; private last = { tag: "", at: 0 };
   player = new Player({
@@ -49,6 +61,7 @@ class Studio {
   private settle(was: Piece, piece: Piece, more: Partial<State> = {}) {
     this.set({ piece, undo: this.past.length, redo: this.future.length, changed: this.s.changed + 1, ...more });
     const l = this.layer; if (this.s.layer !== null && !l) this.set({ layer: null, part: null, open: false }); else if (l && this.s.part !== null && !l.parts.some((x) => x.id === this.s.part)) this.set({ part: l.parts[0]?.id ?? null });
+    if (this.s.many.length) { const all = new Set(piece.layers.flatMap((x) => x.parts.map((q) => q.id))); if (this.s.many.some((id) => !all.has(id))) this.set({ many: this.s.many.filter((id) => all.has(id)) }); }
     this.player.changed(was, piece); this.save();
   }
   undo() { const p = this.past.pop(); if (!p) return; this.future.push(this.s.piece); this.last.tag = ""; this.settle(this.s.piece, p, { say: w("Undone") }); }
@@ -60,7 +73,15 @@ class Studio {
   get layer() { return this.s.piece.layers.find((l) => l.id === this.s.layer) ?? null; }
   get part() { return this.layer?.parts.find((x) => x.id === this.s.part) ?? null; }
   private on(id: number, f: (l: Layer) => Layer) { return (p: Piece): Piece => ({ ...p, layers: p.layers.map((l) => (l.id === id ? f(l) : l)) }); }
-  private onPart(id: number, f: (x: Part, l: Layer) => Part) { return (p: Piece): Piece => ({ ...p, layers: p.layers.map((l) => (l.parts.some((x) => x.id === id) ? { ...l, parts: l.parts.map((x) => (x.id === id ? f(x, l) : x)) } : l)) }); }
+  /** Changes one block. New notes reach every block that shares them. */
+  private onPart(id: number, f: (x: Part, l: Layer) => Part) {
+    return (p: Piece): Piece => ({ ...p, layers: p.layers.map((l) => {
+      const x = l.parts.find((q) => q.id === id); if (!x) return l;
+      const y = f(x, l), all = x.link && y.link === x.link && (y.notes !== x.notes || y.loop !== x.loop);
+      return { ...l, parts: l.parts.map((q) => (q.id === id ? y : all && q.link === x.link ? { ...q, notes: y.notes, loop: y.loop } : q)) };
+    }) });
+  }
+  private get bar() { return barOf(this.s.piece); }
   private holder(id: number) { return this.s.piece.layers.find((l) => l.parts.some((x) => x.id === id)) ?? null; }
 
   /* ---------- the whole piece ---------- */
@@ -68,9 +89,19 @@ class Studio {
   setBpm(bpm: number) { bpm = Math.round(clamp(bpm, ...BPM)); if (bpm !== this.s.piece.bpm) this.edit((p) => ({ ...p, bpm }), "bpm"); }
   setSwing(swing: number) { this.edit((p) => ({ ...p, swing: clamp(swing, 0.5, 0.66) }), "swing"); }
   /** Moves every tune with it, so the piece stays in tune with itself. */
-  setKey(root: number, minor: boolean) { this.edit((p) => ({ ...p, root, minor, layers: p.layers.map((l) => (l.kind !== "tone" ? l : { ...l, parts: l.parts.map((x) => ({ ...x, notes: x.notes.map((n) => ({ ...n, p: rekey(n.p, p, { root, minor }) })) })) })) })); }
+  setKey(key: Key) { this.edit((p) => ({ ...p, root: key.root, minor: key.minor, scale: key.scale, layers: p.layers.map((l) => (l.kind !== "tone" ? l : { ...l, parts: l.parts.map((x) => ({ ...x, notes: x.notes.map((n) => ({ ...n, p: rekey(n.p, p, key) })) })) })) })); }
+  setMeter(meter: number) { this.set({ range: null, loop: false }); this.edit((p) => remeter(p, meter)); }
+  private taps: number[] = [];
+  /** Four presses in time are enough to find a tempo. */
+  tap() {
+    const t = performance.now(); if (t - (this.taps[this.taps.length - 1] ?? 0) > 2200) this.taps = [];
+    this.taps.push(t); if (this.taps.length > 8) this.taps.shift(); const n = this.taps.length;
+    if (n > 2) this.setBpm(60000 / ((t - this.taps[0]) / (n - 1)));
+  }
+  setMark(t: number, name: string | null) { this.edit((p) => { const rest = (p.marks ?? []).filter((m) => m.t !== t), marks = name === null ? rest : [...rest, { t, name: name.slice(0, 24) }].sort((a, b) => a.t - b.t).slice(0, 64); return { ...p, marks: marks.length ? marks : undefined }; }, `mark${t}`); }
+
   /** Another piece takes this one's place. Undo brings the old one back. */
-  open(piece: Piece, say: string) { this.player.stop(); this.player.spot = 0; this.edit(() => piece, "", { layer: null, part: null, open: false, range: null, loop: false, gone: [], error: null, say, opened: this.s.opened + 1 }); this.reopen(); }
+  open(piece: Piece, say: string) { this.player.stop(); this.player.spot = 0; this.edit(() => piece, "", { layer: null, part: null, many: [], open: false, mix: null, range: null, loop: false, gone: [], error: null, say, opened: this.s.opened + 1 }); this.reopen(); }
   start(i: number | null) { const p = i === null ? blank() : starter(i); this.open(p, w("{name} is open", { name: p.name })); if (i === null) this.pick(p.layers[0].id, p.layers[0].parts[0].id); }
 
   /* ---------- layers ---------- */
@@ -78,14 +109,16 @@ class Studio {
   pick(id: number, partId?: number | null, tab?: Tab) {
     const l = this.s.piece.layers.find((x) => x.id === id); if (!l) return;
     const kept = l.parts.some((x) => x.id === this.s.part) ? this.s.part : l.parts[0]?.id ?? null;
-    this.set({ layer: id, part: partId === undefined ? kept : partId, open: true, tab: tab ?? (this.s.layer === id ? this.s.tab : l.kind === "song" && (this.s.tab === "play" || this.s.tab === "ideas") ? "notes" : this.s.tab) });
+    this.set({ layer: id, part: partId === undefined ? kept : partId, many: [], mix: null, open: true, tab: tab ?? (this.s.layer === id ? this.s.tab : l.kind === "song" && (this.s.tab === "play" || this.s.tab === "ideas") ? "notes" : this.s.tab) });
   }
-  close() { this.set({ open: false }); }
-  addLayer(kind: Exclude<Kind, "song">, sound: string) {
+  close() { this.set({ open: false, mix: null }); }
+  /** The mixer takes the editor's place, and gives it back. */
+  mixer(mix: Mix = "levels") { if (this.s.mix && this.s.open) this.set({ mix: null, open: this.s.layer !== null }); else this.set({ mix, open: true }); }
+  addLayer(kind: Exclude<Kind, "song">, sound: string, more: Partial<Layer> = {}) {
     const p = this.s.piece;
     if (p.layers.length >= MOST_LAYERS) { this.set({ error: w("A piece holds {most} layers. Delete one first.", { most: MOST_LAYERS }) }); return; }
-    const x = part(0, clamp(barsOf(p), 4, 32), kind === "drums" ? 1 : 2), bass = kind === "tone" && toneOf(sound).group === "Bass", l = layer(kind, sound, nextHue(p), [x], { room: kind === "drums" ? 0.06 : bass ? 0 : 0.25, vol: bass || kind === "drums" ? 0.75 : 0.65 });
-    this.edit((q) => ({ ...q, layers: [...q.layers, l] }), "", { layer: l.id, part: x.id, open: true, tab: "notes", say: w("{name} added", { name: nameOf(l) }) });
+    const x = part(0, clamp(barsOf(p), 4, 32), kind === "drums" ? 1 : 2, [], 0, barOf(p)), bass = kind === "tone" && toneOf(sound).group === "Bass", l = layer(kind, sound, nextHue(p), [x], { room: kind === "drums" ? 0.06 : bass ? 0 : 0.25, vol: bass || kind === "drums" ? 0.75 : 0.65, ...more });
+    this.edit((q) => ({ ...q, layers: [...q.layers, l] }), "", { layer: l.id, part: x.id, many: [], mix: null, open: true, tab: "notes", say: w("{name} added", { name: nameOf(l) }) });
   }
   setLayer(id: number, patch: Partial<Layer>, tag = "") { this.edit(this.on(id, (l) => ({ ...l, ...patch })), tag && `${tag}${id}`); }
   setSong(id: number, patch: Partial<NonNullable<Layer["song"]>>) { this.edit(this.on(id, (l) => ({ ...l, song: { ...l.song!, ...patch } }))); }
@@ -93,6 +126,7 @@ class Studio {
   setSound(id: number, sound: string) {
     this.edit(this.on(id, (l) => {
       if (l.kind !== "tone") return { ...l, sound };
+      l = { ...l, own: undefined, patch: undefined };
       const t = toneOf(sound), all = l.parts.flatMap((x) => x.notes.map((n) => n.p)).sort((a, b) => a - b), mid = all[Math.floor(all.length / 2)];
       let up = 0; if (all.length) { while (mid + up < t.low) up += 12; while (mid + up > t.high) up -= 12; }
       return { ...l, sound, parts: up ? l.parts.map((x) => ({ ...x, notes: x.notes.map((n) => ({ ...n, p: clamp(n.p + up, 21, 108) })) })) : l.parts };
@@ -110,52 +144,105 @@ class Studio {
   /* ---------- parts ---------- */
   addPart(id: number, bar: number) {
     const l = this.s.piece.layers.find((x) => x.id === id); if (!l || l.kind === "song") return;
-    let n = 0; while (n < 4 && free(l, (bar + n) * BAR, (bar + n + 1) * BAR)) n++;
+    let n = 0; while (n < 4 && free(l, (bar + n) * this.bar, (bar + n + 1) * this.bar)) n++;
     if (!n) return;
-    const x = part(bar, n, Math.min(n, l.kind === "drums" ? 1 : n >= 2 ? 2 : 1));
-    this.edit(this.on(id, (q) => ({ ...q, parts: [...q.parts, x].sort((a, b) => a.at - b.at) })), "", { layer: id, part: x.id, open: true, tab: "notes", say: w("New block at bar {bar}", { bar: bar + 1 }) });
+    const x = part(bar, n, Math.min(n, l.kind === "drums" ? 1 : n >= 2 ? 2 : 1), [], 0, this.bar);
+    this.edit(this.on(id, (q) => ({ ...q, parts: [...q.parts, x].sort((a, b) => a.at - b.at) })), "", { layer: id, part: x.id, many: [], mix: null, open: true, tab: "notes", say: w("New block at bar {bar}", { bar: bar + 1 }) });
   }
-  dropPart(id = this.s.part) { if (id !== null) this.edit((p) => ({ ...p, layers: p.layers.map((l) => (l.parts.some((x) => x.id === id) ? { ...l, parts: l.parts.filter((x) => x.id !== id) } : l)) }), "", { say: w("Block deleted. Undo brings it back.") }); }
-  /** Puts a copy straight after it, or in the next gap that fits. */
-  copyPart(id = this.s.part) {
-    const l = id === null ? null : this.holder(id), x = l?.parts.find((q) => q.id === id);
-    if (!l || !x) return;
-    const grid = l.kind === "song" ? BEAT : BAR;
-    for (let at = Math.ceil((x.at + x.len) / grid) * grid; at + x.len <= MOST_BARS * BAR; at += grid) if (free(l, at, at + x.len)) {
-      const y: Part = { ...x, id: uid(), at, notes: x.notes.map((n) => ({ ...n })) };
-      this.edit(this.on(l.id, (q) => ({ ...q, parts: [...q.parts, y].sort((a, b) => a.at - b.at) })), "", { layer: l.id, part: y.id, say: w("Copied to bar {n}", { n: Math.floor(at / BAR) + 1 }) });
+  /** Every block that is picked: several, or the one that is open. */
+  get chosen() { return this.s.many.length ? this.s.many : this.s.part === null ? [] : [this.s.part]; }
+  choose(many: number[]) { const one = many.length === 1 ? this.holder(many[0]) : null; this.set(one ? { many: [], layer: one.id, part: many[0] } : { many }); }
+  dropPart() { const gone = new Set(this.chosen); if (gone.size) this.edit((p) => ({ ...p, layers: p.layers.map((l) => (l.parts.some((x) => gone.has(x.id)) ? { ...l, parts: l.parts.filter((x) => !gone.has(x.id)) } : l)) }), "", { many: [], say: gone.size > 1 ? w("{n} blocks deleted. Undo brings them back.", { n: gone.size }) : w("Block deleted. Undo brings it back.") }); }
+  mutePart() { const ids = new Set(this.chosen), all = this.s.piece.layers.flatMap((l) => l.parts).filter((x) => ids.has(x.id)), mute = all.some((x) => !x.mute); if (all.length) this.edit((p) => ({ ...p, layers: p.layers.map((l) => ({ ...l, parts: l.parts.map((x) => (ids.has(x.id) ? { ...x, mute: mute || undefined } : x)) })) }), "", { say: mute ? w("Silent, but still there") : w("Heard again") }); }
+  /** Puts a copy straight after what is picked, or in the next gap where all of it fits. A linked copy shares its notes. */
+  copyPart(linked = false) { const ids = new Set(this.chosen); this.lay(this.s.piece.layers.flatMap((l) => l.parts.filter((x) => ids.has(x.id)).map((x) => ({ l: l.id, x }))), null, linked); }
+  private clip: { l: number; x: Part }[] = [];
+  get canPaste() { return this.clip.length > 0; }
+  /** Remembers what is picked, for pasting at the line. */
+  keepParts(cut = false) { const ids = new Set(this.chosen); this.clip = this.s.piece.layers.flatMap((l) => l.parts.filter((x) => ids.has(x.id)).map((x) => ({ l: l.id, x }))); if (cut) this.dropPart(); else this.set({ say: w("Copied") }); }
+  pasteParts() { this.lay(this.clip.filter((c) => this.s.piece.layers.some((l) => l.id === c.l)), Math.floor(this.player.tick() / this.bar) * this.bar, false); }
+  private lay(list: { l: number; x: Part }[], at: number | null, linked: boolean) {
+    if (!list.length) return;
+    const p = this.s.piece, a = Math.min(...list.map((c) => c.x.at)), b = Math.max(...list.map((c) => c.x.at + c.x.len)), grid = list.every((c) => p.layers.find((l) => l.id === c.l)?.kind === "song") ? BEAT : this.bar, from = at ?? a + Math.ceil((b - a) / grid) * grid;
+    for (let to = from; to + b - a <= END; to += grid) if (list.every((c) => free(p.layers.find((l) => l.id === c.l)!, to + c.x.at - a, to + c.x.at - a + c.x.len))) {
+      let next = Math.max(0, ...p.layers.flatMap((l) => l.parts.map((x) => x.link ?? 0))); const links = new Map<number, number>(), made: number[] = [];
+      const copies = list.map(({ l, x }) => { let link = linked && !p.layers.find((q) => q.id === l)?.song ? x.link : undefined; if (linked && !link && !p.layers.find((q) => q.id === l)?.song) { link = ++next; links.set(x.id, link); } const y: Part = { ...x, id: uid(), at: to + x.at - a, link, notes: link ? x.notes : x.notes.map((n) => ({ ...n })) }; made.push(y.id); return { l, y }; });
+      this.edit((q) => ({ ...q, layers: q.layers.map((l) => { const mine = copies.filter((c) => c.l === l.id).map((c) => c.y); return mine.length || l.parts.some((x) => links.has(x.id)) ? { ...l, parts: [...l.parts.map((x) => (links.has(x.id) ? { ...x, link: links.get(x.id) } : x)), ...mine].sort((m, n) => m.at - n.at) } : l; }) }), "", { ...(made.length > 1 ? { many: made } : { many: [], layer: copies[0].l, part: made[0] }), say: w("Copied to bar {n}", { n: Math.floor(to / this.bar) + 1 }) });
       return;
     }
     this.set({ error: w("There's no room left after this block.") });
   }
+  /** Gives a block notes of its own again. */
+  unlink(id = this.s.part) { if (id !== null) this.edit((p) => { const l = p.layers.find((q) => q.parts.some((x) => x.id === id)), x = l?.parts.find((q) => q.id === id); if (!l || !x?.link) return p; const left = l.parts.filter((q) => q.link === x.link && q.id !== id); return this.on(l.id, (q) => ({ ...q, parts: q.parts.map((o) => (o.id === id ? { ...o, link: undefined, notes: o.notes.map((n) => ({ ...n })) } : left.length === 1 && o.id === left[0].id ? { ...o, link: undefined } : o)) }))(p); }, "", { say: w("This block now has notes of its own") }); }
+  /** Moves everything that is picked by the same amount, or nothing at all. */
+  shiftParts(by: number, was: Map<number, number>, tag: string) {
+    const ids = new Set(this.s.many), p = this.s.piece, ok = p.layers.every((l) => { const mine = l.parts.filter((x) => ids.has(x.id)), rest = { ...l, parts: l.parts.filter((x) => !ids.has(x.id)) }; return mine.every((x) => free(rest, was.get(x.id)! + by, was.get(x.id)! + by + x.len)); });
+    if (ok) this.edit((q) => ({ ...q, layers: q.layers.map((l) => (l.parts.some((x) => ids.has(x.id)) ? { ...l, parts: l.parts.map((x) => (ids.has(x.id) ? { ...x, at: was.get(x.id)! + by } : x)).sort((m, n) => m.at - n.at) } : l)) }), tag);
+    return ok;
+  }
   /** Moves or stretches a part. Nothing happens where another part is in the way. */
-  setPart(id: number, patch: Partial<Pick<Part, "at" | "len" | "from">>, tag = "part") {
+  setPart(id: number, patch: Partial<Pick<Part, "at" | "len" | "from" | "in" | "out">>, tag = "part") {
     const l = this.holder(id), x = l?.parts.find((q) => q.id === id); if (!l || !x) return false;
-    const y = { ...x, ...patch }; if (y.len < BEAT || !free(l, y.at, y.at + y.len, id)) return false;
-    if (y.at !== x.at || y.len !== x.len || y.from !== x.from) this.edit((p) => { const q = this.onPart(id, () => y)(p); return { ...q, layers: q.layers.map((o) => (o.id === l.id ? { ...o, parts: [...o.parts].sort((a, b) => a.at - b.at) } : o)) }; }, `${tag}${id}`);
+    const y = { ...x, ...patch }; if (y.len < STEP || !free(l, y.at, y.at + y.len, id)) return false;
+    if (y.at !== x.at || y.len !== x.len || y.from !== x.from || y.in !== x.in || y.out !== x.out) this.edit((p) => { const q = this.onPart(id, () => y)(p); return { ...q, layers: q.layers.map((o) => (o.id === l.id ? { ...o, parts: [...o.parts].sort((a, b) => a.at - b.at) } : o)) }; }, `${tag}${id}`);
     return true;
   }
   setNotes(id: number, notes: Note[], tag = "") { if (notes.length <= MOST_NOTES) this.edit(this.onPart(id, (x) => ({ ...x, notes })), tag && `${tag}${id}`); else this.set({ error: w("This block is full. Start another one after it.") }); }
+  /** Adds notes, and makes the pattern longer when they start after its end. Gives back the ones that fit. */
+  layNotes(id: number, made: Note[]): Note[] {
+    const l = this.holder(id), x = l?.parts.find((q) => q.id === id); if (!l || !x) return [];
+    const last = Math.max(...made.map((n) => n.t)); let loop = x.loop; while (loop <= last && loop * 2 <= 16 * this.bar) loop *= 2;
+    const fit = made.filter((n) => n.t < loop).map((n) => ({ ...n, d: Math.min(n.d, loop - n.t) }));
+    if (!fit.length || x.notes.length + fit.length > MOST_NOTES) { this.set({ error: w("This block is full. Start another one after it.") }); return []; }
+    this.edit(this.onPart(id, (q, o) => { let len = q.len; while (len < loop && free(o, q.at, q.at + len + this.bar, q.id)) len += this.bar; return { ...q, loop, len, notes: [...q.notes, ...fit] }; }));
+    return fit;
+  }
   /** A longer pattern starts as copies of what was there. A shorter one keeps its beginning. */
   setLoop(id: number, bars: number) {
     this.edit(this.onPart(id, (x, l) => {
-      const loop = bars * BAR; if (loop === x.loop) return x;
+      const bar = this.bar, loop = bars * bar; if (loop === x.loop) return x;
       const notes = loop > x.loop ? Array.from({ length: Math.ceil(loop / x.loop) }, (_, k) => x.notes.map((n) => ({ ...n, t: n.t + k * x.loop }))).flat().filter((n) => n.t < loop).slice(0, MOST_NOTES) : x.notes.filter((n) => n.t < loop).map((n) => ({ ...n, d: Math.min(n.d, loop - n.t) }));
-      let len = x.len; while (len < loop && free(l, x.at, x.at + len + BAR, x.id)) len += BAR;
+      let len = x.len; while (len < loop && free(l, x.at, x.at + len + bar, x.id)) len += bar;
       return { ...x, loop, len, notes };
     }));
   }
   useIdea(id: number, idea: Idea) {
-    this.edit((p) => this.onPart(id, (x, l) => { const loop = idea.bars * BAR; let len = x.len; while (len < loop && free(l, x.at, x.at + len + BAR, x.id)) len += BAR; return { ...x, loop, len, notes: idea.notes(p) }; })(p), "idea", { say: w("{name} is in this block. Undo brings back what was there.", { name: idea.name }) });
+    this.edit((p) => this.onPart(id, (x, l) => { const bar = this.bar, loop = idea.bars * bar; let len = x.len; while (len < loop && free(l, x.at, x.at + len + bar, x.id)) len += bar; return { ...x, loop, len, notes: rebar(idea.notes(p), BAR, bar) }; })(p), "idea", { say: w("{name} is in this block. Undo brings back what was there.", { name: idea.name }) });
     if (!this.s.playing) { const x = this.part; if (x) this.player.play(x.at); }
   }
-  /** Cuts a song in two where the line is. */
+  /** Cuts a block in two where the line is. */
   split(id = this.s.part) {
-    const l = id === null ? null : this.holder(id), x = l?.parts.find((q) => q.id === id), at = Math.round(this.player.tick() / BEAT) * BEAT;
-    if (!l || !x || l.kind !== "song" || at <= x.at || at >= x.at + x.len) { this.set({ error: w("Move the line to a place inside this block first. Then split.") }); return; }
-    const p = this.s.piece, k = l.song!.fit && l.song!.bpm ? p.bpm / l.song!.bpm : 1, y: Part = { ...x, id: uid(), at, len: x.at + x.len - at, from: x.from + (at - x.at) * tickSeconds(p.bpm) * k };
-    this.edit(this.on(l.id, (q) => ({ ...q, parts: q.parts.flatMap((o) => (o.id === x.id ? [{ ...x, len: at - x.at }, y] : [o])) })), "", { part: y.id, say: w("Split in two") });
+    const l = id === null ? null : this.holder(id), x = l?.parts.find((q) => q.id === id), grid = l?.kind === "song" ? BEAT : STEP * 2, at = Math.round(this.player.tick() / grid) * grid;
+    if (!l || !x || at <= x.at || at >= x.at + x.len) { this.set({ error: w("Move the line to a place inside this block first. Then split.") }); return; }
+    const p = this.s.piece, k = l.song?.fit && l.song.bpm ? p.bpm / l.song.bpm : 1, off = (at - x.at) % x.loop, y: Part = { ...x, id: uid(), at, len: x.at + x.len - at, in: undefined };
+    if (l.kind === "song") y.from = x.from + (at - x.at) * tickSeconds(p.bpm) * k;
+    // The second half of a pattern starts where the first one stopped.
+    else if (off) { y.link = undefined; y.notes = x.notes.map((n) => { const t = (n.t - off + x.loop) % x.loop; return { ...n, t, d: Math.min(n.d, x.loop - t) }; }); } else y.notes = x.link ? x.notes : x.notes.map((n) => ({ ...n }));
+    this.edit(this.on(l.id, (q) => ({ ...q, parts: q.parts.flatMap((o) => (o.id === x.id ? [{ ...x, len: at - x.at, out: undefined }, y] : [o])) })), "", { part: y.id, say: w("Split in two") });
   }
+
+  /* ---------- effects, lines and sounds ---------- */
+  stripOf(id: Strip): { fx: Effect[]; autos: Auto[] } { const l = id === null ? this.s.piece.master ?? REST : this.s.piece.layers.find((x) => x.id === id); return { fx: l?.fx ?? [], autos: l?.autos ?? [] }; }
+  private strip(id: Strip, f: (x: { fx: Effect[]; autos: Auto[] }) => { fx?: Effect[]; autos?: Auto[] }, tag = "", more: Partial<State> = {}) {
+    const now = { ...this.stripOf(id), ...f(this.stripOf(id)) };
+    this.edit((p) => (id === null ? { ...p, master: { ...(p.master ?? REST), ...now } } : this.on(id, (l) => ({ ...l, fx: now.fx.length ? now.fx : undefined, autos: now.autos.length ? now.autos : undefined }))(p)), tag, more);
+  }
+  setMaster(patch: Partial<Master>) { this.edit((p) => ({ ...p, master: { ...(p.master ?? REST), ...patch } }), "master"); }
+  addFx(id: Strip, list: Effect[], name: string) {
+    if (this.stripOf(id).fx.length + list.length > MOST_FX) { this.set({ error: w("A chain holds {most} effects. Delete one first.", { most: MOST_FX }) }); return; }
+    this.strip(id, ({ fx }) => ({ fx: [...fx, ...list] }), "", { say: w("{name} added", { name }) });
+  }
+  setFx(id: Strip, fx: number, patch: Partial<Effect>, tag = "") { this.strip(id, (x) => ({ fx: x.fx.map((e) => (e.id === fx ? { ...e, ...patch } : e)) }), tag && `${tag}${fx}`); }
+  /** The effect as it came. */
+  plainFx(id: Strip, e: Effect) { this.setFx(id, e.id, { v: effect(e.kind).v }); }
+  dropFx(id: Strip, fx: number) { this.strip(id, (x) => ({ fx: x.fx.filter((e) => e.id !== fx), autos: x.autos.filter((a) => !a.to.startsWith(`fx:${fx}:`)) }), "", { say: w("Effect deleted. Undo brings it back.") }); }
+  moveFx(id: Strip, fx: number, by: number) { this.strip(id, (x) => { const i = x.fx.findIndex((e) => e.id === fx), j = i + by, list = [...x.fx]; if (i < 0 || j < 0 || j >= list.length) return {}; [list[i], list[j]] = [list[j], list[i]]; return { fx: list }; }); }
+  addLine(id: Strip, to: string, dots: Dot[]) { const a: Auto = { id: uid(), to, on: true, dots }; this.strip(id, (x) => (x.autos.some((y) => y.to === to) ? {} : { autos: [...x.autos, a] })); return a.id; }
+  setLine(id: Strip, line: number, patch: Partial<Auto>, tag = "") { this.strip(id, (x) => ({ autos: x.autos.map((a) => (a.id === line ? { ...a, ...patch } : a)) }), tag); }
+  dropLine(id: Strip, line: number) { this.strip(id, (x) => ({ autos: x.autos.filter((a) => a.id !== line) }), "", { say: w("Line deleted. Undo brings it back.") }); }
+  lined(id: Strip, to: string) { return !!autoOf(this.stripOf(id).autos, to); }
+  setDial(id: number, dial: string, v: number | null) { this.edit(this.on(id, (l) => { const { [dial]: _, ...rest } = l.patch ?? {}, patch = v === null ? rest : { ...rest, [dial]: v }; return { ...l, patch: Object.keys(patch).length ? patch : undefined }; }), `dial${dial}${id}`); }
+  setPad(id: number, pad: number, patch: PadSet | null, tag = "") { this.edit(this.on(id, (l) => { const { [pad]: was, ...rest } = l.pads ?? {}, next = patch && Object.fromEntries(Object.entries({ ...was, ...patch }).filter(([, v]) => v !== undefined && v !== false)) as PadSet | null, pads = next && Object.keys(next).length ? { ...rest, [pad]: next } : rest; return { ...l, pads: Object.keys(pads).length ? pads : undefined }; }), tag && `${tag}${id}:${pad}`); }
 
   /* ---------- songs from this device ---------- */
   async bringSong(file: File) {
@@ -166,8 +253,8 @@ class Studio {
       const { song, key } = await bring(ctx, file, (busy) => this.set({ busy })), p = this.s.piece, fresh = !p.layers.some((l) => l.parts.some((x) => x.notes.length || l.song));
       // With nothing written yet the piece takes the song's tempo and key. Otherwise the song keeps to the piece.
       const bpm = fresh && song.bpm && song.bpm >= BPM[0] && song.bpm <= BPM[1] ? Math.round(song.bpm) : p.bpm; song.fit = !!song.bpm;
-      const k = song.fit ? bpm / song.bpm! : 1, beats = song.seconds / k / (60 / bpm), len = clamp(Math.floor(beats - (song.first / k) / (60 / bpm)), 1, MOST_BARS * 4) * BEAT, l = layer("song", "song", nextHue(p), [{ ...part(0, 1), len, from: song.first }], { room: 0, vol: 0.7, song });
-      this.edit((q) => ({ ...q, bpm, ...(fresh && key ? { root: key.root, minor: key.minor, swing: 0.5 } : {}), layers: [...q.layers, l] }), "", { layer: l.id, part: l.parts[0].id, open: true, tab: "notes", busy: null, say: w("{name} added", { name: song.name }) });
+      const k = song.fit ? bpm / song.bpm! : 1, beats = song.seconds / k / (60 / bpm), len = clamp(Math.floor(beats - (song.first / k) / (60 / bpm)), 1, END / BEAT) * BEAT, l = layer("song", "song", nextHue(p), [{ ...part(0, 1), len, from: song.first }], { room: 0, vol: 0.7, song });
+      this.edit((q) => ({ ...q, bpm, ...(fresh && key ? { root: key.root, minor: key.minor, scale: undefined, swing: 0.5 } : {}), layers: [...q.layers, l] }), "", { layer: l.id, part: l.parts[0].id, many: [], mix: null, open: true, tab: "notes", busy: null, say: w("{name} added", { name: song.name }) });
     } catch (e) { this.set({ busy: null, error: e instanceof Refused ? e.message : w("That song didn't open. Try it once more, or try another file.") }); }
   }
   /** Gives a layer its song back when this browser doesn't have it. */
@@ -177,17 +264,57 @@ class Studio {
     try { const { song } = await bring(ctx, file, (busy) => this.set({ busy })), was = l.song!.file; this.edit(this.on(id, (q) => ({ ...q, song: { ...q.song!, file: song.file, name: song.name, seconds: song.seconds } })), "", { busy: null, gone: this.s.gone.filter((g) => g !== was) }); }
     catch (e) { this.set({ busy: null, error: e instanceof Refused ? e.message : w("That song didn't open. Try another file.") }); }
   }
-  private reopen() { const p = this.s.piece; if (p.layers.some((l) => l.song)) void this.player.reopen(p).then((gone) => { this.set({ gone, changed: this.s.changed + 1 }); if (this.s.playing) this.player.changed({ ...p, layers: [] }, this.s.piece); }); }
+  /** Whatever someone drops here or picks: a song, notes, or a whole piece. */
+  async bringAny(file: File) {
+    const kind = file.name.toLowerCase().split(".").pop();
+    if (kind === "sideb") return this.bringProject(file);
+    if (kind === "mid" || kind === "midi") return this.bringMidi(file);
+    return this.bringSong(file);
+  }
+  async bringProject(file: File) { this.set({ busy: w("Opening your piece"), error: null }); const p = await openProject(file).catch(() => null); this.set({ busy: null }); if (p) this.open(p, w("{name} is open", { name: p.name })); else this.set({ error: w("That isn't a piece made here, or the file is damaged.") }); return !!p; }
+  async bringMidi(file: File) {
+    const p = this.s.piece, fresh = !p.layers.some((l) => l.parts.some((x) => x.notes.length || l.song)), got = file.size < 5e6 ? fromMidi(new Uint8Array(await file.arrayBuffer()), fresh ? { ...p, layers: [] } : p, fresh) : null;
+    if (!got) { this.set({ error: w("There are no notes in that file this page can read.") }); return; }
+    this.edit((q) => ({ ...q, ...got.piece, layers: fresh ? got.layers : [...q.layers, ...got.layers] }), "", { layer: got.layers[0].id, part: got.layers[0].parts[0].id, many: [], mix: null, open: true, tab: "notes", say: w(got.layers.length === 1 ? "{n} layer added" : "{n} layers added", { n: got.layers.length }), ...(fresh && { opened: this.s.opened + 1 }) });
+  }
+  /** Opens one short sound and hands it on. */
+  private async sound<T>(file: File, then: (own: Awaited<ReturnType<typeof bringSound>>) => T) {
+    const ctx = this.player.wake(); if (!ctx || this.s.busy) return;
+    this.set({ busy: w("Opening your sound"), error: null });
+    try { const own = await bringSound(ctx, file); this.set({ busy: null }); return then(own); } catch (e) { this.set({ busy: null, error: e instanceof Refused ? e.message : w("That sound didn't open. Try another file.") }); }
+  }
+  /** One sound from this device becomes an instrument, on a new layer or in place of what a layer plays. */
+  bringOwn(file: File, id: number | null) {
+    return this.sound(file, (own) => {
+      const full = { ...own, key: 60, loop: false };
+      if (id === null) this.addLayer("tone", "own", { own: full, room: 0.1 }); else this.setLayer(id, { sound: "own", own: full, patch: undefined });
+    });
+  }
+  bringPad(file: File, id: number, pad: number) { return this.sound(file, (own) => { this.setPad(id, pad, { own, kit: undefined, pad: undefined, name: own.name.slice(0, 24) }); const l = this.s.piece.layers.find((x) => x.id === id); if (l) this.player.sample(l, pad, 104); }); }
+  /** A sound this browser no longer has, given back. Everything that used it uses the new one. */
+  returnSound(was: string, file: File) {
+    return this.sound(file, (own) => { const swap = <T extends { file: string; from: number; to: number }>(o: T): T => (o.file === was ? { ...o, file: own.file, from: Math.min(o.from, own.to - 0.01), to: Math.min(o.to, own.to) } : o); this.edit((p) => ({ ...p, layers: p.layers.map((l) => ({ ...l, ...(l.own && { own: swap(l.own) }), ...(l.pads && { pads: Object.fromEntries(Object.entries(l.pads).map(([i, x]) => [i, x.own ? { ...x, own: swap(x.own) } : x])) }) })) }), "", { gone: this.s.gone.filter((g) => g !== was) }); });
+  }
+  /** Sixteen pieces of a song, one on each pad, and a pattern that plays them in order. */
+  chop() {
+    const l = this.layer, x = this.part, p = this.s.piece; if (!l?.song || !x) return;
+    if (p.layers.length >= MOST_LAYERS) { this.set({ error: w("A piece holds {most} layers. Delete one first.", { most: MOST_LAYERS }) }); return; }
+    const s = l.song, k = s.fit && s.bpm ? p.bpm / s.bpm : 1, bars = Math.min(2, Math.max(1, Math.floor(x.len / this.bar))), step = Math.round((bars * this.bar) / 16), one = step * tickSeconds(p.bpm) * k;
+    const pads = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [i, { own: { file: s.file, name: s.name, from: x.from + i * one, to: Math.min(s.seconds, x.from + (i + 1) * one) }, name: w("Piece {n}", { n: i + 1 }), ...(k !== 1 && { tune: clamp(0.5 + Math.log2(k) / 2, 0, 1) }) }]).filter(([, q]) => { const o = (q as PadSet).own!; return o.to - o.from > 0.02; }));
+    const y = part(0, bars, bars, Array.from({ length: 16 }, (_, i) => ({ t: i * step, d: step, p: i, v: 100 })), 0, this.bar), made = layer("drums", "studio", nextHue(p), [{ ...y, at: Math.floor(x.at / this.bar) * this.bar }], { vol: 0.75, name: w("{name}, chopped", { name: s.name }).slice(0, 24), pads });
+    this.edit((q) => ({ ...q, layers: q.layers.flatMap((o) => (o.id === l.id ? [{ ...o, mute: true }, made] : [o])) }), "", { layer: made.id, part: y.id, many: [], open: true, tab: "notes", say: w("Sixteen pieces are on the pads. The song itself is muted.") });
+  }
+  private reopen() { const p = this.s.piece; if (p.layers.some((l) => filesOf(l).length)) void this.player.reopen(p).then((gone) => { this.set({ gone, changed: this.s.changed + 1 }); if (this.s.playing) this.player.changed({ ...p, layers: [] }, this.s.piece); }); }
 
   /* ---------- playing and recording ---------- */
-  loopRange(): [number, number] | null { const { loop, range, piece } = this.s; return loop ? range ?? [0, Math.max(1, barsOf(piece)) * BAR] : null; }
+  loopRange(): [number, number] | null { const { loop, range, piece } = this.s; return loop ? range ?? [0, Math.max(1, barsOf(piece)) * barOf(piece)] : null; }
   toggle() { if (this.s.playing) this.player.stop(); else this.player.play(); }
   toStart() { const l = this.loopRange(); this.player.seek(l && this.s.range ? l[0] : 0); this.set({}); }
   seek(t: number) { this.player.seek(t); this.set({}); }
   /** Repeats one part on its own ground, for working on it. */
   cycle(id = this.s.part) {
     const x = id === null ? null : this.holder(id)?.parts.find((q) => q.id === id); if (!x) return;
-    const range: [number, number] = [x.at, x.at + Math.min(x.len, x.loop > BAR ? x.loop : Math.min(x.len, BAR * 2))], same = this.s.loop && this.s.range?.[0] === range[0] && this.s.range[1] === range[1];
+    const range: [number, number] = [x.at, x.at + Math.min(x.len, x.loop > this.bar ? x.loop : this.bar * 2)], same = this.s.loop && this.s.range?.[0] === range[0] && this.s.range[1] === range[1];
     this.set(same ? { loop: false, range: null } : { loop: true, range }); if (!same) this.player.play(range[0]);
   }
   record() {
@@ -197,28 +324,28 @@ class Studio {
     this.target = l.id; this.pick(l.id, undefined, "play");
     this.player.arm();
     if (this.s.playing) { this.set({ rec: "on", say: w("Recording") }); return; }
-    const loop = this.loopRange(), at = loop ? loop[0] : Math.floor(this.player.spot / BAR) * BAR;
-    this.set({ rec: "count", say: w("Recording after four clicks") }); this.player.play(at, true);
+    const loop = this.loopRange(), at = loop ? loop[0] : Math.floor(this.player.spot / this.bar) * this.bar;
+    this.set({ rec: "count", say: w("Recording after one bar of clicks") }); this.player.play(at, true);
   }
   private target = 0;
   /** What was played becomes parts on the layer: added to what is there, or new where there was nothing. */
   private keep() {
     const got = this.player.caught ?? []; this.player.caught = null; this.set({ rec: "off" });
-    const l = this.s.piece.layers.find((x) => x.id === this.target); if (!l || !got.length) return;
+    const l = this.s.piece.layers.find((x) => x.id === this.target), B = this.bar; if (!l || !got.length) return;
     const at = this.player.spot, snap = this.s.tidy ? STEP : 1, notes = got.map((c: Caught) => ({ t: Math.max(0, Math.round(c.t / snap) * snap), d: Math.max(this.s.tidy ? STEP / 2 : 6, Math.round(c.d ?? Math.max(STEP, at - c.t))), p: c.p, v: c.v }));
     let parts = l.parts.map((x) => ({ ...x, notes: [...x.notes] })); const loose: Note[] = [], put = (x: Part, n: Note) => { const t = (n.t - x.at) % x.loop, i = x.notes.findIndex((o) => o.p === n.p && Math.abs(o.t - t) < STEP / 2), y = { ...n, t, d: Math.min(n.d, x.loop - t) }; if (i >= 0) x.notes[i] = y; else if (x.notes.length < MOST_NOTES) x.notes.push(y); };
-    for (const n of notes) { const x = parts.find((q) => n.t >= q.at && n.t < q.at + q.len); if (x) put(x, n); else if (n.t < MOST_BARS * BAR) loose.push(n); }
+    for (const n of notes) { const x = parts.find((q) => n.t >= q.at && n.t < q.at + q.len); if (x) put(x, n); else if (n.t < END) loose.push(n); }
     loose.sort((a, b) => a.t - b.t);
     let made: Part | null = null;
     while (loose.length) {
-      const a = Math.floor(loose[0].t / BAR); let b = a + 1; const x = part(a, 1), ground = { ...l, parts };
-      while (loose[0] && loose[0].t < (a + 8) * BAR && free(ground, a * BAR, (Math.floor(loose[0].t / BAR) + 1) * BAR)) { const n = loose.shift()!; b = Math.max(b, Math.floor(n.t / BAR) + 1); x.notes.push({ ...n, t: n.t - x.at }); }
+      const a = Math.floor(loose[0].t / B); let b = a + 1; const x = part(a, 1, 1, [], 0, B), ground = { ...l, parts };
+      while (loose[0] && loose[0].t < (a + 8) * B && free(ground, a * B, (Math.floor(loose[0].t / B) + 1) * B)) { const n = loose.shift()!; b = Math.max(b, Math.floor(n.t / B) + 1); x.notes.push({ ...n, t: n.t - x.at }); }
       if (!x.notes.length) { loose.shift(); continue; }
-      x.len = x.loop = (b - a) * BAR; x.notes = x.notes.slice(0, MOST_NOTES).map((n) => ({ ...n, d: Math.min(n.d, x.loop - n.t) })); parts = [...parts, x]; made ??= x;
+      x.len = x.loop = LOOPS.find((n) => n >= b - a)! * B; if (!free(ground, x.at, x.at + x.len)) x.len = (b - a) * B; x.notes = x.notes.slice(0, MOST_NOTES).map((n) => ({ ...n, d: Math.min(n.d, x.loop - n.t) })); parts = [...parts, x]; made ??= x;
     }
     parts.sort((a, b) => a.at - b.at);
-    this.edit(this.on(l.id, (q) => ({ ...q, parts })), "", { layer: l.id, part: made?.id ?? parts.find((x) => notes[0].t >= x.at && notes[0].t < x.at + x.len)?.id ?? null, open: true, tab: "notes", say: w(got.length === 1 ? "Recorded {n} note" : "Recorded {n} notes", { n: got.length }) });
-    this.player.spot = Math.floor(notes.reduce((m, n) => Math.min(m, n.t), Infinity) / BAR) * BAR;
+    this.edit(this.on(l.id, (q) => ({ ...q, parts })), "", { layer: l.id, part: made?.id ?? parts.find((x) => notes[0].t >= x.at && notes[0].t < x.at + x.len)?.id ?? null, many: [], mix: null, open: true, tab: "notes", say: w(got.length === 1 ? "Recorded {n} note" : "Recorded {n} notes", { n: got.length }) });
+    this.player.spot = Math.floor(notes.reduce((m, n) => Math.min(m, n.t), Infinity) / B) * B;
   }
 
   /* ---------- opening the page ---------- */
@@ -230,9 +357,9 @@ class Studio {
     if (sent || broken) history.replaceState(history.state, "", location.pathname);
     const piece = draft ?? sent ?? own;
     if (piece && own && piece !== own) this.past.push(own);
-    this.s = { ...this.s, piece: piece ?? starter(0), layer: null, part: null, open: false, undo: this.past.length, redo: 0, range: null, loop: false, error: broken ? w("That link is broken or cut short, so it can't be opened. Ask for it again.") : null, busy: null, say: "", opened: this.s.opened + 1 };
+    this.s = { ...this.s, piece: piece ?? starter(0), layer: null, part: null, many: [], mix: null, open: false, undo: this.past.length, redo: 0, range: null, loop: false, error: broken ? w("That link is broken or cut short, so it can't be opened. Ask for it again.") : null, busy: null, say: "", opened: this.s.opened + 1 };
     this.set({}); this.reopen();
-    void tidy([this.s.piece, ...(own ? [own] : [])].flatMap((p) => p.layers.flatMap((l) => (l.song ? [l.song.file] : []))));
+    void tidy([this.s.piece, ...(own ? [own] : [])].flatMap((p) => p.layers.flatMap(filesOf)));
     return draft ? "back" : sent ? "link" : own ? "own" : "new";
   }
 }

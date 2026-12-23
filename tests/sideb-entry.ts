@@ -1,0 +1,10 @@
+// The parts of Side B that need no browser, gathered for tests/sideb.test.mjs.
+export * as model from "@/sideb/model";
+export * as recipe from "@/sideb/recipe";
+export * as tools from "@/sideb/tools";
+export * as starters from "@/sideb/starters";
+export * as fx from "@/sideb/sound/fx";
+export { midi } from "@/sideb/bounce";
+export { fromMidi } from "@/sideb/project";
+export { readMidi } from "@/sideb/engine/midi";
+export { unzip, zip } from "@/sideb/engine/zip";

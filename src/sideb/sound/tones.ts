@@ -1,19 +1,24 @@
-import { hz } from "../model";
+import { clamp, hz, type Patch } from "../model";
 import { drive, fall, filter, finish, make, mix, noise, ring, seeded, string, type Rand } from "./dsp";
+import { WAVES, turned } from "./dials";
 import { k } from "@/content/say";
 
 /*
   THE INSTRUMENTS
-  Two families. What is struck or plucked is worked out in full, note by note,
+  Three families. What is struck or plucked is worked out in full, note by note,
   and then only played back. What is held is built from oscillators, so it
-  lasts as long as the key does.
+  lasts as long as the key does. And one plays a sound from this device.
 */
-type Osc = { wave: OscillatorType | "organ" | "reed" | "hollow"; ratio?: number; cents?: number; level: number; pan?: number };
+type Osc = { wave: (typeof WAVES)[number]; ratio?: number; cents?: number; level: number; pan?: number };
 type Held = {
   osc: Osc[]; attack: number; decay: number; sustain: number; release: number;
   /** Where the filter rests, how far the note opens it, and how fast that closes. */
   cut: number; open?: number; close?: number; q?: number; follow?: number; steep?: boolean;
   shake?: { rate: number; cents: number; after: number }; breath?: number; mouth?: [number, number, number][];
+  /** Several slightly different copies of every wave, and how far apart they are, in cents. */
+  uni?: number; spread?: number;
+  /** A note that starts higher and falls into place, like a drum. */
+  drop?: { ratio: number; time: number };
 };
 type Struck = { make: (sr: number, midi: number, r: Rand) => Float32Array; release: number; soft: number };
 export type Tone = { id: string; name: string; group: string; low: number; high: number; home: number; gain: number; held?: Held; struck?: Struck };
@@ -53,6 +58,24 @@ const finger = (sr: number, m: number, r: Rand) => { const f = hz(m), x = string
 const musicbox = (sr: number, m: number) => { const f = hz(m); return finish(ring(sr, 2.6, [[f, 1, 2.4], [f * 2.001, 0.3, 1.4], [f * 3.93, 0.32, 0.7], [f * 6.8, 0.16, 0.32], [f * 10.1, 0.08, 0.16]]), sr, 0.7); };
 const marimba = (sr: number, m: number, r: Rand) => { const f = hz(m), d = Math.min(1.5, 0.95 * 2 ** (-(m - 60) / 20)), x = ring(sr, d * 1.1, [[f, 1, d], [f * 3.93, 0.3, d * 0.32], [f * 9.2, 0.12, d * 0.12]]); mix(x, fall(filter(noise(sr, 0.02, r), sr, "band", 1200), sr, 0.016), 0.2); return finish(x, sr, 0.8); };
 
+const vibes = (sr: number, m: number) => { const f = hz(m), x = ring(sr, 3.6, [[f, 1, 3.6], [f * 4, 0.26, 1], [f * 10.1, 0.08, 0.22]]); for (let i = 0; i < x.length; i++) x[i] *= 0.82 + 0.18 * Math.cos((2 * Math.PI * 5.2 * i) / sr); return finish(x, sr, 0.75); };
+const bells = (sr: number, m: number) => { const f = hz(m), x = make(sr, 4), w = (2 * Math.PI * f) / sr; for (let i = 0; i < x.length; i++) { const t = i / sr; x[i] = Math.sin(w * i + 2.6 * Math.exp(-t * 1.6) * Math.sin(w * 3.503 * i)) * Math.exp(-t * 1.5) + 0.3 * Math.sin(w * 2.005 * i) * Math.exp(-t * 2.4); } for (let i = 0, n = sr * 0.001; i < n; i++) x[i] *= i / n; return finish(x, sr, 0.65); };
+const kalimba = (sr: number, m: number, r: Rand) => { const f = hz(m), x = ring(sr, 1.7, [[f, 1, 1.5], [f * 2.02, 0.1, 0.5], [f * 5.42, 0.2, 0.16], [f * 9.1, 0.1, 0.06]]); mix(x, fall(filter(noise(sr, 0.02, r), sr, "band", 900), sr, 0.014), 0.35); return finish(x, sr, 0.75); };
+const clav = (sr: number, m: number, r: Rand) => { const x = string(sr, 1.8, hz(m), { soft: 1, pick: 0.06, hold: 1.1 + 90 / hz(m) }, r); filter(x, sr, "peak", 1500, 1.1, 6); filter(x, sr, "high", 120); return finish(drive(finish(x, sr, 0.9), 1.8), sr, 0.7); };
+const harp = (sr: number, m: number, r: Rand) => { const x = string(sr, 3.2, hz(m), { soft: 0.5, pick: 0.36, hold: 2.2 + 150 / hz(m) }, r); mix(x, ring(sr, 2.4, [[hz(m), 0.25, 2.2]])); filter(x, sr, "peak", 240, 1.2, 3); return finish(filter(x, sr, "low", 7000), sr, 0.8); };
+const pizz = (sr: number, m: number, r: Rand) => { const x = string(sr, 0.9, hz(m), { soft: 0.34, pick: 0.2, hold: 0.42 + 24 / hz(m) }, r); filter(x, sr, "peak", 320, 1.2, 4); return finish(filter(x, sr, "low", 3600), sr, 0.85); };
+/** Three strings to a note, hit with light hammers. They are never quite in tune, and that is the shimmer. */
+const santoor = (sr: number, m: number, r: Rand) => { const f = hz(m), x = make(sr, 2.8); for (const [d, l] of [[0.9984, 0.8], [1, 1], [1.0019, 0.8]] as const) { const y = string(sr, 2.8, f * d, { soft: 1, pick: 0.09, hold: 1.7 + 160 / f }, r); mix(x, finish(y, sr, 0.5), l); } mix(x, fall(filter(noise(sr, 0.012, r), sr, "band", 3200), sr, 0.01), 0.12); filter(x, sr, "high", 200); drive(finish(x, sr, 0.9), 1.6); return finish(x, sr, 0.75); };
+/** The thread under the string makes each partial bloom later than the one below it. */
+const tanpura = (sr: number, m: number) => {
+  const f = hz(m), x = make(sr, 5);
+  for (let n = 1; n <= 26 && n * f < sr * 0.42; n++) { const w = (2 * Math.PI * f * n * (1 + n * n * 0.000012)) / sr, late = 0.03 + n * 0.045, long = 2.6 / (1 + n * 0.05), level = (n === 1 ? 0.7 : 1) * n ** -0.62; for (let i = 0; i < x.length; i++) { const t = i / sr; x[i] += level * Math.sin(w * i) * (1 - Math.exp(-t / late)) * Math.exp(-t / long); } }
+  for (let i = 0, n = sr * 0.004; i < n; i++) x[i] *= i / n;
+  return finish(x, sr, 0.7);
+};
+const upright = (sr: number, m: number, r: Rand) => { const f = hz(m), x = string(sr, 1.9, f, { soft: 0.2, pick: 0.32, hold: 1.05 }, r); filter(x, sr, "low", 1100); finish(x, sr, 0.7); mix(x, ring(sr, 1.3, [[f, 0.7, 1.1], [f * 2, 0.2, 0.5]])); mix(x, fall(filter(noise(sr, 0.05, r), sr, "low", 500), sr, 0.04), 0.4); return finish(x, sr, 0.9); };
+
+/** Only ever add to the end of recipe.ts for new ones. The order here is only for the eye. */
 export const TONES: readonly Tone[] = [
   { id: "piano", name: k("Piano"), group: k("Keys"), low: 28, high: 96, home: 60, gain: 0.56, struck: { make: piano, release: 0.22, soft: 0.7 } },
   { id: "electric", name: k("Electric piano"), group: k("Keys"), low: 28, high: 96, home: 60, gain: 0.22, struck: { make: electric, release: 0.18, soft: 0.6 } },
@@ -60,22 +83,46 @@ export const TONES: readonly Tone[] = [
   { id: "musicbox", name: k("Music box"), group: k("Keys"), low: 48, high: 103, home: 72, gain: 0.46, struck: { make: musicbox, release: 0.6, soft: 0.5 } },
   { id: "marimba", name: k("Marimba"), group: k("Keys"), low: 40, high: 96, home: 60, gain: 0.57, struck: { make: marimba, release: 0.3, soft: 0.6 } },
 
+  { id: "clav", name: k("Clavinet"), group: k("Keys"), low: 36, high: 96, home: 60, gain: 0.6, struck: { make: clav, release: 0.07, soft: 0.5 } },
+  { id: "vibes", name: k("Vibraphone"), group: k("Keys"), low: 48, high: 96, home: 65, gain: 0.5, struck: { make: vibes, release: 0.5, soft: 0.5 } },
+  { id: "bells", name: k("Bells"), group: k("Keys"), low: 48, high: 100, home: 72, gain: 0.36, struck: { make: bells, release: 0.8, soft: 0.6 } },
+  { id: "kalimba", name: k("Kalimba"), group: k("Keys"), low: 48, high: 96, home: 67, gain: 0.55, struck: { make: kalimba, release: 0.5, soft: 0.5 } },
+  { id: "harmonium", name: k("Harmonium"), group: k("Keys"), low: 40, high: 90, home: 60, gain: 0.3, held: { osc: [{ wave: "reed", level: 0.5, cents: -4, pan: -0.2 }, { wave: "reed", level: 0.4, cents: 5, pan: 0.2 }, { wave: "reed", level: 0.22, ratio: 2, cents: 2 }], attack: 0.05, decay: 0.4, sustain: 0.92, release: 0.14, cut: 2900, follow: 0.3, breath: 0.006 } },
+
   { id: "finger", name: k("Bass guitar"), group: k("Bass"), low: 24, high: 60, home: 36, gain: 0.63, struck: { make: finger, release: 0.09, soft: 0.5 } },
   { id: "sub", name: k("Sub bass"), group: k("Bass"), low: 24, high: 60, home: 36, gain: 0.32, held: { osc: [{ wave: "sine", level: 0.8 }, { wave: "triangle", level: 0.35 }], attack: 0.008, decay: 0.3, sustain: 0.85, release: 0.09, cut: 900 } },
   { id: "acid", name: k("Synth bass"), group: k("Bass"), low: 24, high: 60, home: 36, gain: 0.6, held: { osc: [{ wave: "sawtooth", level: 0.5 }, { wave: "square", level: 0.3, ratio: 0.5 }], attack: 0.003, decay: 0.25, sustain: 0.6, release: 0.06, cut: 260, open: 2600, close: 0.16, q: 6, steep: true } },
+
+  { id: "upright", name: k("Double bass"), group: k("Bass"), low: 24, high: 60, home: 36, gain: 0.6, struck: { make: upright, release: 0.1, soft: 0.6 } },
+  { id: "bass808", name: k("808 bass"), group: k("Bass"), low: 24, high: 60, home: 33, gain: 0.5, held: { osc: [{ wave: "sine", level: 0.9 }, { wave: "triangle", level: 0.12, ratio: 2 }], attack: 0.002, decay: 2.2, sustain: 0.05, release: 0.12, cut: 1800, drop: { ratio: 2.6, time: 0.035 } } },
+  { id: "reese", name: k("Growling bass"), group: k("Bass"), low: 24, high: 60, home: 33, gain: 0.5, held: { osc: [{ wave: "sawtooth", level: 0.42, cents: -19 }, { wave: "sawtooth", level: 0.42, cents: 17 }, { wave: "sine", level: 0.5, ratio: 0.5 }], attack: 0.01, decay: 0.4, sustain: 0.9, release: 0.1, cut: 520, q: 1.4, steep: true } },
 
   { id: "nylon", name: k("Guitar"), group: k("Strings"), low: 40, high: 88, home: 60, gain: 0.7, struck: { make: nylon, release: 0.12, soft: 0.55 } },
   { id: "steel", name: k("Steel guitar"), group: k("Strings"), low: 40, high: 88, home: 60, gain: 0.95, struck: { make: steel, release: 0.12, soft: 0.6 } },
   { id: "sitar", name: k("Sitar"), group: k("Strings"), low: 43, high: 86, home: 60, gain: 0.74, struck: { make: sitar, release: 0.35, soft: 0.7 } },
   { id: "strings", name: k("String section"), group: k("Strings"), low: 36, high: 96, home: 60, gain: 0.44, held: { osc: [{ wave: "sawtooth", level: 0.4, cents: -9, pan: -0.7 }, { wave: "sawtooth", level: 0.4, cents: 8, pan: 0.7 }, { wave: "sawtooth", level: 0.35, cents: 2 }], attack: 0.13, decay: 0.5, sustain: 0.85, release: 0.4, cut: 2600, follow: 0.4, shake: { rate: 5.2, cents: 7, after: 0.25 } } },
 
+  { id: "violin", name: k("Violin"), group: k("Strings"), low: 55, high: 100, home: 72, gain: 0.3, held: { osc: [{ wave: "sawtooth", level: 0.6 }], attack: 0.07, decay: 0.4, sustain: 0.88, release: 0.16, cut: 3400, follow: 0.35, breath: 0.01, shake: { rate: 5.7, cents: 15, after: 0.25 } } },
+  { id: "pizz", name: k("Plucked strings"), group: k("Strings"), low: 36, high: 96, home: 60, gain: 0.8, struck: { make: pizz, release: 0.15, soft: 0.5 } },
+  { id: "harp", name: k("Harp"), group: k("Strings"), low: 36, high: 100, home: 64, gain: 0.7, struck: { make: harp, release: 0.7, soft: 0.5 } },
+  { id: "santoor", name: k("Santoor"), group: k("Strings"), low: 48, high: 98, home: 67, gain: 0.7, struck: { make: santoor, release: 0.8, soft: 0.5 } },
+  { id: "tanpura", name: k("Tanpura"), group: k("Strings"), low: 36, high: 72, home: 48, gain: 0.4, struck: { make: tanpura, release: 1.2, soft: 0.3 } },
+
+  { id: "synth", name: k("Your own synth"), group: k("Synths"), low: 24, high: 100, home: 60, gain: 0.42, held: { osc: [{ wave: "sawtooth", level: 0.5 }, { wave: "square", level: 0.15, ratio: 0.5 }], attack: 0.006, decay: 0.4, sustain: 0.75, release: 0.16, cut: 3200, q: 0.8, follow: 0.4, spread: 15 } },
+  { id: "supersaw", name: k("Super saw"), group: k("Synths"), low: 36, high: 96, home: 60, gain: 0.4, held: { osc: [{ wave: "sawtooth", level: 0.6 }], uni: 7, spread: 26, attack: 0.012, decay: 0.5, sustain: 0.85, release: 0.3, cut: 7500 } },
+  { id: "pluck", name: k("Synth pluck"), group: k("Synths"), low: 36, high: 96, home: 64, gain: 0.55, held: { osc: [{ wave: "sawtooth", level: 0.42, cents: -7, pan: -0.4 }, { wave: "sawtooth", level: 0.42, cents: 7, pan: 0.4 }], attack: 0.002, decay: 0.45, sustain: 0, release: 0.25, cut: 500, open: 5200, close: 0.22, q: 1.6, follow: 0.5 } },
   { id: "pad", name: k("Soft pad"), group: k("Synths"), low: 36, high: 90, home: 60, gain: 0.36, held: { osc: [{ wave: "sawtooth", level: 0.4, cents: -11, pan: -0.8 }, { wave: "sawtooth", level: 0.4, cents: 11, pan: 0.8 }, { wave: "triangle", level: 0.5, ratio: 0.5 }], attack: 0.35, decay: 1, sustain: 0.85, release: 0.8, cut: 800, open: 700, close: 1.4, follow: 0.5 } },
   { id: "lead", name: k("Synth lead"), group: k("Synths"), low: 40, high: 96, home: 67, gain: 0.37, held: { osc: [{ wave: "sawtooth", level: 0.42, cents: -5, pan: -0.25 }, { wave: "sawtooth", level: 0.42, cents: 5, pan: 0.25 }, { wave: "square", level: 0.25, ratio: 0.5 }], attack: 0.006, decay: 0.35, sustain: 0.7, release: 0.16, cut: 1500, open: 3200, close: 0.3, q: 2.2, follow: 0.6, shake: { rate: 5.6, cents: 9, after: 0.3 } } },
   { id: "game", name: k("Game console"), group: k("Synths"), low: 40, high: 100, home: 67, gain: 0.23, held: { osc: [{ wave: "square", level: 0.6 }], attack: 0.002, decay: 0.2, sustain: 0.6, release: 0.03, cut: 9000, shake: { rate: 6, cents: 10, after: 0.2 } } },
 
   { id: "flute", name: k("Bamboo flute"), group: k("Winds and voices"), low: 55, high: 98, home: 72, gain: 0.17, held: { osc: [{ wave: "hollow", level: 0.8 }], attack: 0.06, decay: 0.3, sustain: 0.85, release: 0.12, cut: 4200, breath: 0.09, shake: { rate: 5, cents: 14, after: 0.3 } } },
   { id: "brass", name: k("Synth brass"), group: k("Winds and voices"), low: 40, high: 90, home: 60, gain: 0.44, held: { osc: [{ wave: "sawtooth", level: 0.45, cents: -6, pan: -0.4 }, { wave: "sawtooth", level: 0.45, cents: 6, pan: 0.4 }], attack: 0.02, decay: 0.3, sustain: 0.75, release: 0.12, cut: 700, open: 3000, close: 0.35, q: 1.1, follow: 0.5 } },
+  { id: "trumpet", name: k("Trumpet"), group: k("Winds and voices"), low: 52, high: 94, home: 70, gain: 0.4, held: { osc: [{ wave: "sawtooth", level: 0.6 }], attack: 0.035, decay: 0.3, sustain: 0.85, release: 0.09, cut: 1300, open: 2600, close: 0.5, q: 1, follow: 0.6, breath: 0.006, shake: { rate: 5.4, cents: 11, after: 0.4 } } },
+  { id: "clarinet", name: k("Clarinet"), group: k("Winds and voices"), low: 50, high: 94, home: 67, gain: 0.3, held: { osc: [{ wave: "square", level: 0.55 }], attack: 0.04, decay: 0.3, sustain: 0.9, release: 0.1, cut: 1500, follow: 0.5, breath: 0.01, shake: { rate: 5, cents: 6, after: 0.4 } } },
+  { id: "shehnai", name: k("Shehnai"), group: k("Winds and voices"), low: 55, high: 94, home: 70, gain: 0.7, held: { osc: [{ wave: "reed", level: 0.6 }, { wave: "sawtooth", level: 0.16, cents: 3 }], attack: 0.05, decay: 0.3, sustain: 0.92, release: 0.12, cut: 8000, breath: 0.01, mouth: [[1050, 1, 3], [1900, 0.9, 4], [3300, 0.45, 6]], shake: { rate: 5.8, cents: 20, after: 0.18 } } },
   { id: "voices", name: k("Voices"), group: k("Winds and voices"), low: 43, high: 84, home: 60, gain: 1.25, held: { osc: [{ wave: "reed", level: 0.5, cents: -8, pan: -0.5 }, { wave: "reed", level: 0.5, cents: 8, pan: 0.5 }], attack: 0.12, decay: 0.4, sustain: 0.9, release: 0.35, cut: 5000, breath: 0.012, mouth: [[720, 1, 7], [1130, 0.6, 9], [2500, 0.22, 10]], shake: { rate: 5.4, cents: 12, after: 0.35 } } },
+
+  { id: "own", name: k("Your own sound"), group: k("From your device"), low: 24, high: 108, home: 60, gain: 0.7 },
 ];
 export const toneOf = (id: string) => TONES.find((t) => t.id === id) ?? TONES[0];
 
@@ -103,28 +150,57 @@ function wave(ctx: BaseAudioContext, name: "organ" | "reed" | "hollow") {
 }
 const air = (ctx: BaseAudioContext) => { let b = hiss.get(ctx); if (!b) { const x = noise(ctx.sampleRate, 2, seeded(3)); b = new AudioBuffer({ length: x.length, numberOfChannels: 1, sampleRate: ctx.sampleRate }); b.copyToChannel(x as Float32Array<ArrayBuffer>, 0); hiss.set(ctx, b); } return b; };
 
+/** What the dials make of a held sound. */
+const shaped = new WeakMap<Patch, Held>();
+function shape(t: Tone, p?: Patch): Held {
+  const h = t.held!; if (!p) return h;
+  let x = shaped.get(p);
+  if (!x) {
+    const g = (id: string) => turned(p, id), vib = g("vib"), rate = g("rate");
+    x = { ...h, attack: g("attack") ?? h.attack, decay: g("decay") ?? h.decay, sustain: g("sustain") ?? h.sustain, release: g("release") ?? h.release, cut: g("cut") ?? h.cut, q: g("res") ?? h.q, open: g("env") ?? h.open, close: g("envd") ?? h.close, uni: g("uni") ?? h.uni, spread: g("spread") ?? h.spread };
+    if (vib !== undefined || rate !== undefined) x.shake = { rate: rate ?? h.shake?.rate ?? 5.5, cents: vib ?? h.shake?.cents ?? 0, after: h.shake?.after ?? 0.15 };
+    if (t.id === "synth") {
+      x.osc = [{ wave: WAVES[g("w1") ?? 2], level: 0.5 }, { wave: WAVES[g("w2") ?? 3], level: 0.5 * (g("l2") ?? 0.3), ratio: 2 ** ((g("p2") ?? -12) / 12) }, { wave: "sine" as const, level: 0.7 * (g("sub") ?? 0), ratio: 0.5 }].filter((o) => o.level > 0.001);
+      x.breath = g("air") ?? 0; x.steep = x.cut < 6000;
+    }
+    shaped.set(p, x);
+  }
+  return x;
+}
+/** Whether its voices already stand apart, left and right. */
+export const isWide = (t: Tone, p?: Patch) => { const h = t.held && shape(t, p); return !!h && (Math.round(h.uni ?? 1) > 1 || h.osc.some((o) => o.pan)); };
+export type Sample = { buffer: AudioBuffer; from: number; to: number; key: number; loop: boolean; gain: number };
+type How = { patch?: Patch; /** The key the sound slides in from. */ last?: number | null; own?: Sample | null; gone?: () => void };
+
 /** Starts a note at time t. With no length it sounds until `off`. */
-export function play(ctx: BaseAudioContext, tone: Tone, midi: number, vel: number, t: number, len: number | null, to: AudioNode, gone?: () => void): Voice {
-  const v = vel / 127, level = tone.gain * (0.25 + 0.75 * v ** 1.4), amp = ctx.createGain(), nodes: AudioNode[] = [amp], srcs: AudioScheduledSourceNode[] = [];
+export function play(ctx: BaseAudioContext, tone: Tone, key: number, vel: number, t: number, len: number | null, to: AudioNode, how: How = {}): Voice {
+  const { patch } = how, v = vel / 127, level = tone.gain * (0.25 + 0.75 * v ** 1.4), amp = ctx.createGain(), nodes: AudioNode[] = [amp], srcs: AudioScheduledSourceNode[] = [];
+  const tune = turned(patch, "tune") ?? 0, fine = (turned(patch, "fine") ?? 0) / 100, midi = clamp(key + tune, 12, 120), glide = turned(patch, "glide") ?? 0, slides = glide > 0.004 && typeof how.last === "number" && how.last !== key, far = slides ? 2 ** ((how.last! - key) / 12) : 1;
+  /** Goes from the last note to this one. */
+  const reach = (p: AudioParam, x: number) => { if (!slides) { p.value = x; return; } p.setValueAtTime(x * far, t); p.exponentialRampToValueAtTime(x, t + glide); };
   amp.connect(to);
   let ended = false;
-  const over = () => { if (ended) return; ended = true; nodes.forEach((n) => n.disconnect()); gone?.(); };
+  const over = () => { if (ended) return; ended = true; nodes.forEach((n) => n.disconnect()); how.gone?.(); };
   const voice = { start: t, end: Infinity } as Voice;
   const stop = (at: number) => { voice.end = at; srcs.forEach((s) => { try { s.stop(at); } catch { /* it has stopped */ } }); };
 
-  if (tone.struck) {
-    const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), { release, soft } = tone.struck;
-    s.buffer = struck(tone, midi, ctx.sampleRate);
-    lp.type = "lowpass"; lp.Q.value = 0.5; lp.frequency.value = Math.min(ctx.sampleRate / 2.1, hz(midi) * 3 + 18000 * (1 - soft * (1 - v)) ** 3);
-    amp.gain.value = level; s.connect(lp).connect(amp); s.start(t); srcs.push(s); nodes.push(lp); s.onended = over;
-    voice.end = t + s.buffer.duration;
-    const off = (at: number, r = release) => { if (at >= voice.end) return; amp.gain.setTargetAtTime(0, at, r / 4); stop(Math.min(voice.end, at + r * 1.8)); };
-    voice.off = (at) => off(Math.max(at, t + 0.02)); voice.kill = (at) => { amp.gain.cancelScheduledValues(at); off(at, 0.02); };
+  if (!tone.held) {
+    const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), { own } = how, top = ctx.sampleRate / 2.1;
+    if (!tone.struck && !own) { over(); voice.end = t; voice.off = voice.kill = () => {}; return voice; }
+    const base = clamp(midi, 21, 108), soft = tone.struck?.soft ?? 0.3, release = turned(patch, "release") ?? tone.struck?.release ?? 0.08, attack = turned(patch, "attack") ?? 0, cut = turned(patch, "cut"), rate = own ? 2 ** ((midi - own.key + fine) / 12) : 2 ** ((midi - base + fine) / 12), full = own ? level * own.gain : level;
+    s.buffer = own ? own.buffer : struck(tone, base, ctx.sampleRate); reach(s.playbackRate, rate);
+    lp.type = "lowpass"; lp.Q.value = turned(patch, "res") ?? 0.5; lp.frequency.value = Math.min(top, own ? 18000 : hz(midi) * 3 + 18000 * (1 - soft * (1 - v)) ** 3, cut ?? top);
+    s.connect(lp).connect(amp); srcs.push(s); nodes.push(lp); s.onended = over;
+    if (attack > 0.002) { amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(full, t + attack); } else amp.gain.value = full;
+    if (own?.loop) { s.loop = true; s.loopStart = own.from; s.loopEnd = own.to; s.start(t, own.from); } else if (own) { s.start(t, own.from); voice.end = t + (own.to - own.from) / rate; } else { s.start(t); voice.end = t + s.buffer.duration / rate; }
+    if (own && !own.loop) { const e = voice.end, f = Math.min(0.006, (e - t) / 2); amp.gain.setTargetAtTime(0, e - f, f / 3); s.stop(e + 0.004); }
+    const off = (at: number, r = release) => { if (at >= voice.end) return; if (attack > 0.002 && at < t + attack) { amp.gain.cancelScheduledValues(at); amp.gain.setValueAtTime((full * (at - t)) / attack, at); } amp.gain.setTargetAtTime(0, at, r / 4); stop(Math.min(voice.end, at + r * 1.8)); };
+    voice.off = (at) => off(Math.max(at, t + 0.02)); voice.kill = (at) => { if (at >= voice.end) return; amp.gain.cancelScheduledValues(at); off(at, 0.02); };
     if (len !== null) off(t + Math.max(len, 0.03));
     return voice;
   }
 
-  const h = tone.held!, f = hz(midi), lp = ctx.createBiquadFilter(), rest = Math.min(16000, h.cut * (f / 261.6) ** (h.follow ?? 0.25)), wide = h.osc.some((o) => o.pan);
+  const h = shape(tone, patch), f = hz(midi + fine), lp = ctx.createBiquadFilter(), rest = Math.min(16000, h.cut * (f / 261.6) ** (h.follow ?? 0.25)), uni = Math.round(h.uni ?? 1), wide = uni > 1 || h.osc.some((o) => o.pan);
   lp.type = "lowpass"; lp.Q.value = h.q ?? 0.5; nodes.push(lp);
   if (h.open) { lp.frequency.setValueAtTime(Math.min(18000, rest + h.open * (0.3 + 0.7 * v)), t); lp.frequency.setTargetAtTime(rest, t + 0.004, (h.close ?? 0.3) / 2.2); } else lp.frequency.value = rest;
   let last: AudioNode = lp;
@@ -133,12 +209,14 @@ export function play(ctx: BaseAudioContext, tone: Tone, midi: number, vel: numbe
   last.connect(amp);
 
   let bend: GainNode | null = null;
-  if (h.shake) { const l = ctx.createOscillator(); bend = ctx.createGain(); l.frequency.value = h.shake.rate; bend.gain.setValueAtTime(0, t); bend.gain.setTargetAtTime(h.shake.cents, t + h.shake.after, 0.2); l.connect(bend); l.start(t); srcs.push(l); nodes.push(bend); }
-  for (const o of h.osc) {
-    const s = ctx.createOscillator(), g = ctx.createGain();
+  if (h.shake?.cents) { const l = ctx.createOscillator(); bend = ctx.createGain(); l.frequency.value = h.shake.rate; bend.gain.setValueAtTime(0, t); bend.gain.setTargetAtTime(h.shake.cents, t + h.shake.after, 0.2); l.connect(bend); l.start(t); srcs.push(l); nodes.push(bend); }
+  for (const o of h.osc) for (let u = 0; u < uni; u++) {
+    const s = ctx.createOscillator(), g = ctx.createGain(), side = uni > 1 ? (u / (uni - 1)) * 2 - 1 : 0, x = f * (o.ratio ?? 1);
     if (o.wave === "organ" || o.wave === "reed" || o.wave === "hollow") s.setPeriodicWave(wave(ctx, o.wave)); else s.type = o.wave;
-    s.frequency.value = f * (o.ratio ?? 1); s.detune.value = o.cents ?? 0; g.gain.value = o.level; bend?.connect(s.detune); s.connect(g); nodes.push(g);
-    if (wide) { const p = ctx.createStereoPanner(); p.pan.value = o.pan ?? 0; g.connect(p).connect(lp); nodes.push(p); } else g.connect(lp);
+    if (h.drop) { s.frequency.setValueAtTime(x * h.drop.ratio, t); s.frequency.setTargetAtTime(x, t, h.drop.time); } else reach(s.frequency, x);
+    // The copies stand apart unevenly, or they would beat together.
+    s.detune.value = (o.cents ?? 0) + Math.sign(side) * Math.abs(side) ** 1.3 * (h.spread ?? 15); g.gain.value = o.level / uni ** 0.62; bend?.connect(s.detune); s.connect(g); nodes.push(g);
+    if (wide) { const p = ctx.createStereoPanner(); p.pan.value = clamp((o.pan ?? 0) + side * 0.75, -1, 1); g.connect(p).connect(lp); nodes.push(p); } else g.connect(lp);
     s.start(t); srcs.push(s);
   }
   if (h.breath) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = air(ctx); s.loop = true; b.type = "bandpass"; b.frequency.value = Math.min(9000, f * 2.4); b.Q.value = 1.4; g.gain.setValueAtTime(h.breath * 3, t); g.gain.setTargetAtTime(h.breath, t + 0.03, 0.05); s.connect(b).connect(g).connect(lp); s.start(t, (midi * 0.017) % 1); srcs.push(s); nodes.push(b, g); }

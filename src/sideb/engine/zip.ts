@@ -18,3 +18,16 @@ export function zip(files: { name: string; data: Uint8Array<ArrayBuffer> }[]) {
   end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, at, true);
   return new Blob([...parts, ...list, new Uint8Array(end.buffer)], { type: "application/zip" });
 }
+/** Opens a zip made by the function above. Whatever isn't in order is left out. */
+export function unzip(b: Uint8Array<ArrayBuffer>) {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), out = new Map<string, Uint8Array<ArrayBuffer>>();
+  let e = b.length - 22; while (e >= 0 && e > b.length - 66000 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0 || v.getUint32(e, true) !== 0x06054b50) return out;
+  let at = v.getUint32(e + 16, true);
+  for (let i = v.getUint16(e + 10, true); i > 0 && at + 46 <= e && v.getUint32(at, true) === 0x02014b50; i--) {
+    const plain = v.getUint16(at + 10, true) === 0, size = v.getUint32(at + 20, true), n = v.getUint16(at + 28, true), head = v.getUint32(at + 42, true), name = new TextDecoder().decode(b.subarray(at + 46, at + 46 + n));
+    if (plain && head + 30 <= b.length && v.getUint32(head, true) === 0x04034b50) { const from = head + 30 + v.getUint16(head + 26, true) + v.getUint16(head + 28, true); if (from + size <= b.length) out.set(name, b.slice(from, from + size)); }
+    at += 46 + n + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+  }
+  return out;
+}
