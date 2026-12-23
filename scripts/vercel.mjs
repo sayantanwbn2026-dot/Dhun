@@ -37,7 +37,9 @@ if (process.env.VERCEL) {
   writeFileSync(`${out}/config.json`, JSON.stringify({
     version: 3,
     routes: [
-      { src: "/assets/(.*)", headers: { "cache-control": "public, max-age=31536000, immutable" }, continue: true },
+      // The song splitter's workers are made of these files, on a page that is cut off from other sites. The headers are the ones server.mjs gives.
+      { src: "/(assets|split)/(.*)", headers: { "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "same-origin" }, continue: true },
+      { src: "/(assets/.*|split/net-.*)", headers: { "cache-control": "public, max-age=31536000, immutable" }, continue: true },
       { src: "/(.*)", headers: { "x-content-type-options": "nosniff" }, continue: true },
       { handle: "filesystem" },
       { src: "/(.*)", dest: "/__shop" },

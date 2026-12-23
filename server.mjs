@@ -30,8 +30,12 @@ const IP_HEADER = process.env.IP_HEADER?.toLowerCase();
 /** The payment company's domains, for example { script: "https://js.example.com", frame: "https://js.example.com", connect: "https://api.example.com" }. */
 const CSP_PAYMENT = { script: "", frame: "", connect: "" };
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon" };
-const packs = (type) => /text|json|javascript|svg/.test(type);
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon" };
+const packs = (type) => /text|json|javascript|svg|wasm/.test(type);
+/* The song splitter shares memory between its workers. A browser allows that on a page that is cut off from other sites, and asks the same of the files its workers are made of. */
+const ALONE = { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" }, PART = { "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "same-origin" };
+/* These pages listen, once someone lets them. No other page may ask. */
+const LISTENS = ["/studio", "/guitar", "/tuner"];
 
 const inline = (html) => [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`).join(" ");
 /* /admin shows the site as it will look in a frame. Only /preview can be framed, and only by this site. */
@@ -43,19 +47,22 @@ const guard = (path) => ({
   "x-content-type-options": "nosniff", "x-frame-options": path === "/preview" ? "SAMEORIGIN" : "DENY",
   // The key to an order is in its address, so that address is never passed on.
   "referrer-policy": /^\/(order|desk|checkout|account|welcome|sign-in|api|admin|preview)/.test(path) ? "no-referrer" : "strict-origin-when-cross-origin",
-  "permissions-policy": `camera=(), geolocation=(), microphone=(${path === "/side-b" || path === "/guitar" ? "self" : ""}), payment=(self${CSP_PAYMENT.frame ? ` "${CSP_PAYMENT.frame}"` : ""})`,
+  "permissions-policy": `camera=(), geolocation=(), microphone=(${LISTENS.includes(path) ? "self" : ""}), payment=(self${CSP_PAYMENT.frame ? ` "${CSP_PAYMENT.frame}"` : ""})`,
+  ...(path === "/splitter" ? ALONE : /^\/(assets|split)\//.test(path) ? PART : {}),
   ...(SECURE ? { "strict-transport-security": "max-age=31536000; includeSubDomains" } : {}),
 });
 
 /* Built files never change while this runs, so they are read and packed once. Only listed files can be asked for. On Vercel its CDN has them, so there may be none here. */
+const pack = (f, quality) => { f.br = brotliCompressSync(f.body, { params: { [constants.BROTLI_PARAM_QUALITY]: quality } }); f.gz = gzipSync(f.body); f.big = false; };
 const files = new Map(), client = join(root, "client");
 if (existsSync(client)) (function walk(dir) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) { walk(full); continue; }
     const at = `/${relative(client, full).split(sep).join("/")}`, type = TYPES[extname(name)] ?? "application/octet-stream", body = readFileSync(full);
-    const f = { type, body, csp: type.startsWith("text/html") ? policy(body.toString(), at) : null, etag: `"${createHash("sha256").update(body).digest("base64url").slice(0, 20)}"`, cache: at.startsWith("/assets/") ? "public, max-age=31536000, immutable" : type.startsWith("text/html") ? "public, max-age=0, s-maxage=300, stale-while-revalidate=86400" : "public, max-age=3600" };
-    if (packs(type)) { f.br = brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }); f.gz = gzipSync(body); }
+    const f = { type, body, csp: type.startsWith("text/html") ? policy(body.toString(), at) : null, etag: `"${createHash("sha256").update(body).digest("base64url").slice(0, 20)}"`, cache: /^\/assets\/|^\/split\/net-/.test(at) ? "public, max-age=31536000, immutable" : type.startsWith("text/html") ? "public, max-age=0, s-maxage=300, stale-while-revalidate=86400" : "public, max-age=3600" };
+    // A big one is packed when someone first asks for it, so starting stays quick.
+    if (packs(type)) { if (body.length < 1e6) pack(f, 9); else f.big = true; }
     files.set(at.endsWith("/index.html") ? at.slice(0, -11) || "/" : at, f);
   }
 })(client);
@@ -71,6 +78,7 @@ export default async function handle(req, res) {
       Object.assign(heads, { "content-type": f.type, "cache-control": f.cache, etag: f.etag, vary: "accept-encoding" });
       if (f.csp) heads["content-security-policy"] = f.csp;
       if (req.headers["if-none-match"] === f.etag) { res.writeHead(304, heads).end(); return; }
+      if (how && f.big) pack(f, 5);
       const body = how === "br" && f.br ? f.br : how && f.gz ? f.gz : f.body;
       if (body !== f.body) heads["content-encoding"] = how;
       res.writeHead(200, { ...heads, "content-length": body.length }).end(req.method === "HEAD" ? undefined : body);

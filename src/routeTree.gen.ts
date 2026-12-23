@@ -30,6 +30,7 @@ import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SideBRouteImport } from './routes/side-b'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SplitterRouteImport } from './routes/splitter'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiBeatsRouteImport } from './routes/api/beats'
@@ -165,6 +166,11 @@ const SignInRoute = SignInRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SplitterRoute = SplitterRouteImport.update({
+  id: '/splitter',
+  path: '/splitter',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/side-b': typeof SideBRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/splitter': typeof SplitterRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/api/beats': typeof ApiBeatsRoute
@@ -399,6 +406,7 @@ export interface FileRoutesByTo {
   '/side-b': typeof SideBRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/splitter': typeof SplitterRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/api/beats': typeof ApiBeatsRoute
@@ -454,6 +462,7 @@ export interface FileRoutesById {
   '/side-b': typeof SideBRoute
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/splitter': typeof SplitterRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/api/beats': typeof ApiBeatsRoute
@@ -510,6 +519,7 @@ export interface FileRouteTypes {
     | '/side-b'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/splitter'
     | '/terms'
     | '/welcome'
     | '/api/beats'
@@ -564,6 +574,7 @@ export interface FileRouteTypes {
     | '/side-b'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/splitter'
     | '/terms'
     | '/welcome'
     | '/api/beats'
@@ -618,6 +629,7 @@ export interface FileRouteTypes {
     | '/side-b'
     | '/sign-in'
     | '/sitemap.xml'
+    | '/splitter'
     | '/terms'
     | '/welcome'
     | '/api/beats'
@@ -673,6 +685,7 @@ export interface RootRouteChildren {
   SideBRoute: typeof SideBRoute
   SignInRoute: typeof SignInRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SplitterRoute: typeof SplitterRoute
   TermsRoute: typeof TermsRoute
   WelcomeRoute: typeof WelcomeRoute
   ApiBeatsRoute: typeof ApiBeatsRoute
@@ -853,6 +866,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/splitter': {
+      id: '/splitter'
+      path: '/splitter'
+      fullPath: '/splitter'
+      preLoaderRoute: typeof SplitterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -1097,6 +1117,7 @@ const rootRouteChildren: RootRouteChildren = {
   SideBRoute: SideBRoute,
   SignInRoute: SignInRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SplitterRoute: SplitterRoute,
   TermsRoute: TermsRoute,
   WelcomeRoute: WelcomeRoute,
   ApiBeatsRoute: ApiBeatsRoute,
