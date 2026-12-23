@@ -50,7 +50,7 @@
 .st-tempo label:focus-within { box-shadow: inset 0 -2px 0 var(--signal); }
 
 /* ---------- top: the piece on the left, the player in the middle, taking it away on the right ---------- */
-.st-head { grid-area: head; position: relative; z-index: 9; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.75rem; padding: 0 0.375rem 0 var(--pad); background: var(--p1); }
+.st-head { grid-area: head; position: relative; z-index: 9; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: 0.75rem; padding: 0 0.375rem 0 var(--pad); background: var(--p1); }
 .st-left, .st-right, .st-group, .st-name { display: flex; align-items: center; min-width: 0; } .st-left { gap: 0.625rem; } .st-right { justify-self: end; gap: 0.375rem; } .st-head { --ctl: 1.625rem; }
 .st-head .bar-logo { flex: none; margin: 0; font-size: 1.1875rem; }
 /* The menus: File, Edit, View, what only this studio has, and Help. */

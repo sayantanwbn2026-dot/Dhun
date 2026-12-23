@@ -201,7 +201,7 @@ export const PAGE_FIELDS: Fields = {
 const PAGE_BLANK: PageCard = { name: "New page", kind: "page", title: "", text: "", image: "", find: true, card: { title: "", text: "", image: "", note: "" }, bar: true, end: true, buy: false };
 export const SLUG = /^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$/;
 /** Addresses the site already uses for something else. */
-export const TAKEN = [...FIXED, "account", "admin", "api", "assets", "checkout", "desk", "favicon", "index", "media", "order", "preview", "sign-in", "welcome", "robots", "sitemap"];
+export const TAKEN = [...FIXED, "account", "admin", "api", "assets", "checkout", "desk", "favicon", "guitar", "index", "media", "order", "preview", "sign-in", "welcome", "robots", "sitemap"];
 export const MOST_BLOCKS = 60;
 
 function cleanBlock(v: unknown, seen: Set<string>, names: Set<string>, start?: Block): Block | null {

@@ -73,7 +73,7 @@ test("the owner's editor", { skip: built ? false : "run npm run build first" }, 
     assert.equal((await site("/night-drive")).status, 404);
     await put("page:night-drive", { name: "Night Drive", kind: "project", blocks: [text("a1", "The idea", "**Bold**, [inside](/premium), [bad](javascript:alert(1)) <img src=x onerror=alert(1)>")] });
     const p = await site("/night-drive"); assert.equal(p.status, 200); assert.match(p.text, /<strong>Bold<\/strong>/); assert.match(p.text, /href="\/premium"/); assert.doesNotMatch(p.text, /<img src=x|href="javascript/);
-    for (const [id, why] of [["page:checkout", "taken"], ["page:admin", "taken"], ["page:../desk", "shape"], ["users", "shape"]]) assert.equal((await say({ do: "save", id, body: { name: "X" }, rev: 0 })).body.error, why, id);
+    for (const [id, why] of [["page:checkout", "taken"], ["page:admin", "taken"], ["page:guitar", "taken"], ["page:../desk", "shape"], ["users", "shape"]]) assert.equal((await say({ do: "save", id, body: { name: "X" }, rev: 0 })).body.error, why, id);
     assert.equal((await say({ do: "move", from: "night-drive", to: "premium" })).body.error, "taken"); assert.equal((await say({ do: "move", from: "home", to: "start" })).body.error, "taken");
     assert.equal((await say({ do: "move", from: "night-drive", to: "long-drive" })).status, 200); assert.deepEqual([(await site("/night-drive")).status, (await site("/long-drive")).status], [404, 200]);
     assert.equal((await say({ do: "remove", id: "page:long-drive" })).status, 200); assert.equal((await site("/long-drive")).status, 404); assert.equal((await say({ do: "remove", id: "page:premium" })).body.error, "fixed");
