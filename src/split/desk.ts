@@ -73,7 +73,7 @@ class Desk {
       else if (t.is === "wrong") this.stuck(t.why);
       else if (t.id !== this.id) return;
       else if (t.is === "part") { t.peaks.forEach((v, p) => this.peaks[p]?.set(v.subarray(0, this.peaks[p].length - t.first), t.first)); for (const v of t.peaks) for (const x of v) if (x > this.tallest) this.tallest = x; const pace = STEP / RATE / (t.ms / 1000), done = this.s.done + 1; this.set({ net: null, done, drawn: this.s.drawn + 1, pace: this.s.pace ? this.s.pace * 0.7 + pace * 0.3 : pace }); }
-      else { this.weigh(); void this.awake(false); void this.save(); }
+      else { m.terminate(); this.maker = null; /* It holds two gigabytes. The next song starts it again from what the browser kept. */ this.weigh(); void this.awake(false); void this.save(); }
     };
     return m;
   }
