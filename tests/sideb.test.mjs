@@ -6,7 +6,7 @@ import { build } from "vite";
 
 const src = fileURLToPath(new URL("../src", import.meta.url));
 const made = await build({ configFile: false, logLevel: "error", resolve: { alias: { "@": src } }, publicDir: false, ssr: { noExternal: true }, build: { ssr: fileURLToPath(new URL("./sideb-entry.ts", import.meta.url)), write: false, minify: false } });
-const { model, recipe, tools, starters, fx, midi, fromMidi, readMidi, zip, unzip } = await import(`data:text/javascript;base64,${Buffer.from((Array.isArray(made) ? made[0] : made).output[0].code).toString("base64")}`);
+const { model, recipe, tools, starters, make, fx, midi, fromMidi, readMidi, zip, unzip } = await import(`data:text/javascript;base64,${Buffer.from((Array.isArray(made) ? made[0] : made).output[0].code).toString("base64")}`);
 /** Without the numbers things are given while a piece is open, and with notes in the order saving puts them. */
 const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (k === "id" || v === undefined ? undefined : k === "notes" ? [...v].sort((a, b) => a.t - b.t || a.p - b.p) : v)));
 const bytes = (b) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -93,3 +93,32 @@ test("notes go out as MIDI and come back the same", () => {
 });
 test("a broken MIDI file is refused, not followed", () => { const b = midi(starters.starter(0), () => "x"); assert.equal(readMidi(new Uint8Array(9)), null); for (let i = 0; i < 2000; i++) { const c = b.slice(0, 1 + ((i * 37) % b.length)); c[(i * 71) % c.length] = i % 256; fromMidi(c, model.empty(), true); } });
 test("a project file opens again, byte for byte", async () => { const data = Uint8Array.from({ length: 5000 }, (_, i) => i % 251), z = new Uint8Array(await zip([{ name: "piece.txt", data: new TextEncoder().encode("abc") }, { name: "sounds/s1", data }]).arrayBuffer()), all = unzip(z); assert.deepEqual([...all.keys()], ["piece.txt", "sounds/s1"]); assert.deepEqual(all.get("sounds/s1"), data); assert.equal(unzip(z.slice(0, 60)).size, 0); for (let i = 0; i < 500; i++) { const c = z.slice(); c[z.length - 1 - (i % 130)] = i % 256; unzip(c); } });
+
+/* ---------- the helpers that write music ---------- */
+const whole = (n) => Number.isInteger(n.t) && Number.isInteger(n.d) && n.t >= 0 && n.d >= 1 && n.p >= 0 && n.p <= 108 && n.v >= 1 && n.v <= 127, ends = (p) => Math.max(...p.layers.flatMap((l) => l.parts.map((x) => x.at + x.len))) / model.barOf(p);
+test("every style writes a whole piece that holds together and can be saved", () => {
+  for (const s of make.STYLES) for (let i = 0; i < 25; i++) {
+    const p = make.compose(s); assert.equal(p.layers.length, 4, s.id); assert.ok(p.bpm >= s.bpm[0] && p.bpm <= s.bpm[1], s.id);
+    for (const l of p.layers) for (const x of l.parts) { assert.ok(x.notes.length, `${s.id} ${l.sound}`); for (const n of x.notes) assert.ok(whole(n) && n.t < x.loop, `${s.id} ${l.sound} ${JSON.stringify(n)}`); }
+    for (const n of p.layers[3].parts[0].notes) assert.ok(model.inKey(n.p, p), `${s.id}: the tune leaves its key`);
+    assert.deepEqual(plain(recipe.decode(recipe.encode(p))), plain(p), s.id);
+  }
+});
+test("a loop laid out as a song has every section, keeps its bars, and one change reaches every repeat", () => {
+  for (const plan of make.PLANS) for (const was of [...make.STYLES.map((s) => make.compose(s)), ...Array.from({ length: 8 }, (_, i) => starters.starter(i))]) {
+    const p = make.layOut(was, plan.id), links = new Map(); assert.equal(p.marks.length, plan.shape.length); assert.equal(ends(p), make.planBars(plan.id), plan.id); assert.equal(p.layers.length, was.layers.length);
+    for (const l of p.layers) { const row = [...l.parts].sort((a, b) => a.at - b.at); row.forEach((x, i) => assert.ok(!i || row[i - 1].at + row[i - 1].len <= x.at, "blocks lie on each other")); for (const x of row) { assert.ok(x.at % 384 === 0 && x.len % 384 === 0); if (x.link) links.set(x.link, [...(links.get(x.link) ?? []), JSON.stringify(x.notes)]); } }
+    for (const [, all] of links) { assert.ok(all.length > 1, "a link with nobody at the other end"); assert.equal(new Set(all).size, 1); }
+    assert.ok(recipe.encode(p).length < recipe.LONGEST, plan.id); assert.deepEqual(plain(recipe.decode(recipe.encode(p))).marks, plain(p).marks);
+  }
+});
+test("the bass follows the chords above it", () => {
+  const key = { root: 0, minor: false }, above = make.chordsFor(key, { steps: [1, 6, 4, 5], hit: "held", full: false, long: 384 }), roots = [0, 9, 5, 7];
+  for (const [walk] of make.WALKS) { const out = make.bassUnder(above, [0, 240, 384, 768, 1152], key, 1536, 384, walk, 28); assert.ok(out.length >= 4, walk); for (const n of out) assert.ok(whole(n) && n.t + n.d <= 1536 && n.p % 12 === roots[Math.floor(n.t / 384)], `${walk} ${JSON.stringify(n)}`); }
+  assert.ok(make.bassUnder([], [], key, 1536, 384, "long", 28).every((n) => n.p % 12 === 0), "with no chords it stays on the home note");
+});
+test("a movement of the hand comes back with every repeat, and nothing else moves", () => {
+  const was = [{ t: 0, v: 0.2 }, { t: 6000, v: 0.4 }], moved = Array.from({ length: 200 }, (_, i) => ({ t: 768 + i * 2, v: 0.5 + 0.4 * Math.sin(i / 20) })), out = make.weave(was, 0.5, moved, { at: 768, len: 1536, loop: 768 });
+  assert.ok(out && out.length <= model.MOST_DOTS); assert.ok(out.every((d, i) => d.v >= 0 && d.v <= 1 && (!i || d.t > out[i - 1].t))); assert.deepEqual([out[0], out.at(-1)], [was[0], was[1]]);
+  const first = out.filter((d) => d.t >= 768 && d.t < 1160), second = out.filter((d) => d.t >= 1536 && d.t < 1928); assert.ok(first.length > 2); assert.deepEqual(second.map((d) => [d.t - 768, d.v]), first.map((d) => [d.t, d.v]));
+});

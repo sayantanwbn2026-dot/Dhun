@@ -109,12 +109,12 @@ let lastLen = BEAT / 2;
 /** Copied notes, and where in the block they were. */
 let clip: Note[] = [];
 const Rows = memo(function Rows({ rows, piece, hear }: { rows: number[]; piece: Key; hear: (p: number) => void }) {
-  return <>{rows.map((p) => <div key={p} className="gr-row" data-root={(p - piece.root) % 12 === 0 || undefined} data-out={!inKey(p, piece) || undefined}><button type="button" className="gr-name" tabIndex={-1} aria-label={w("Hear {note}", { note: noteName(p) })} onClick={() => hear(p)}>{noteName(p)}</button><div className="gr-cells" /></div>)}</>;
+  return <>{rows.map((p) => <div key={p} className="gr-row" data-root={(p - piece.root) % 12 === 0 || undefined} data-out={!inKey(p, piece) || undefined} data-black={[1, 3, 6, 8, 10].includes(p % 12) || undefined}><button type="button" className="gr-name" tabIndex={-1} aria-label={w("Hear {note}", { note: noteName(p) })} onClick={() => hear(p)}>{noteName(p)}</button><div className="gr-cells" /></div>)}</>;
 }, (a, b) => a.piece.root === b.piece.root && scaleOf(a.piece).id === scaleOf(b.piece).id && a.hear === b.hear && a.rows.join() === b.rows.join());
 
 export function Roll({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
   const s = useStudio(), phone = usePhone(), box = useRef<HTMLDivElement>(null), line = useRef<HTMLElement>(null), view = useView(box), near = useZoom(box, zoom, view), { snap, piece, sel, pen } = s, tone = toneOf(l.sound), bar = barOf(piece), pulse = pulseOf(piece), scale = scaleOf(piece).id;
-  const rh = phone ? 28 : 22, cols = x.loop / snap, cw = Math.max(phone ? 30 : 16, view / cols) * near, k = cw / snap, [rect, setRect] = useState<number[] | null>(null), [cur, setCur] = useState<[number, number]>([-1, 0]), skip = useRef(false), hand = useRef("");
+  const rh = phone ? 28 : 19, cols = x.loop / snap, cw = Math.max(phone ? 30 : 16, view / cols) * near, k = cw / snap, [rect, setRect] = useState<number[] | null>(null), [cur, setCur] = useState<[number, number]>([-1, 0]), skip = useRef(false), hand = useRef("");
   const pick = (list: Iterable<Note>) => studio.set({ sel: new Set(list) }), mine = x.notes.filter((n) => sel.has(n)), used = x.notes.map((n) => n.p).sort((a, b) => a - b).join();
   // With "In key" on, only the notes that fit are shown, so nothing can sound wrong.
   const rows = useMemo(() => { const u = new Set(used ? used.split(",").map(Number) : []), out: number[] = []; for (let p = Math.max(tone.high, ...u); p >= Math.min(tone.low, ...u); p--) if (!s.keyOnly || inKey(p, piece) || u.has(p)) out.push(p); return out; }, [used, tone, s.keyOnly, piece.root, scale]);

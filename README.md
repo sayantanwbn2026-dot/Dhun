@@ -50,10 +50,14 @@ How it works: `src/content/schema.ts` lists every field and cleans whatever is s
 A music studio in the browser at `/side-b`. Every sound is made by the browser itself: no sample packs, and nothing a visitor loads ever leaves their device.
 
 - **Layers** play together. Each holds blocks of notes, a beat, or the visitor's own song. Blocks can be moved, split, linked, faded and muted, one or many at a time.
-- **The editor** has a tab each for notes or beats, ideas, playing by hand, the sound, effects and automation. **Mixer** has the levels, and effects for the whole piece.
+- **Sounds** (key `B`) lists every instrument, loop and effect. Press a name to hear it, then press the plus or drag it onto the timeline.
+- **The editor** has a tab each for notes or beats, ideas, playing by hand, the sound, effects and automation. **Mixer** (`X`) has the levels, and effects for the whole piece.
+- **Play** has keys or pads, *Waves* (`W`) and *Strings*. Dragging on either stays in key and in time, and is written down as notes.
+- **Helpers** write a whole piece in one of twelve styles, a beat, chords, a bass that follows them or a tune, and lay a loop out as a song. All of it lands as ordinary notes.
+- **Guide** (the question mark) is a ten-step tour on the real controls, and a help book.
 - **Export** gives a WAV, one WAV per layer, MIDI, or a project file that opens again on any device. A link holds the whole piece, except a visitor's own sounds.
 
-How it works: `src/sideb/model.ts` says what a piece is, `studio.ts` changes it, `player.ts` plays it, and `bounce.ts` turns it into a file through the same desk (`sound/desk.ts`), so a download sounds like what was heard. `recipe.ts` packs a piece into text for links and accounts. When a piece gains something new, add a version there and keep reading the old ones: people's saved music depends on it. `tests/sideb.test.mjs` checks that.
+How it works: `src/sideb/model.ts` says what a piece is, `studio.ts` changes it, `player.ts` plays it, and `bounce.ts` turns it into a file through the same desk (`sound/desk.ts`), so a download sounds like what was heard. `make.ts` holds the helpers, `view/Surface.tsx` the water and the strings, and `view/Guide.tsx` the tour and the book. `recipe.ts` packs a piece into text for links and accounts. When a piece gains something new, add a version there and keep reading the old ones: people's saved music depends on it. `tests/sideb.test.mjs` checks that.
 
 ## Before you take real money
 

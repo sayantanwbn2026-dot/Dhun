@@ -3,6 +3,7 @@ export * as model from "@/sideb/model";
 export * as recipe from "@/sideb/recipe";
 export * as tools from "@/sideb/tools";
 export * as starters from "@/sideb/starters";
+export * as make from "@/sideb/make";
 export * as fx from "@/sideb/sound/fx";
 export { midi } from "@/sideb/bounce";
 export { fromMidi } from "@/sideb/project";
