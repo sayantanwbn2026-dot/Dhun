@@ -77,9 +77,10 @@ export function Layers({ add, marks, plan }: { add: () => void; marks: () => voi
             {!phone && <label className="tl-vol" data-tip={w("Volume")}><i ref={(el) => { if (el) meters.current.set(l.id, el); else meters.current.delete(l.id); }} />
               <input type="range" min={0} max={1} step={0.01} value={l.vol} aria-label={w("Volume of {name}", { name: nameOf(l) })} style={{ "--p": l.vol } as CSSProperties} onChange={(e) => studio.setLayer(l.id, { vol: +e.target.value }, "vol")} onDoubleClick={() => studio.setLayer(l.id, { vol: 0.75 })} /></label>}
           </div>
-          <Lane l={l} bw={bw} B={B} bars={bars} box={box} phone={phone} rec={s.rec === "on" && l.id === s.layer ? take : null} menu={(e) => setMenu(point(e))} />
+          <Lane l={l} bw={bw} B={B} bars={bars} box={box} phone={phone} rec={s.rec === "on" && !s.tape && l.id === s.layer ? take : null} menu={(e) => setMenu(point(e))} />
         </div>
       ))}
+      {s.tape && <Taking take={take} />}
       {rect && <i className="tl-rect" style={{ left: rect[0], top: rect[1], width: rect[2] - rect[0], height: rect[3] - rect[1] }} />}
       <i className="tl-line" ref={line} data-rec={s.rec === "on" || undefined} />
       {menu && <Menu at={menu} label={w("Block")} acts={blockActs(s)} close={() => setMenu(null)} />}
@@ -87,6 +88,11 @@ export function Layers({ add, marks, plan }: { add: () => void; marks: () => voi
   );
 }
 
+/** The layer a recording is about to become. */
+function Taking({ take }: { take: React.RefObject<HTMLElement | null> }) {
+  const row = useRef<HTMLDivElement>(null); useEffect(() => { row.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, []);
+  return <div className="tl-row" data-taking="" ref={row}><div className="tl-head"><span className="tl-name"><Icon name="mic" /><span>{w("New recording")}</span></span></div><div className="tl-lane" data-song=""><i className="tl-take" ref={take} /></div></div>;
+}
 function Lane({ l, bw, B, bars, box, phone, rec, menu }: { l: Layer; bw: number; B: number; bars: number; box: React.RefObject<HTMLDivElement | null>; phone: boolean; rec: React.RefObject<HTMLElement | null> | null; menu: (e: React.MouseEvent) => void }) {
   const s = useStudio(), ghost = useRef<HTMLElement>(null), song = l.kind === "song";
   const barAt = (e: React.PointerEvent | React.MouseEvent) => Math.floor((e.clientX - (e.currentTarget as HTMLElement).getBoundingClientRect().left) / bw);

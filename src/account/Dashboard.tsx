@@ -84,12 +84,12 @@ function OrderRows({ orders, most = 50 }: { orders: List<MyOrder>; most?: number
   if (!orders.length) return <div className="ac-none"><p className="quiet">{w("Nothing bought yet.")}</p><BuyLink plan={SHOP.defaultPlan} className="link">{w("See the plans")}</BuyLink></div>;
   return <ul className="ac-rows">{orders.slice(0, most).map((o) => <li key={o.id}><a href={o.href}><b>{w("{plan} of Premium", { plan: planOf(o.plan).label })}</b><span>{o.total}, {day(o.paidAt)}</span><em>{state(o)}</em></a></li>)}</ul>;
 }
-export const Beats = ({ beats }: { beats: BeatsState }) => <section className="me-part"><p className="quiet">{w("Pieces you saved on Side B. Open one to play it or change it.")} <Link className="link" to="/side-b">{w("Make a new one")}</Link></p><BeatRows beats={beats} can /></section>;
+export const Beats = ({ beats }: { beats: BeatsState }) => <section className="me-part"><p className="quiet">{w("Pieces you saved on Side B. Open one to play it or change it.")} <Link className="link" to="/side-b" reloadDocument>{w("Make a new one")}</Link></p><BeatRows beats={beats} can /></section>;
 function BeatRows({ beats: { list, load, remove }, most = 100, can }: { beats: BeatsState; most?: number; can?: boolean }) {
   const [sure, setSure] = useState<string | null>(null), [said, setSaid] = useState("");
   if (list === null) return <p className="quiet">{w("One moment.")}</p>;
   if (list === "down") return <div className="ac-none"><p className="quiet">{w("Your pieces didn't load. They're safe.")}</p><button type="button" className="link" onClick={load}>{w("Try again")}</button></div>;
-  if (!list.length) return <div className="ac-none"><p className="quiet">{w("Nothing saved yet.")}</p>{!can && <Link className="link" to="/side-b">{w("Make a piece")}</Link>}</div>;
+  if (!list.length) return <div className="ac-none"><p className="quiet">{w("Nothing saved yet.")}</p>{!can && <Link className="link" to="/side-b" reloadDocument>{w("Make a piece")}</Link>}</div>;
   const drop = async (id: string) => { setSaid(""); setSure(null); if (!(await remove(id))) setSaid(w("That piece wasn't deleted. Try again.")); };
   return (
     <><ul className="ac-rows">{list.slice(0, most).map((b) => <li key={b.id}><a href={`/side-b#tape=${b.recipe}`}><b>{b.name}</b><span>{day(b.created_at)}</span></a>

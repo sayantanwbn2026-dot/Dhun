@@ -16,6 +16,9 @@ test("pages", { skip: process.env.BASE ? false : "Set BASE to a running site" },
     }
     assert.equal(titles.size, FIXED.length);
   });
+  await t.test("Side B may ask for the microphone, and no other page may", async () => {
+    for (const u of [...FIXED.map(path), "/checkout", "/sign-in", "/admin"]) { const rule = (await fetch(BASE + u)).headers.get("permissions-policy"); assert.match(rule, u === "/side-b" ? /microphone=\(self\)/ : /microphone=\(\)/, u); assert.match(rule, /camera=\(\), geolocation=\(\)/, u); }
+  });
   await t.test("no link in the menu or footer jumps to a part of the front page, and all of them work", async () => {
     const s = startOf("site"), links = [...s.links, ...s.foot.one, ...s.foot.two].map((l) => l.to);
     for (const to of links) { assert.ok(!to.includes("#"), to); assert.ok(FIXED.includes(to.slice(1)), to); }

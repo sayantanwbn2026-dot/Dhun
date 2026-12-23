@@ -14,6 +14,7 @@ import { k, w } from "@/content/say";
 
 export type Panel = "new" | "add" | "export" | "piece" | "marks" | "keys" | "help" | "plan";
 
+const mixing = (s: ReturnType<typeof useStudio>) => !!s.mix && s.mix !== "tape" && s.open;
 /** Keeps the piece in the account. Someone signed out signs in, and finds it waiting. */
 export function useKeep() {
   const s = useStudio(), { status, me } = useMe(), [said, setSaid] = useState<"" | "busy" | "saved">("");
@@ -55,7 +56,8 @@ export function Head({ open }: { open: (p: Panel) => void }) {
         {!phone && <div className="st-group st-views" role="group" aria-label={w("What is on screen")}>
           <Btn icon="lib" className="st-lib" label={w("Sounds, loops and effects")} words={w("Sounds")} keys="B" on={s.lib} onClick={() => studio.shelf()} />
           <Btn icon="waves" className="st-waves" label={w("Play by dragging on water")} words={w("Waves")} keys="W" on={water} onClick={() => studio.surface("waves")} />
-          <Btn icon="mixer" className="st-mix" label={w("Every level side by side")} words={w("Mixer")} keys="X" on={!!s.mix && s.open} onClick={() => studio.mixer()} />
+          <Btn icon="mic" className="st-mic" label={w("Record through a microphone or a sound card")} words={w("Mic")} keys="I" on={s.mix === "tape" && s.open} onClick={() => studio.mixer("tape")} />
+          <Btn icon="mixer" className="st-mix" label={w("Every level side by side")} words={w("Mixer")} keys="X" on={mixing(s)} onClick={() => studio.mixer()} />
         </div>}
         {!phone && <div className="st-group">
           <Btn icon="help" className="st-help" label={w("Guide")} aria-haspopup="dialog" onClick={() => open("help")} />
@@ -106,13 +108,13 @@ function Level() {
 }
 
 export function Transport({ open }: { open: (p: Panel) => void }) {
-  const s = useStudio(), phone = usePhone(), rec = s.rec !== "off", mix = !!s.mix && s.open;
+  const s = useStudio(), phone = usePhone(), rec = s.rec !== "off", mix = mixing(s), tape = s.open && s.mix === "tape";
   return (
     <div className="st-bar" role="group" aria-label={w("Player")}>
       <div className="st-run">
         <Btn icon="start" label={w("Back to the start")} keys="Home" onClick={() => studio.toStart()} />
         <Btn icon={s.playing ? "stop" : "play"} label={s.playing ? w("Stop") : w("Play")} keys={w("Space")} className="st-play" data-mark="play" disabled={s.status === "none"} onClick={() => studio.toggle()} />
-        <Btn icon="rec" label={rec ? w("Stop recording") : w("Record what you play")} keys="R" className="st-rec" on={rec} disabled={s.status === "none"} onClick={() => studio.record()} />
+        <Btn icon="rec" label={rec ? w("Stop recording") : tape ? w("Record what comes in") : w("Record what you play")} keys="R" className="st-rec" on={rec} disabled={s.status === "none"} onClick={() => studio.record()} />
         <Btn icon="loop" label={w("Loop")} keys="L" on={s.loop} onClick={() => studio.set({ loop: !s.loop, range: null })} />
         {!phone && <Btn icon="click" label={w("Metronome")} on={s.click} onClick={() => studio.set({ click: !s.click })} />}
       </div>
@@ -132,6 +134,7 @@ function hint(s: ReturnType<typeof useStudio>) {
   if (s.rec !== "off") return w("Recording. Press Stop when you're done.");
   if (s.many.length > 1) return w("Drag one to move them all. Arrow keys work too.");
   if (!s.open) return w("Press an empty place on a row to add a block. Shift and drag picks several.");
+  if (s.mix === "tape") return w("R starts and stops a recording. It lands on the bar the line is in.");
   if (s.mix) return s.mix === "levels" ? w("Drag a fader. Press it twice to put it back. Shift makes it finer.") : "";
   const l = studio.layer; if (!l) return "";
   if (s.tab === "play") return s.way === "waves" ? w("Drag on the water. Hold still and it repeats in rhythm.") : s.way === "strings" ? w("Drag across the strings. Keys 1 to 7 play the chords.") : l.kind === "drums" ? w("Letter keys play the pads.") : w("A to K are the white keys. Z and X change the octave.");

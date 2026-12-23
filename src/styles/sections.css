@@ -155,7 +155,8 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .end-nav :is(a, button) { padding: 0.35rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; letter-spacing: -0.02em; }
 .end-nav :is(a, button) { white-space: nowrap; }
 .end-nav :is(a, button):hover { color: var(--signal); }
-.end-word { margin: var(--block) 0 0; padding-left: calc(var(--margin) - 0.06em); font-size: calc((100cqw - 2 * var(--margin)) / 2.03 / var(--long, 1)); line-height: 0.82; padding-bottom: 0.02em; }
+/* Only a picture: its empty space must not lie over the last links. */
+.end-word { pointer-events: none; margin: var(--block) 0 0; padding-left: calc(var(--margin) - 0.06em); font-size: calc((100cqw - 2 * var(--margin)) / 2.03 / var(--long, 1)); line-height: 0.82; padding-bottom: 0.02em; }
 .end-legal { margin: 0; padding: var(--s6) var(--margin) var(--s8); font-size: var(--t-data); color: var(--muted); max-width: 64rem; }
 
 body:has(.now-product) .end-legal { padding-bottom: calc(var(--bar-h) + var(--s8)); } /* clear of the buying bar */

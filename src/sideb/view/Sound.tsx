@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { MOST_PADS, noteName, type Layer, type Own } from "../model";
+import { MOST_PADS, isTake, noteName, type Layer, type Own } from "../model";
 import { loaded } from "../files";
 import { SYNTHS, dialsOf, semiText } from "../sound/dials";
 import { KITS, kitOf } from "../sound/drums";
@@ -101,17 +101,17 @@ export const addPad = (l: Layer) => { const p = nextPad(l); if (p === null) retu
 
 /* ---------- a song ---------- */
 function SongSound({ l }: { l: Layer }) {
-  const s = useStudio(), song = l.song!;
+  const s = useStudio(), song = l.song!, mine = isTake(l);
   return <>
     <div className="snd-head"><h3>{song.name}</h3></div>
     <div className="snd-rows">
       {song.bpm ? <>
         <Check on={song.fit} set={(fit) => studio.setSong(l.id, { fit })} label={w("Match the piece, {bpm} BPM", { bpm: s.piece.bpm })} note={w("Changes the speed, not the pitch.")} />
-        <div className="snd-row"><span>{w("Speed of the song")}<small>{w("Wrong? Try half or double.")}</small></span><span className="snd-half"><b>{w("{bpm} BPM", { bpm: Math.round(song.bpm * 10) / 10 })}</b><button type="button" onClick={() => studio.setSong(l.id, { bpm: song.bpm! / 2 })} disabled={song.bpm < 60}>{w("Half")}</button><button type="button" onClick={() => studio.setSong(l.id, { bpm: song.bpm! * 2 })} disabled={song.bpm > 190}>{w("Double")}</button></span></div>
+        {!mine && <div className="snd-row"><span>{w("Speed of the song")}<small>{w("Wrong? Try half or double.")}</small></span><span className="snd-half"><b>{w("{bpm} BPM", { bpm: Math.round(song.bpm * 10) / 10 })}</b><button type="button" onClick={() => studio.setSong(l.id, { bpm: song.bpm! / 2 })} disabled={song.bpm < 60}>{w("Half")}</button><button type="button" onClick={() => studio.setSong(l.id, { bpm: song.bpm! * 2 })} disabled={song.bpm > 190}>{w("Double")}</button></span></div>}
       </> : <p>{w("No steady beat was found, so it plays at its own speed.")}</p>}
       <div className="snd-row"><span>{w("Pitch")}<small>{w("Changes the pitch, not the speed.")}</small></span><span className="snd-half"><b>{semiText(song.pitch ?? 0)}</b><button type="button" aria-label={w("Half a step lower")} disabled={(song.pitch ?? 0) <= -12} onClick={() => studio.setSong(l.id, { pitch: (song.pitch ?? 0) - 1 || undefined })}>−</button><button type="button" aria-label={w("Half a step higher")} disabled={(song.pitch ?? 0) >= 12} onClick={() => studio.setSong(l.id, { pitch: (song.pitch ?? 0) + 1 || undefined })}>+</button></span></div>
       <Check on={!!song.back} set={(v) => studio.setSong(l.id, { back: v || undefined })} label={w("Play it backwards")} />
-      <Check on={!song.voice} set={(v) => studio.setSong(l.id, { voice: !v })} label={w("Take out the singer")} note={w("Works when the voice is in the middle of a stereo song.")} />
+      {!mine && <Check on={!song.voice} set={(v) => studio.setSong(l.id, { voice: !v })} label={w("Take out the singer")} note={w("Works when the voice is in the middle of a stereo song.")} />}
       <div className="snd-row"><span>{w("Chop it onto pads")}<small>{w("Cuts the start of this block into 16 pieces you can play like drums.")}</small></span><button type="button" className="btn-line" onClick={() => studio.chop()}>{w("Chop")}</button></div>
     </div>
   </>;

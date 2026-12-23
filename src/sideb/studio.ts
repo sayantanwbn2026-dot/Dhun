@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from "react";
-import { Refused, bring, bringSound, tidy } from "./files";
-import { BEAT, BPM, END, LOOPS, MOST_FX, MOST_LAYERS, MOST_NOTES, MOST_PADS, REST, STEP, autoOf, barOf, barsOf, clamp, filesOf, free, layer, nextHue, part, rebar, rekey, remeter, tickSeconds, uid, BAR, type Auto, type Dot, type Effect, type Key, type Kind, type Layer, type Master, type Note, type PadSet, type Part, type Piece } from "./model";
+import { Refused, bring, bringSound, keepTake, mostTape, tidy } from "./files";
+import { burst, settleSides } from "./engine/take";
+import { BEAT, BPM, END, LOOPS, MOST_FX, MOST_LAYERS, MOST_NOTES, MOST_PADS, REST, STEP, autoOf, barOf, barsOf, clamp, filesOf, free, isTake, layer, nextHue, part, rebar, rekey, remeter, roundAt, roundsOf, tickSeconds, uid, unwarp, warp, BAR, type Auto, type Dot, type Effect, type Key, type Kind, type Layer, type Master, type Note, type PadSet, type Part, type Piece } from "./model";
 import { Player, type Caught, type Status } from "./player";
 import { decode, encode, fromLink } from "./recipe";
 import { fromMidi, openProject } from "./project";
 import { bassUnder, chordal, compose, isBass, kicksIn, layOut, STYLES, weave, withFill, withGhosts, around, type Style, type Walk } from "./make";
 import { blank, starter, type Idea, type Loop } from "./starters";
+import { Input } from "./input";
+import { store } from "./store";
 import { kitOf } from "./sound/drums";
 import { effect } from "./sound/fx";
 import { toneOf } from "./sound/tones";
@@ -14,7 +17,7 @@ import { w } from "@/content/say";
 /* Everything the screen shows, everything it can do, and the way back from each of them. */
 export type Tab = "notes" | "ideas" | "play" | "sound" | "fx" | "lines";
 /** What the mixer shows: every level, or what is on the whole piece. */
-export type Mix = "levels" | "fx" | "lines";
+export type Mix = "levels" | "fx" | "lines" | /** What is plugged in, in the same place. */ "tape";
 /** What a press does on the notes. */
 export type Pen = "draw" | "pick" | "cut" | "rub";
 /** How Play is played: on keys or pads, on the water, or on strings. */
@@ -25,16 +28,13 @@ export type Strum = "once" | "beat" | "folk" | "off";
 export type Surf = { /** Ticks between notes while the finger stays down. Nothing means they follow the finger. */ every: number; side: "tone" | "loud" | "room" | "echo"; follow: boolean; keep: boolean; /** The chord on the strings: 1 to 7, 0 for whatever the other layers play, -1 for the whole scale. */ chord: number; strum: Strum };
 /** A layer, or the master. */
 export type Strip = number | null;
+export { store };
 export type State = {
   piece: Piece; layer: number | null; part: number | null; /** Several blocks picked at once. */ many: number[]; open: boolean; tab: Tab; mix: Mix | null;
-  status: Status; playing: boolean; rec: "off" | "count" | "on";
+  status: Status; playing: boolean; rec: "off" | "count" | "on"; /** Sound is being recorded, not notes. */ tape: boolean; /** The layer the last recording became, and whether it was too loud. */ took: { id: number; burst: boolean } | null;
   loop: boolean; range: [number, number] | null; click: boolean;
   snap: number; pen: Pen; tools: boolean; ghosts: boolean; /** The pad whose row or sound is open. */ pad: number; /** The notes that are picked. */ sel: ReadonlySet<Note>; keyOnly: boolean; loud: boolean; tidy: boolean; octave: number; chords: boolean; way: Way; surf: Surf; lib: boolean;
   busy: string | null; error: string | null; say: string; gone: string[]; undo: number; redo: number; changed: number; /** Goes up when another piece is opened. */ opened: number;
-};
-export const store = {
-  get(k: string) { try { return localStorage.getItem(`sideb.${k}`); } catch { return null; } },
-  set(k: string, v: string) { try { if (v) localStorage.setItem(`sideb.${k}`, v); else localStorage.removeItem(`sideb.${k}`); } catch { /* this visit only */ } },
 };
 export const nameOf = (l: Layer) => l.name || (l.own ? l.own.name : l.kind === "drums" ? w(kitOf(l.sound).name) : l.kind === "tone" ? w(toneOf(l.sound).name) : l.song!.name);
 
@@ -44,14 +44,15 @@ export const padsOf = (l: Layer) => Array.from({ length: MOST_PADS }, (_, p) => 
 
 class Studio {
   s: State = {
-    piece: starter(0), layer: null, part: null, many: [], open: false, tab: "notes", mix: null, status: "off", playing: false, rec: "off", loop: false, range: null, click: false,
+    piece: starter(0), layer: null, part: null, many: [], open: false, tab: "notes", mix: null, status: "off", playing: false, rec: "off", tape: false, took: null, loop: false, range: null, click: false,
     snap: STEP, pen: "draw", tools: false, ghosts: false, pad: 0, sel: new Set(), keyOnly: true, loud: false, tidy: true, octave: 0, chords: false, way: "keys", surf: { every: 48, side: "tone", follow: true, keep: true, chord: 0, strum: "once" }, lib: false, busy: null, error: null, say: "", gone: [], undo: 0, redo: 0, changed: 0, opened: 0,
   };
   private subs = new Set<() => void>(); private past: Piece[] = []; private future: Piece[] = []; private last = { tag: "", at: 0 };
   player = new Player({
-    piece: () => this.s.piece, loop: () => this.loopRange(), click: () => this.s.click, status: (status) => this.set({ status }),
-    playing: (playing) => { this.set({ playing }); if (!playing && this.player.caught) this.keep(); }, counted: () => this.set({ rec: this.player.caught ? "on" : "off" }),
+    piece: () => this.s.piece, loop: () => (this.take ? this.take.range : this.loopRange()), click: () => this.s.click, status: (status) => this.set({ status }),
+    playing: (playing) => { this.set({ playing }); if (!playing && this.player.caught) this.keep(); if (!playing && this.take) void this.land(); }, counted: () => this.set({ rec: this.player.caught || this.take ? "on" : "off" }),
   });
+  input = new Input({ wake: () => this.player.wake(), listen: (n) => this.player.listen(n), mode: (on) => this.player.mode(on), lost: () => { if (this.take) this.player.stop(); else if (!this.landing) this.input.close(); } });
   sub = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   set(p: Partial<State>) { this.s = { ...this.s, ...p }; this.subs.forEach((f) => f()); }
 
@@ -67,7 +68,7 @@ class Studio {
   }
   private settle(was: Piece, piece: Piece, more: Partial<State> = {}) {
     this.set({ piece, undo: this.past.length, redo: this.future.length, changed: this.s.changed + 1, ...more });
-    const l = this.layer; if (this.s.layer !== null && !l) this.set({ layer: null, part: null, open: false }); else if (l && this.s.part !== null && !l.parts.some((x) => x.id === this.s.part)) this.set({ part: l.parts[0]?.id ?? null });
+    const l = this.layer; if (this.s.layer !== null && !l) this.set({ layer: null, part: null, open: this.s.open && !!this.s.mix }); else if (l && this.s.part !== null && !l.parts.some((x) => x.id === this.s.part)) this.set({ part: l.parts[0]?.id ?? null });
     if (this.s.many.length) { const all = new Set(piece.layers.flatMap((x) => x.parts.map((q) => q.id))); if (this.s.many.some((id) => !all.has(id))) this.set({ many: this.s.many.filter((id) => all.has(id)) }); }
     this.player.changed(was, piece); this.save();
   }
@@ -93,11 +94,13 @@ class Studio {
 
   /* ---------- the whole piece ---------- */
   setName(name: string) { this.edit((p) => ({ ...p, name: name.slice(0, 40) }), "name"); }
-  setBpm(bpm: number) { bpm = Math.round(clamp(bpm, ...BPM)); if (bpm !== this.s.piece.bpm) this.edit((p) => ({ ...p, bpm }), "bpm"); }
-  setSwing(swing: number) { this.edit((p) => ({ ...p, swing: clamp(swing, 0.5, 0.66) }), "swing"); }
+  /** What is being recorded was played at this speed. */
+  private get fixed() { return !!this.take; }
+  setBpm(bpm: number) { if (this.fixed) return; bpm = Math.round(clamp(bpm, ...BPM)); if (bpm !== this.s.piece.bpm) this.edit((p) => ({ ...p, bpm }), "bpm"); }
+  setSwing(swing: number) { if (this.fixed) return; this.edit((p) => ({ ...p, swing: clamp(swing, 0.5, 0.66) }), "swing"); }
   /** Moves every tune with it, so the piece stays in tune with itself. */
   setKey(key: Key) { this.edit((p) => ({ ...p, root: key.root, minor: key.minor, scale: key.scale, layers: p.layers.map((l) => (l.kind !== "tone" ? l : { ...l, parts: l.parts.map((x) => ({ ...x, notes: x.notes.map((n) => ({ ...n, p: rekey(n.p, p, key) })) })) })) })); }
-  setMeter(meter: number) { this.set({ range: null, loop: false }); this.edit((p) => remeter(p, meter)); }
+  setMeter(meter: number) { if (this.fixed) return; this.set({ range: null, loop: false }); this.edit((p) => remeter(p, meter)); }
   private taps: number[] = [];
   /** Four presses in time are enough to find a tempo. */
   tap() {
@@ -120,7 +123,7 @@ class Studio {
   }
   close() { this.set({ open: false, mix: null }); }
   /** The mixer takes the editor's place, and gives it back. */
-  mixer(mix: Mix = "levels") { if (this.s.mix && this.s.open) this.set({ mix: null, open: this.s.layer !== null }); else this.set({ mix, open: true }); }
+  mixer(mix: Mix = "levels") { if (this.s.mix && (this.s.mix === "tape") === (mix === "tape") && this.s.open) this.set({ mix: null, open: this.s.layer !== null }); else this.set({ mix, open: true }); }
   addLayer(kind: Exclude<Kind, "song">, sound: string, more: Partial<Layer> = {}) {
     const p = this.s.piece;
     if (p.layers.length >= MOST_LAYERS) { this.set({ error: w("A piece holds {most} layers. Delete one first.", { most: MOST_LAYERS }) }); return; }
@@ -364,6 +367,7 @@ class Studio {
   }
   record() {
     if (this.s.rec !== "off") { this.player.stop(); return; }
+    if (this.s.open && this.s.mix === "tape") { void this.roll(); return; }
     let l = this.layer; if (!l || l.kind === "song") l = this.s.piece.layers.find((x) => x.kind !== "song") ?? null;
     if (!l) { this.set({ error: w("Add drums or an instrument first. Then record.") }); return; }
     this.target = l.id; this.pick(l.id, undefined, "play");
@@ -373,6 +377,48 @@ class Studio {
     this.set({ rec: "count", say: w("Recording after one bar of clicks") }); this.player.play(at, true);
   }
   private target = 0;
+
+  /* ---------- recording sound ---------- */
+  private take: { at: number; loop: number; range: [number, number] | null; opened: number } | null = null; private landing = false;
+  /** The input has to stay open for this. */
+  get taping() { return !!this.take || this.landing; }
+  /** Records what comes in, from the bar the line is in, after one bar of clicks. Over a loop every round is a take. */
+  async roll() {
+    if (this.landing || this.s.rec !== "off") return;
+    if (this.input.s.on !== "on") { if (this.input.s.on === "off") await this.input.open(); return; }
+    if (this.input.s.measuring) return;
+    if (this.s.piece.layers.length >= MOST_LAYERS) { this.set({ error: w("A piece holds {most} layers. Delete one first.", { most: MOST_LAYERS }) }); return; }
+    const loop = this.loopRange(), B = this.bar, at = loop ? loop[0] : Math.min(END - B, Math.floor(this.player.tick() / B) * B);
+    this.take = { at, loop: loop ? loop[1] - loop[0] : 0, range: loop, opened: this.s.opened }; this.player.taping = true; this.input.roll();
+    this.set({ rec: "count", tape: true, took: null, error: null, say: w("Recording after one bar of clicks") }); this.player.play(at, true);
+    clearTimeout(this.full); this.full = window.setTimeout(() => { if (this.take) { this.player.stop(); this.set({ error: w("That is as long as one recording can be here. It is kept, so carry on in a new one.") }); } }, mostTape() * 1000);
+  }
+  private full = 0;
+  /** What was recorded becomes a layer, right where it was played. */
+  private async land() {
+    const t = this.take!, { piece: p } = this.s, { input, player } = this, spt = tickSeconds(p.bpm), stalls = player.stalls.map((x) => ({ ...x })), heard = player.ctx!.currentTime - player.behind - player.began - stalls.reduce((n, x) => n + x.by, 0);
+    this.take = null; player.taping = false; clearTimeout(this.full);
+    const done = () => { this.landing = false; if (!(this.s.open && this.s.mix === "tape")) input.close(); };
+    if (heard < 0.15) { input.drop(); this.set({ rec: "off", tape: false, say: w("Nothing was recorded") }); done(); return; }
+    this.landing = true; this.set({ rec: "off", tape: false, busy: w("Putting your recording in place") });
+    try {
+      // The bar before it is kept too, so a word that came early can be brought back by pulling the start of the block.
+      const before = this.bar * spt, round = t.loop * spt, full = t.loop ? Math.floor(heard / round + 0.02) : 0, rounds = t.loop ? Math.max(1, full + (heard / round - full > 0.25 ? 1 : 0)) : 1;
+      const len = t.loop || clamp(Math.ceil(unwarp(heard / spt, p.swing) / BEAT - 0.05) * BEAT, BEAT, END - t.at), long = t.loop ? rounds * round : warp(len, p.swing) * spt, late = input.delay;
+      const got = await input.cut(player.began + late - before, before + long, stalls.map((x) => ({ at: x.at + late, by: x.by }))); if (!got) throw new Error("empty");
+      const x = input.s.socket === "auto" ? settleSides(got.x) : got.x, kept = await keepTake(x, got.sr); if (this.s.opened !== t.opened) { this.set({ busy: null }); done(); return; }
+      const name = w("Recording {n}", { n: this.s.piece.layers.filter(isTake).length + 1 }), from = before + Math.max(0, full - 1) * round;
+      const l = layer("song", "song", nextHue(this.s.piece), [{ ...part(0, 1), at: t.at, len, from }], { room: 0, vol: 0.75, song: { file: kept.file, name, seconds: kept.seconds, bpm: p.bpm, first: before, fit: true, voice: true, ...(rounds > 1 && { pass: t.loop }) } });
+      this.edit((q) => ({ ...q, layers: [...q.layers, l] }), "", { layer: l.id, part: l.parts[0].id, many: [], busy: null, took: { id: l.id, burst: burst(x) }, say: w("{name} is a layer now", { name }) }); this.seek(t.at);
+      if (!kept.kept) this.set({ error: w("This browser has no room to keep the recording after you leave. Export your piece before you close the page.") });
+    } catch { this.set({ busy: null, error: w("Nothing came in from your sound card. Check the cable and the input, then record once more.") }); }
+    done();
+  }
+  /** Throws the last one away and starts over from the same bar. */
+  again() { const { took } = this.s; if (took && this.s.piece.layers.some((l) => l.id === took.id)) this.dropLayer(took.id); void this.roll(); }
+  /** Another round of a recording made over a loop. */
+  round(id: number, to: number) { const l = this.holder(id), x = l?.parts.find((q) => q.id === id), r = l?.song && roundsOf(l.song); if (!x || !r) return; this.setPart(id, { from: Math.max(0, x.from + (to - roundAt(l.song!, r, x.from)) * r.long) }, "round"); }
+
   /** What was played becomes parts on the layer: added to what is there, or new where there was nothing. */
   private keep() {
     const got = this.player.caught ?? []; this.player.caught = null; this.set({ rec: "off" });

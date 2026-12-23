@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type PointerEvent as Press, type ReactNode } from "react";
-import { barOf, clamp, type Layer, type Note, type Part } from "../model";
+import { barOf, clamp, isTake, type Layer, type Note, type Part } from "../model";
 import { studio } from "../studio";
 import { soundOf } from "../files";
 import { toneOf } from "../sound/tones";
@@ -23,11 +23,12 @@ const PATHS = {
   link: "M8 12l4-4M9 6.500l1.500-1.500a3.200 3.200 0 0 1 4.500 4.500L13.500 11M11 13.500 9.500 15A3.200 3.200 0 0 1 5 10.500L6.500 9", flag: "M5 17V3.500h10.500L13 7l2.500 3.500H5", hush: "M3.500 8v4H7l4 3.500v-11L7 8zM14 8l4 4M18 8l-4 4", plain: "M4.500 4v4.500H9M5 8.500A6 6 0 1 1 4.500 12", ghost: "M4 16V9a6 6 0 0 1 12 0v7l-2-1.500L12 16l-2-1.500L8 16l-2-1.500zM8 8.500v1M12 8.500v1",
   lib: "M3.500 4h13v12h-13zM8 4v12M10.500 7.500h3.500M10.500 10.500h3.500", waves: "M3 7.500c2.300-3.500 4.700-3.500 7 0s4.700 3.500 7 0M3 13c2.300-3.500 4.700-3.500 7 0s4.700 3.500 7 0", strings: "M4.500 3v14M8.200 3v14M11.800 3v14M15.500 3v14M3 10.500h14", keys: "M3.500 4.500h13v11h-13zM7.800 10v5.500M12.200 10v5.500M6.800 4.500V10h2V4.500M11.200 4.500V10h2V4.500",
   drums: "M3.500 7a6.500 2.500 0 1 0 13 0 6.500 2.500 0 1 0-13 0zM3.500 7v6.500c0 1.400 2.900 2.500 6.500 2.500s6.500-1.100 6.500-2.500V7", bass: "M3 10q3.500-10 7 0t7 0", synth: "M3 13.500 7.500 6v7.500L12 6v7.500L16.500 6v7.500", wind: "M3 8h8.500a2 2 0 1 0-2-2M3 11h11.500a2 2 0 1 1-2 2M3 14h5", song: "M3.500 8.500v3M6.700 5.500v9M10 3.500v13M13.300 6.500v7M16.500 8.500v3",
+  mic: "M10 3a2.500 2.500 0 0 1 2.500 2.500v4a2.500 2.500 0 0 1-5 0v-4A2.500 2.500 0 0 1 10 3zM5 9.500a5 5 0 0 0 10 0M10 14.500V17M7.500 17h5",
   tick: "m4 10.500 4 4L16 5.500", tour: "M10 3.500 16.500 7v6L10 16.500 3.500 13V7zM10 10v6M10 10 3.900 7.200M10 10l6.100-2.800",
   help: "M7.300 7.500a2.700 2.700 0 1 1 3.900 2.400c-.8.400-1.200 1-1.200 2M10 15v.300", save: "M4 4h9.500L16 6.500V16H4zM7 4v3.500h5V4M7 16v-4.500h6V16", search: "M9 4a5 5 0 1 1 0 10A5 5 0 0 1 9 4zM12.800 12.800 17 17", magic: "M10 3v4M10 13v4M3 10h4M13 10h4M5.500 5.500 7.300 7.300M12.700 12.700l1.800 1.800M14.500 5.500l-1.800 1.800M7.300 12.700l-1.800 1.800", song_plan: "M3 5h5.500v3H3zM7.500 8.500H13v3H7.500zM11.500 12H17v3h-5.500z", tap: "M10 3.500V12M6.500 8.500 10 12l3.500-3.500M5 16h10", files: "M3.500 5.500H8l1.500 2h7v8h-13z", fx: "M3 14c2.500 0 2.500-9 4.800-9s2.200 9 4.500 9 2-4.500 4.700-4.500", take: "M10 5.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM10 2.500v1M10 16.500v1",
 };
 /** The picture beside a layer says what kind of thing it is. */
-export const iconOf = (l: Pick<Layer, "kind" | "sound">): IconName => (l.kind === "drums" ? "drums" : l.kind === "song" ? "song" : ({ Bass: "bass", Strings: "strings", Synths: "synth", "Winds and voices": "wind" } as Record<string, IconName>)[toneOf(l.sound).group] ?? "keys");
+export const iconOf = (l: Pick<Layer, "kind" | "sound" | "song">): IconName => (l.kind === "drums" ? "drums" : l.kind === "song" ? (isTake(l) ? "mic" : "song") : ({ Bass: "bass", Strings: "strings", Synths: "synth", "Winds and voices": "wind" } as Record<string, IconName>)[toneOf(l.sound).group] ?? "keys");
 export type IconName = keyof typeof PATHS;
 export const Icon = ({ name }: { name: IconName }) => <svg className="ic" data-solid={/^(play|stop|rec|start|more)$/.test(name) || undefined} viewBox="0 0 20 20" aria-hidden="true"><path d={PATHS[name]} /></svg>;
 

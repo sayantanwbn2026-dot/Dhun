@@ -9,3 +9,5 @@ export { midi } from "@/sideb/bounce";
 export { fromMidi } from "@/sideb/project";
 export { readMidi } from "@/sideb/engine/midi";
 export { unzip, zip } from "@/sideb/engine/zip";
+export * as take from "@/sideb/engine/take";
+export { wavBytes } from "@/sideb/engine/wav";

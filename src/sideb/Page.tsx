@@ -26,8 +26,9 @@ export default function Studio() {
     if (innerWidth >= 1180 && innerHeight > 620 && store.get("lib") !== "0") studio.set({ lib: true });
     if (how === "new" && !store.get("guided")) setTour(true);
     addEventListener("sideb-guide", guide);
-    const gone = () => studio.saveNow(); addEventListener("pagehide", gone);
-    return () => { removeEventListener("sideb-guide", guide); removeEventListener("pagehide", gone); studio.saveNow(); studio.player.stop(); };
+    if (store.get("mic")) { store.set("mic", ""); studio.set({ mix: "tape", open: true }); }
+    const gone = () => studio.saveNow(), leaving = (e: BeforeUnloadEvent) => { if (studio.taping) e.preventDefault(); }; addEventListener("pagehide", gone); addEventListener("beforeunload", leaving);
+    return () => { removeEventListener("sideb-guide", guide); removeEventListener("pagehide", gone); removeEventListener("beforeunload", leaving); studio.saveNow(); studio.player.stop(); studio.input.leave(); };
   }, []);
   const end = () => { store.set("guided", "1"); setTour(false); };
   useKeys(setPanel);
@@ -107,6 +108,7 @@ function useKeys(open: (p: Panel) => void) {
       // Under Play these letters are piano keys.
       if (studio.s.open && !studio.s.mix && studio.s.tab === "play") return;
       if (e.code === "KeyX") return studio.mixer();
+      if (e.code === "KeyI") return studio.mixer("tape");
       if (e.code === "KeyB") return studio.shelf();
       if (e.code === "KeyW") return studio.surface("waves");
       if (e.code === "KeyM" && studio.chosen.length) return studio.mutePart();

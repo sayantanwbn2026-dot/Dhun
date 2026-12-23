@@ -38,7 +38,7 @@ export type Auto = { id: number; to: string; on: boolean; dots: Dot[] };
 /** Changes to how an instrument sounds. Only what was touched is kept. sound/dials.ts says what each one means. */
 export type Patch = Record<string, number>;
 /** Facts about a song someone brought. The sound itself stays on their device. */
-export type Song = { file: string; name: string; seconds: number; bpm: number | null; first: number; fit: boolean; voice: boolean; /** Half steps up or down, without changing the speed. */ pitch?: number; back?: boolean };
+export type Song = { file: string; name: string; seconds: number; bpm: number | null; first: number; fit: boolean; voice: boolean; /** Half steps up or down, without changing the speed. */ pitch?: number; back?: boolean; /** Recorded over a loop: how long one round of it was, in ticks. */ pass?: number };
 export type Kind = "drums" | "tone" | "song";
 export type Layer = {
   id: number; kind: Kind; sound: string; hue: number;
@@ -106,6 +106,13 @@ export function* notesIn(l: Layer, a: number, b: number): Generator<{ t: number;
       for (const n of x.notes) { const t = x.at + k * x.loop + n.t; if (t >= a && t < b && t < end) yield { t, d: Math.min(n.d, end - t), p: n.p, v: n.v }; }
   }
 }
+
+/* ---------- what was recorded here ---------- */
+/** From a microphone or a sound card, not a file someone brought. */
+export const isTake = (l: Pick<Layer, "song">) => l.song?.file[0] === "r";
+/** The rounds of a recording made over a loop: how many, and how long each one is in the recording. */
+export function roundsOf(s: Song) { if (!s.pass || !s.bpm) return null; const long = tickSeconds(s.bpm) * s.pass, n = Math.round((s.seconds - s.first) / long); return n > 1 ? { n, long } : null; }
+export const roundAt = (s: Song, r: { n: number; long: number }, from: number) => clamp(Math.floor((from - s.first) / r.long + 0.002), 0, r.n - 1);
 
 /* ---------- keys and scales ---------- */
 export const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];

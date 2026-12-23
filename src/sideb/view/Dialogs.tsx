@@ -56,7 +56,7 @@ function Add({ close }: { close: () => void }) {
   const OWN = [[w("Your own song"), w("MP3, WAV, M4A or MP4. It stays on your device."), SOUND_FILES, (f: File) => studio.bringSong(f)], [w("One sound"), w("A voice, a bottle, a door. Play it from the keys."), SOUND_FILES, (f: File) => studio.bringOwn(f, null)], [w("Notes"), w("A MIDI file from any other music software."), MIDI_FILES, (f: File) => studio.bringMidi(f)]] as const;
   return (
     <Sheet title={w("Add a layer")} close={close} wide>
-      <ul className="sh-own">{OWN.map(([name, about, accept, bring]) => <li key={name}><FileButton className="sh-card" accept={accept} words={<><b>{name}</b><small>{about}</small></>} pick={(f) => { close(); void bring(f); }} /></li>)}</ul>
+      <ul className="sh-own"><li><button type="button" className="sh-card" onClick={() => { close(); studio.set({ mix: "tape", open: true }); }}><b>{w("Your voice or instrument")}</b><small>{w("Recorded through a microphone or a sound card.")}</small></button></li>{OWN.map(([name, about, accept, bring]) => <li key={name}><FileButton className="sh-card" accept={accept} words={<><b>{name}</b><small>{about}</small></>} pick={(f) => { close(); void bring(f); }} /></li>)}</ul>
       <div className="sh-groups"><Groups kind="all" pick={(kind, id) => { studio.addLayer(kind, id); close(); }} /></div>
     </Sheet>
   );
@@ -77,7 +77,7 @@ function Marks({ close }: { close: () => void }) {
 }
 
 const KEYS: readonly [string, readonly (readonly [string, string])[]][] = [
-  [k("Playing"), [["Space", k("Play or stop")], ["Home", k("Back to the start")], ["L", k("Loop")], ["R", k("Record")], ["X", k("Mixer")], ["B", k("Sounds")], ["W", k("Waves")], ["T", k("Tap the tempo")], ["Esc", k("Close the editor")]]],
+  [k("Playing"), [["Space", k("Play or stop")], ["Home", k("Back to the start")], ["L", k("Loop")], ["R", k("Record")], ["X", k("Mixer")], ["B", k("Sounds")], ["W", k("Waves")], ["I", k("Microphone or sound card")], ["T", k("Tap the tempo")], ["Esc", k("Close the editor")]]],
   [k("Blocks"), [["Shift", k("Hold and drag to pick several")], ["{cmd}C  {cmd}X  {cmd}V", k("Copy, cut, paste at the line")], ["{cmd}D", k("Duplicate")], ["{cmd}A", k("Pick every block")], ["S", k("Split at the line")], ["M", k("Mute")], ["Del", k("Delete")], [k("Up and down"), k("The layer above or below")]]],
   [k("Notes"), [["Shift", k("Hold and drag to pick several")], [k("Right button"), k("Erase")], ["{cmd}C  {cmd}X  {cmd}V", k("Copy, cut, paste")], ["{cmd}D", k("Repeat what is picked")], [k("Arrows"), k("Move what is picked")], [k("Shift and arrows"), k("Longer, shorter, or an octave")]]],
   [k("Everywhere"), [["{cmd}Z", k("Undo")], ["{cmd}Y", k("Redo")], [k("Double press"), k("A dial goes back to where it was")], ["?", k("This list")]]],

@@ -6,7 +6,7 @@ import { build } from "vite";
 
 const src = fileURLToPath(new URL("../src", import.meta.url));
 const made = await build({ configFile: false, logLevel: "error", resolve: { alias: { "@": src } }, publicDir: false, ssr: { noExternal: true }, build: { ssr: fileURLToPath(new URL("./sideb-entry.ts", import.meta.url)), write: false, minify: false } });
-const { model, recipe, tools, starters, make, fx, midi, fromMidi, readMidi, zip, unzip } = await import(`data:text/javascript;base64,${Buffer.from((Array.isArray(made) ? made[0] : made).output[0].code).toString("base64")}`);
+const { model, recipe, tools, starters, make, fx, midi, fromMidi, readMidi, zip, unzip, take, wavBytes } = await import(`data:text/javascript;base64,${Buffer.from((Array.isArray(made) ? made[0] : made).output[0].code).toString("base64")}`);
 /** Without the numbers things are given while a piece is open, and with notes in the order saving puts them. */
 const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (k === "id" || v === undefined ? undefined : k === "notes" ? [...v].sort((a, b) => a.t - b.t || a.p - b.p) : v)));
 const bytes = (b) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -122,3 +122,33 @@ test("a movement of the hand comes back with every repeat, and nothing else move
   assert.ok(out && out.length <= model.MOST_DOTS); assert.ok(out.every((d, i) => d.v >= 0 && d.v <= 1 && (!i || d.t > out[i - 1].t))); assert.deepEqual([out[0], out.at(-1)], [was[0], was[1]]);
   const first = out.filter((d) => d.t >= 768 && d.t < 1160), second = out.filter((d) => d.t >= 1536 && d.t < 1928); assert.ok(first.length > 2); assert.deepEqual(second.map((d) => [d.t - 768, d.v]), first.map((d) => [d.t, d.v]));
 });
+
+/* ---------- recording through a sound card ---------- */
+const ramp = (from, n, c = 1) => ({ from, x: Array.from({ length: c }, (_, k) => Float32Array.from({ length: n }, (_, i) => (from + i) * (k ? -1 : 1))) });
+test("a recording is cut to the exact sample, whatever pieces it arrived in", () => {
+  const reel = [ramp(1000, 1024), ramp(2024, 1024), ramp(4072, 1024)], [x] = take.splice(reel, 1500, 3000);
+  assert.equal(x.length, 3000); assert.equal(x[0], 1500); assert.equal(x[1547], 3047); assert.equal(x[1548], 0, "what never arrived is silence"); assert.equal(x[2572], 4072); assert.equal(x[2999], 4499);
+  assert.equal(take.splice(reel, 500, 1000)[0][499], 0, "and so is the time before it began");
+});
+test("when the music was held up, that time is left out and the rest still lines up", () => {
+  const [x] = take.splice([ramp(0, 1024), ramp(1024, 1024), ramp(2048, 1024)], 100, 2000, [{ at: 1100, by: 300 }]);
+  assert.equal(x[999], 1099); assert.equal(x[1000], 1400); assert.equal(x[1999], 2399);
+});
+test("a guitar in one socket goes in the middle, and stereo stays stereo", () => {
+  const one = Float32Array.from({ length: 4800 }, (_, i) => Math.sin(i / 7) * 0.4), two = Float32Array.from({ length: 4800 }, (_, i) => Math.sin(i / 11) * 0.4), none = new Float32Array(4800);
+  assert.deepEqual(take.settleSides([one, none]), [one]); assert.deepEqual(take.settleSides([none, two]), [two]); assert.deepEqual(take.settleSides([one, one.slice()]), [one]); assert.equal(take.settleSides([one, two]).length, 2);
+  assert.equal(take.burst([one]), false); assert.equal(take.burst([one.map((v) => Math.max(-1, Math.min(1, v * 9)))]), true);
+});
+test("the delay of a sound card is measured to a tenth of a millisecond, also in a noisy room", () => {
+  const sr = 48000, y = take.chirp(sr), gap = Math.round(sr * 0.55), late = 5763; let seed = 7; const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.08;
+  const x = Float32Array.from({ length: sr * 3.4 }, noise); for (let k = 0; k < 6; k++) y.forEach((v, i) => { x[k * gap + late + i] += v * 0.3; });
+  const all = Array.from({ length: 6 }, (_, k) => take.lateness(x, y, k * gap, sr / 2)), v = take.agree(all, sr * 0.002);
+  assert.ok(Math.abs(v - late) < 5, String(v)); assert.equal(take.agree(Array.from({ length: 6 }, (_, k) => take.lateness(Float32Array.from({ length: sr * 3.4 }, noise), y, k * gap, sr / 2)), sr * 0.002), null, "and silence is not mistaken for an answer");
+});
+test("a recording with several takes survives being saved, and knows its takes", () => {
+  const p = starters.starter(0), spt = model.tickSeconds(p.bpm), first = 384 * spt, song = { file: "rabc123", name: "Recording 1", seconds: Math.round((first + 3 * 768 * spt) * 10) / 10, bpm: p.bpm, first: Math.round(first * 1000) / 1000, fit: true, voice: true, pass: 768 };
+  p.layers.push(model.layer("song", "song", 3, [{ ...model.part(0, 1), at: 384, len: 768, from: Math.round((first + 768 * spt) * 1000) / 1000 }], { song }));
+  const q = recipe.decode(recipe.encode(p)), l = q.layers.at(-1); assert.deepEqual(plain(l.song), plain(song)); const r = model.roundsOf(l.song); assert.equal(r.n, 3); assert.equal(model.roundAt(l.song, r, l.parts[0].from), 1); assert.ok(model.isTake(l));
+  assert.equal(model.roundsOf({ ...song, pass: undefined }), null);
+});
+test("one channel makes a proper WAV half the size", () => { const x = new Float32Array(480).fill(0.5), a = wavBytes(x, null, 48000), b = wavBytes(x, x, 48000), v = new DataView(a.buffer); assert.equal(v.getUint16(22, true), 1); assert.equal(v.getUint32(28, true), 48000 * 3); assert.equal(a.length - 44, (b.length - 44) / 2); });

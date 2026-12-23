@@ -138,7 +138,7 @@ const privacy = page({
     title: "What we keep and why",
     parts: [
       { title: "When you buy", text: "Your email address, the plan, the price and the country your connection comes from. We need these to deliver the plan, answer you and send money back.\n\nIf your plan is switched on by hand, the email of your Spotify account. We never ask for your Spotify password.\n\nYour card number goes straight to the payment company. It never reaches us." },
-      { title: "When you make an account", text: "With Google: your name and email address. We don't get your Google password, contacts or files.\n\nWith an email address: that address and a password. The password is stored scrambled, so nobody here can read it.\n\nYour country, city and phone number, which you type yourself. We use the phone number only when something about an order needs a call or a message.\n\nPieces you choose to save on Side B. Songs you open there stay on your device and are never sent to us." },
+      { title: "When you make an account", text: "With Google: your name and email address. We don't get your Google password, contacts or files.\n\nWith an email address: that address and a password. The password is stored scrambled, so nobody here can read it.\n\nYour country, city and phone number, which you type yourself. We use the phone number only when something about an order needs a call or a message.\n\nPieces you choose to save on Side B. Songs you open there, and anything you record there, stay on your device and are never sent to us." },
       { title: "When you write to us", text: "Your email address, your message and the order number if you give one. We use them to answer you, and delete them a year after we've answered." },
       { title: "Who can see it", text: "You, and the people who run this shop. Only the shop's owner can see phone numbers.\n\nAccounts are stored with Supabase, in Mumbai, India. Google handles signing in if you choose it. A payment company handles paying.\n\nWe don't sell your details or show adverts." },
       { title: "Cookies", text: "Cookies that keep you signed in, and nothing else. There are no advertising or tracking cookies.\n\nWe count visits to checkout without cookies or anything that points to you." },
@@ -326,7 +326,7 @@ const terms = page({
       { title: "Delivery", text: "We send your plan by email. You can follow it on your order page. Check that your email address is right, because that's where it goes." },
       { title: "Refunds", text: "They're explained on the [refunds page](/refunds), which is part of these terms." },
       { title: "Your side", text: "Use the plan on one account. Don't sell it on. Don't pay with a card that isn't yours." },
-      { title: "Side B", text: "What you make on Side B is yours. If you bring in a song, make sure you're allowed to use it. It stays on your device." },
+      { title: "Side B", text: "What you make on Side B is yours. If you bring in a song, make sure you're allowed to use it. Songs and recordings stay on your device." },
       { title: "Your rights", text: "You may have rights as a buyer where you live. Nothing here takes them away." },
       { title: "Changes", text: "If these terms change, the ones shown when you paid still apply to that order." },
       { title: "Ask us", text: "[Write to us](/help) if anything here isn't clear." },

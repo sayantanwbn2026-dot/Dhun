@@ -70,7 +70,7 @@ export function encode(p: Piece): string {
     if (patch.length) { o.n(patch.length); for (const [i, v] of patch) { o.n(i); o.fine(v); } }
     if (pads.length) { o.n(pads.length); for (const [i, x] of pads) { o.n(+i); o.n((x.name ? 1 : 0) | (x.kit ? 2 : 0) | (x.own ? 4 : 0) | (x.rev ? 8 : 0) | (x.mute ? 16 : 0) | PADS.reduce((n, k, j) => n | (x[k] === undefined ? 0 : 32 << j), 0)); if (x.name) o.s(x.name); if (x.kit) { o.n(KIT_IDS.indexOf(x.kit)); o.n(x.pad ?? 0); } if (x.own) o.own(x.own); for (const k of PADS) if (x[k] !== undefined) o.fine(x[k]); } }
     if (l.own) { o.own(l.own); o.n(l.own.key); o.n(l.own.loop ? 1 : 0); }
-    if (l.song) { const s = l.song; o.s(s.file); o.s(s.name); o.n(s.seconds * 10); o.n((s.bpm ?? 0) * 100); o.n(s.first * 1000); o.n((s.fit ? 1 : 0) | (s.voice ? 2 : 0) | (s.back ? 4 : 0)); o.n((s.pitch ?? 0) + 24); }
+    if (l.song) { const s = l.song; o.s(s.file); o.s(s.name); o.n(s.seconds * 10); o.n((s.bpm ?? 0) * 100); o.n(s.first * 1000); o.n((s.fit ? 1 : 0) | (s.voice ? 2 : 0) | (s.back ? 4 : 0) | (s.pass ? 8 : 0)); o.n((s.pitch ?? 0) + 24); if (s.pass) o.n(s.pass / STEP); }
     o.n(parts.length); for (const { x, i } of parts) { o.n(x.at / STEP); o.n(x.len / STEP); o.n(l.kind === "song" ? x.from * 1000 : i); o.n((x.mute ? 1 : 0) | (x.link ? 2 : 0) | (x.in || x.out ? 4 : 0)); if (x.link) o.n(x.link); if (x.in || x.out) { o.n(x.in ?? 0); o.n(x.out ?? 0); } }
   }
   let s = ""; for (let i = 0; i < o.b.length; i += 8192) s += String.fromCharCode(...o.b.slice(i, i + 8192));
@@ -122,7 +122,7 @@ function newest(b: Uint8Array): Piece {
       return [i, x];
     }));
     if (f & 64) { const own = r.own(), k = r.n(108); l.own = { ...own, key: Math.max(21, k), loop: !!r.n(1) }; }
-    if (kind === "song") { const file = r.file(), title = r.s(40) || w("Your song"), seconds = r.n(72000) / 10, tempo = r.n(40000) / 100, first = r.n(7200000) / 1000, g = r.n(7), pitch = r.n(48) - 24; l.song = { file, name: title, seconds, bpm: tempo > 20 ? tempo : null, first, fit: !!(g & 1), voice: !!(g & 2), ...(g & 4 && { back: true }), ...(pitch && { pitch }) }; }
+    if (kind === "song") { const file = r.file(), title = r.s(40) || w("Your song"), seconds = r.n(72000) / 10, tempo = r.n(40000) / 100, first = r.n(7200000) / 1000, g = r.n(15), pitch = r.n(48) - 24, pass = g & 8 ? r.n(END / STEP) * STEP : 0; l.song = { file, name: title, seconds, bpm: tempo > 20 ? tempo : null, first, fit: !!(g & 1), voice: !!(g & 2), ...(g & 4 && { back: true }), ...(pitch && { pitch }), ...(pass && { pass }) }; }
     let end = 0;
     l.parts = Array.from({ length: r.n(MOST_BARS) }, () => { const at = r.n(END / STEP) * STEP, len = r.n(END / STEP) * STEP, x = r.n(7200000), g = r.n(7); return { at, len, x, mute: !!(g & 1), link: g & 2 ? r.n(9999) : 0, in: g & 4 ? r.n(END) : 0, out: g & 4 ? r.n(END) : 0 }; }).sort((x, y) => x.at - y.at).map((x) => {
       if (x.at < end || x.len < STEP || x.at + x.len > END) throw new Error("part");

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BAR, BEAT, LOOPS, STEP, barOf, free, keyName, type Layer } from "../model";
+import { BAR, BEAT, LOOPS, STEP, barOf, free, isTake, keyName, roundAt, roundsOf, type Layer } from "../model";
 import { ideasFor, type Idea } from "../starters";
 import { nameOf, studio, useStudio, type Pen, type Tab } from "../studio";
 import { blockActs } from "./acts";
@@ -10,6 +10,7 @@ import { Maker } from "./Make";
 import { Mixer } from "./Mixer";
 import { Rack } from "./Rack";
 import { Sound } from "./Sound";
+import { Tape } from "./Tape";
 import { ToolList } from "./Tools";
 import { Btn, FileButton, Icon, Menu, Pick, Shape, Sheet, barAt, hue, iconOf, under, usePhone, type IconName } from "./ui";
 import { k, w } from "@/content/say";
@@ -28,10 +29,11 @@ export function Tabs<T extends string>({ list, now, pick }: { list: (readonly [T
 export function Editor() {
   const s = useStudio(), phone = usePhone(), l = studio.layer, x = studio.part, [zoom, setZoom] = useState(0), [menu, setMenu] = useState<ReturnType<typeof under> | null>(null);
   useEffect(() => setZoom(0), [s.layer, s.tab]);
+  if (s.mix === "tape") return <Tape />;
   if (s.mix) return <Mixer />;
   if (!l) return null;
-  const song = l.kind === "song", drums = l.kind === "drums", B = barOf(s.piece), last = [["sound", w("Sound")], ["fx", w("Effects")], ["lines", w("Automation")]] as const, TABS: (readonly [Tab, string])[] = song ? [["notes", w("Song")], ...last] : [["notes", drums ? w("Beat") : w("Notes")], ["ideas", w("Ideas")], ["play", w("Play")], ...last];
-  const tab = TABS.some(([t]) => t === s.tab) ? s.tab : "notes", block = tab === "notes" && x, cycling = !!x && s.loop && s.range?.[0] === x.at, given = x ? x.loop / B : 1;
+  const song = l.kind === "song", drums = l.kind === "drums", B = barOf(s.piece), last = [["sound", w("Sound")], ["fx", w("Effects")], ["lines", w("Automation")]] as const, TABS: (readonly [Tab, string])[] = song ? [["notes", isTake(l) ? w("Recording") : w("Song")], ...last] : [["notes", drums ? w("Beat") : w("Notes")], ["ideas", w("Ideas")], ["play", w("Play")], ...last];
+  const tab = TABS.some(([t]) => t === s.tab) ? s.tab : "notes", block = tab === "notes" && x, cycling = !!x && s.loop && s.range?.[0] === x.at, given = x ? x.loop / B : 1, rounds = l.song ? roundsOf(l.song) : null;
   const repeats = [...new Set([...LOOPS, given])].sort((a, b) => a - b).map((n) => [n, n === 1 ? w("1 bar") : w("{n} bars", { n: Math.round(n * 100) / 100 })] as const);
   const fade = (side: "in" | "out") => <Pick label={side === "in" ? w("Fade in") : w("Fade out")} value={x?.[side] ?? 0} options={[...new Set([0, BEAT, B, B * 2, B * 4, x?.[side] ?? 0])].sort((a, b) => a - b).map((t) => [t, !t ? w("None") : t === BEAT ? w("1 beat") : t === B ? w("1 bar") : w("{n} bars", { n: Math.round((t / B) * 100) / 100 })] as const)} onPick={(t) => { if (x) studio.setPart(x.id, { [side]: t ? Math.min(t, x.len) : undefined }); }} />;
   return (
@@ -57,6 +59,7 @@ export function Editor() {
         {l.kind === "tone" && <Btn icon="chord" label={w("Write whole chords")} words={w("Chords")} on={s.chords} onClick={() => studio.set({ chords: !s.chords })} />}
         {l.kind === "tone" && <Btn icon="ghost" label={w("Show the notes of the other layers behind these")} words={w("Other layers")} on={s.ghosts} onClick={() => studio.set({ ghosts: !s.ghosts })} />}
         {!song && <Btn icon="loud" label={w("Loudness of each note")} words={w("Loudness")} on={s.loud} onClick={() => studio.set({ loud: !s.loud })} />}
+        {rounds && <Pick label={w("Take")} value={roundAt(l.song!, rounds, x.from)} options={Array.from({ length: rounds.n }, (_, i) => [i, w("{n} of {all}", { n: i + 1, all: rounds.n })] as const)} onPick={(i) => studio.round(x.id, i)} />}
         {song && <>{fade("in")}{fade("out")}</>}
         <span className="ed-gap" />
         <Btn icon="less" label={w("See more at once")} disabled={!zoom} onClick={() => setZoom(zoom - 1)} /><Btn icon="add" label={w("Look closer")} disabled={zoom > 6} onClick={() => setZoom(zoom + 1)} />
@@ -72,7 +75,7 @@ export function Editor() {
 }
 
 function NoBlock({ l }: { l: Layer }) {
-  if (l.kind === "song") return <div className="ed-empty"><p>{w("This song has no block left.")}</p><button type="button" className="btn" onClick={() => studio.undo()}>{w("Undo")}</button></div>;
+  if (l.kind === "song") return <div className="ed-empty"><p>{isTake(l) ? w("This recording has no block left.") : w("This song has no block left.")}</p><button type="button" className="btn" onClick={() => studio.undo()}>{w("Undo")}</button></div>;
   const B = barOf(studio.s.piece); let bar = Math.floor(studio.player.spot / B); while (bar < 127 && !free(l, bar * B, (bar + 1) * B)) bar++;
   return <div className="ed-empty"><p>{l.parts.length ? w("Pick a block above, or add one.") : w("A block holds the notes. Add the first one.")}</p><button type="button" className="btn" onClick={() => studio.addPart(l.id, bar)}>{w("Add a block at bar {n}", { n: bar + 1 })}</button></div>;
 }

@@ -13,11 +13,11 @@ import { w } from "@/content/say";
 /* Every level side by side, and what sits on the whole piece. */
 const dB = (v: number) => { const d = decibels(v); return d === -Infinity ? "−∞" : `${d > 0.05 ? "+" : d < -0.05 ? "−" : ""}${Math.abs(d).toFixed(1)}`; };
 export function Mixer() {
-  const s = useStudio(), phone = usePhone(), mix = s.mix ?? "levels", { piece } = s, on = heard(piece), m = piece.master ?? REST;
+  const s = useStudio(), phone = usePhone(), mix = s.mix && s.mix !== "tape" ? s.mix : "levels", { piece } = s, on = heard(piece), m = piece.master ?? REST;
   return (
     <section className="ed mx" aria-label={w("Mixer")}>
       <div className="ed-top"><h2>{phone && <Btn icon="back" label={w("Back to all layers")} onClick={() => studio.close()} />}<span>{w("Mixer")}</span></h2>
-        <Tabs<Mix> list={[["levels", w("Levels")], ["fx", w("Master effects")], ["lines", w("Master automation")]]} now={mix} pick={(t) => studio.set({ mix: t })} />
+        <Tabs<Exclude<Mix, "tape">> list={[["levels", w("Levels")], ["fx", w("Master effects")], ["lines", w("Master automation")]]} now={mix} pick={(t) => studio.set({ mix: t })} />
         {!phone && <Btn icon="close" label={w("Close the mixer")} className="ed-close" onClick={() => studio.mixer()} />}</div>
       <div className="ed-body" id="ed-body" role="tabpanel" aria-labelledby={`tab-${mix}`}>
         {mix === "fx" ? <Rack id={null} /> : mix === "lines" ? <Lines id={null} /> : <div className="mx-all" data-lenis-prevent="">

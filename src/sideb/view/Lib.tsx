@@ -60,6 +60,7 @@ export function Lib({ done }: { /** On a phone it fills a sheet, and closes once
     addEventListener("pointermove", go); addEventListener("pointerup", end); addEventListener("pointercancel", end);
   };
   const OWN: [string, string, string, IconName, (f: File) => unknown][] = [[w("Your own song"), w("MP3, WAV, M4A or MP4. It stays on your device."), SOUND_FILES, "song", (f) => studio.bringSong(f)], [w("One sound"), w("A voice, a bottle, a door. Play it from the keys."), SOUND_FILES, "keys", (f) => studio.bringOwn(f, null)], [w("Notes"), w("A MIDI file from any other music software."), MIDI_FILES, "keyed", (f) => studio.bringMidi(f)], [w("A project"), w("A Side B file you saved with Export."), PIECE_FILES, "files", (f) => studio.bringProject(f)]];
+  const mic = <button type="button" className="lib-card" onClick={() => { done?.(); studio.set({ mix: "tape", open: true }); }}><span><Icon name="mic" /><span><b>{w("Your voice or instrument")}</b><small>{w("Recorded through a microphone or a sound card.")}</small></span></span></button>;
   return (
     <aside className="lib" aria-label={w("Sounds")} data-sheet={!!done || undefined}>
       <div className="lib-top">
@@ -68,14 +69,14 @@ export function Lib({ done }: { /** On a phone it fills a sheet, and closes once
       </div>
       <Seg<Shelf> label={w("What to look through")} className="lib-tabs" value={shelf} options={[["sounds", w("Sounds")], ["loops", w("Loops")], ["fx", w("Effects")], ["own", w("Yours")]]} onPick={(v) => { stop(); setShelf(v); }} />
       <div className="lib-list" data-lenis-prevent="">
-        {shelf === "own" ? <ul className="lib-own">{OWN.map(([name, about, accept, icon, bring]) => <li key={name}><FileButton className="lib-card" accept={accept} words={<><Icon name={icon} /><span><b>{name}</b><small>{about}</small></span></>} pick={(f) => { done?.(); void bring(f); }} /></li>)}</ul>
-          : !list.length ? <p className="lib-none">{w("Nothing here has that name.")}</p>
-          : groups.map((g) => <section key={g}><h3>{g}</h3><ul>{list.filter((x) => x.group === g).map((x) => (
+        {shelf === "own" ? <ul className="lib-own"><li>{mic}</li>{OWN.map(([name, about, accept, icon, bring]) => <li key={name}><FileButton className="lib-card" accept={accept} words={<><Icon name={icon} /><span><b>{name}</b><small>{about}</small></span></>} pick={(f) => { done?.(); void bring(f); }} /></li>)}</ul>
+          : !list.length && !(done && shelf === "sounds" && !q) ? <p className="lib-none">{w("Nothing here has that name.")}</p>
+          : <>{done && shelf === "sounds" && !q && <div className="lib-own">{mic}</div>}{groups.map((g) => <section key={g}><h3>{g}</h3><ul>{list.filter((x) => x.group === g).map((x) => (
             <li key={x.id} data-on={heard === x.id || undefined}>
               <button type="button" className="lib-item" data-tip={x.about} aria-label={x.hear ? w("Hear {name}", { name: x.name }) : w("Add {name}", { name: x.name })} onPointerDown={(e) => drag(e, x)} onClick={() => { if (dragged.current) { dragged.current = false; return; } if (x.hear) hear(x); else add(x); }} onDoubleClick={() => { if (x.hear) add(x); }}>
                 {x.hear && <Icon name={heard === x.id ? "stop" : x.icon ?? "play"} />}<span>{x.name}{phone && x.about && <small>{x.about}</small>}</span>{x.loop && <LoopShape x={x.loop} />}</button>
               <Btn icon="add" label={w("Add {name}", { name: x.name })} onClick={() => add(x)} />
-            </li>))}</ul></section>)}
+            </li>))}</ul></section>)}</>}
       </div>
       <p className="lib-foot">{shelf === "fx" ? (l ? w("Goes on {name}", { name: nameOf(l) }) : w("Goes on the whole piece")) : shelf === "own" ? w("Your files stay on your device.") : done ? w("Press to hear it. Plus adds it.") : w("Press to hear. Plus or drag to add.")}</p>
       {ghost && <span className="lib-ghost" style={{ left: ghost.x, top: ghost.y }} aria-hidden="true">{ghost.name}</span>}

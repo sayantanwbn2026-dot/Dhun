@@ -32,6 +32,10 @@ export class Player {
   sketch: Caught[] | null = null;
   /** While counting in, the tick the music starts on. */
   counting: number | null = null;
+  /** Sound is being recorded: the piece may run on past its end. */
+  taping = false;
+  /** The moment the music started after the count, and every time it was held up since. */
+  began = 0; readonly stalls: { at: number; by: number }[] = [];
   private out!: GainNode; private input!: AudioNode; private aside: Desk | null = null; private clicks!: GainNode; private meter!: AnalyserNode;
   private cursor = 0; private time = 0; private marks: Mark[] = []; private timer = 0; private bye = 0;
   private hands = new Map<string, Voice>(); private bins = new Float32Array(1024); private openEnd = false;
@@ -45,8 +49,7 @@ export class Player {
     let ctx: AudioContext;
     try { ctx = new AC({ sampleRate: RATE, latencyHint: "interactive" }); } catch { ctx = new AC(); }
     this.ctx = ctx; void ctx.resume();
-    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = "playback";
+    this.mode(false);
     this.out = ctx.createGain(); this.meter = ctx.createAnalyser(); this.meter.fftSize = 1024; this.out.connect(this.meter); this.out.connect(ctx.destination);
     this.clicks = ctx.createGain(); this.clicks.gain.value = 0.5; this.clicks.connect(ctx.destination);
     this.input = master(ctx, this.out).input; this.desk = new Desk(ctx, this.input, true); this.desk.sync(this.host.piece());
@@ -55,6 +58,12 @@ export class Player {
     void this.warm(this.host.piece());
     return ctx;
   }
+  /** Phones want to know whether a page only plays, or listens too. */
+  mode(recording: boolean) { const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession; if (session) try { session.type = recording ? "play-and-record" : "playback"; } catch { /* as it was */ } }
+  /** Something from outside is heard with the rest. */
+  listen(n: AudioNode) { n.connect(this.out); }
+  /** How far behind the ear is. */
+  get behind() { return this.ctx ? Math.min(0.3, this.ctx.outputLatency || this.ctx.baseLatency || 0) : 0; }
   private warming = 0;
   /** Works out the notes a piece needs before they are due, a few at a time. */
   async warm(p: Piece) {
@@ -65,16 +74,17 @@ export class Player {
 
   /* ---------- transport ---------- */
   play(from = this.spot, count = false) {
+    if (this.playing && this.taping && !count) return; // a recording holds the line where it is
     const ctx = this.wake();
     if (!ctx || !this.desk) return;
     clearTimeout(this.bye);
     if (this.playing) this.halt();
     const p = this.host.piece(), loop = this.host.loop(), bar = barOf(p), end = barsOf(p) * bar;
     if (loop && (from >= loop[1] || from < loop[0]) && !count) from = loop[0]; else if (!loop && !count && end && from >= end) from = 0;
-    this.openEnd = !!this.caught && !loop;
+    this.openEnd = (!!this.caught || this.taping) && !loop;
     this.counting = count ? from : null;
     this.playing = true; this.spot = from;
-    this.cursor = count ? from - bar : from; this.time = ctx.currentTime + 0.06; this.marks = [];
+    this.cursor = count ? from - bar : from; this.time = ctx.currentTime + 0.06; this.marks = []; this.stalls.length = 0; this.began = this.time + (count ? bar * tickSeconds(p.bpm) : 0);
     this.desk.sync(p, ctx.currentTime); this.desk.jump(); this.host.playing(true);
     if (!count) this.songsFrom(this.cursor, this.time);
     this.pump(); this.timer = window.setInterval(() => this.pump(), 25);
@@ -88,7 +98,7 @@ export class Player {
 
   private pump() {
     const ctx = this.ctx!, desk = this.desk!, now = ctx.currentTime, p = this.host.piece(), spt = tickSeconds(p.bpm), loop = this.host.loop(), bar = barOf(p), end = Math.max(bar, barsOf(p) * bar);
-    if (this.time < now - 0.05) this.time = now + 0.03; // the page was asleep
+    if (this.time < now - 0.05) { const by = now + 0.03 - this.time; if (this.counting === null) this.stalls.push({ at: this.time, by }); else this.began += by; this.time = now + 0.03; } // the page was asleep
     while (this.time < now + (document.hidden ? HIDDEN : AHEAD)) {
       const m = this.marks[this.marks.length - 1];
       if (!m || m.spt !== spt || m.swing !== p.swing || Math.abs(m.time + (warp(this.cursor, p.swing) - warp(m.tick, p.swing)) * spt - this.time) > 0.0005) this.marks.push({ time: this.time, tick: this.cursor, spt, swing: p.swing });
@@ -129,7 +139,7 @@ export class Player {
   /** The tick being heard at this moment. */
   tick() {
     if (!this.playing || !this.ctx) return this.spot;
-    const t = this.ctx.currentTime - Math.min(0.3, this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    const t = this.ctx.currentTime - this.behind;
     let m = this.marks[0]; for (const x of this.marks) if (x.time <= t) m = x;
     return m ? unwarp(warp(m.tick, m.swing) + Math.max(0, t - m.time) / m.spt, m.swing) : this.spot;
   }

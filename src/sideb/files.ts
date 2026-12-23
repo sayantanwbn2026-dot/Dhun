@@ -1,6 +1,7 @@
 import { study, type Shape } from "./engine/song";
 import type { Own, Song } from "./model";
 import { w } from "@/content/say";
+import { wavBytes } from "./engine/wav";
 
 /*
   Songs people bring. They are opened here, kept in this browser so a refresh
@@ -56,7 +57,15 @@ export async function bringSound(ctx: BaseAudioContext, file: File): Promise<Own
   const id = newId("s"); open.set(id, { buffer, gain: peak(buffer) }); await base("readwrite", (s) => s.put(copy, id));
   return { file: id, name: clean(file.name) || w("Your sound"), from: Math.max(0, a / sr - 0.002), to: Math.min(buffer.duration, b / sr + 0.02) };
 }
-const newId = (kind: "f" | "s") => `${kind}${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+/** Keeps what was recorded here, like a song someone brought. `kept` is false when this browser has no room for it. */
+export async function keepTake(x: readonly Float32Array<ArrayBuffer>[], sr: number) {
+  const id = newId("r"), buffer = new AudioBuffer({ numberOfChannels: x.length, length: x[0].length, sampleRate: sr }); x.forEach((v, c) => buffer.copyToChannel(v, c));
+  await settle(id, buffer); const done = await base("readwrite", (s) => s.put(new Blob([wavBytes(x[0], x[1] ?? null, sr)]), id));
+  return { file: id, seconds: buffer.duration, kept: done !== undefined };
+}
+/** A recording stops here, in seconds, so it always opens again. */
+export const mostTape = () => 60 * (small() ? 6 : 10) - 15;
+const newId = (kind: "f" | "s" | "r") => `${kind}${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 const clean = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[_\p{C}]/gu, " ").trim().slice(0, 40);
 /** What a project file carries, and how it comes back. */
 export const kept = (id: string) => base<Blob>("readonly", (s) => s.get(id));
