@@ -1,13 +1,15 @@
 import { useSyncExternalStore } from "react";
 import { Refused, bring, bringSound, keepTake, mostTape, tidy } from "./files";
 import { burst, settleSides } from "./engine/take";
-import { BEAT, BPM, END, LOOPS, MOST_FX, MOST_LAYERS, MOST_NOTES, MOST_PADS, REST, STEP, autoOf, barOf, barsOf, clamp, filesOf, free, isTake, layer, nextHue, part, rebar, rekey, remeter, roundAt, roundsOf, tickSeconds, uid, unwarp, warp, BAR, type Auto, type Dot, type Effect, type Key, type Kind, type Layer, type Master, type Note, type PadSet, type Part, type Piece } from "./model";
+import { BEAT, BPM, END, keyName, LOOPS, MOST_FX, MOST_LAYERS, MOST_NOTES, MOST_PADS, REST, STEP, autoOf, barOf, barsOf, clamp, filesOf, free, isTake, layer, nextHue, part, rebar, rekey, remeter, roundAt, roundsOf, tickSeconds, uid, unwarp, warp, BAR, type Auto, type Dot, type Effect, type Key, type Kind, type Layer, type Master, type Note, type PadSet, type Part, type Piece } from "./model";
 import { Player, type Caught, type Status } from "./player";
 import { decode, encode, fromLink } from "./recipe";
 import { fromMidi, openProject } from "./project";
 import { bassUnder, chordal, compose, isBass, kicksIn, layOut, STYLES, weave, withFill, withGhosts, around, type Style, type Walk } from "./make";
 import { blank, starter, type Idea, type Loop } from "./starters";
 import { Input } from "./input";
+import { beat, hits, sung, tune } from "./hum";
+import { theka, type Taal } from "./raga";
 import { joinClips, moveClips, splitClip } from "./clips";
 import type { KeySet } from "./keys";
 import { store } from "./store";
@@ -44,7 +46,7 @@ export type Strip = number | null;
 export { store };
 export type State = {
   piece: Piece; layer: number | null; part: number | null; /** Several blocks picked at once. */ many: number[]; open: boolean; tab: Tab; mix: Mix | null;
-  status: Status; playing: boolean; rec: "off" | "count" | "on"; /** Sound is being recorded, not notes. */ tape: boolean; /** The layer the last recording became, and whether it was too loud. */ took: { id: number; burst: boolean } | null;
+  status: Status; playing: boolean; rec: "off" | "count" | "on"; /** Sound is being recorded, not notes. */ tape: boolean; /** The layer the last recording became, and whether it was too loud. */ took: { id: number; burst: boolean; /** The clips it made, when the track was there before. */ parts?: number[]; /** It became notes. */ notes?: number } | null;
   loop: boolean; range: [number, number] | null; click: boolean;
   snap: number; pen: Pen; tools: boolean; ghosts: boolean; /** The pad whose row or sound is open. */ pad: number; /** The notes that are picked. */ sel: ReadonlySet<Note>; keyOnly: boolean; loud: boolean; tidy: boolean; octave: number; chords: boolean; way: Way; surf: Surf; lib: boolean; rack: Shelf; /** The effect whose dials are open. */ fx: number | null;
   /** What a press does on the tracks, and what clips land on: ticks, -1 for whole bars, 0 for whatever suits how close someone looks. */ hand: Hand; grid: number; /** How close the song is, and how often someone asked to see all of it. */ zoom: number; whole: number; /** The panels that are windows, and the one in front. */ out: Partial<Record<Pane, Box>>; front: Pane | null; /** What the mixer shows when it is a window. */ desk: Exclude<Mix, "tape">; /** The browser stands on the right. */ right: boolean; keys: KeySet; /** Where the hands were last: on the tracks or in a panel. */ area: "song" | "pane"; /** The energy line is shown. */ energy: boolean; /** What a recording becomes: sound, a tune, or a beat. */ make: "sound" | "tune" | "beat"; /** The mix check stands beside the mixer. */ checking: boolean; /** Notes are called Sa Re Ga. */ sargam: boolean;
@@ -281,6 +283,19 @@ class Studio {
     const B = this.bar, bass = x.kind === "tone" && toneOf(x.sound).group === "Bass", y = part(bar, clamp(barsOf(p) - bar, 4, 32), x.bars, rebar(x.notes(p), BAR, B), 0, B), l = layer(x.kind, x.sound, nextHue(p), [y], { room: x.kind === "drums" ? 0.06 : bass ? 0 : 0.25, vol: bass || x.kind === "drums" ? 0.75 : 0.62 });
     this.edit((q) => ({ ...q, layers: [...q.layers, l] }), "", { layer: l.id, part: y.id, many: [], mix: null, open: true, tab: "notes", say: w("{name} added", { name: x.name }) });
   }
+  /** A cycle for the tabla. The bars change to fit it, and it goes on the tabla track if there is one. */
+  addTaal(t: Taal, quick: boolean) {
+    const x = theka(t, quick), p = this.s.piece, fixed = p.layers.some((l) => l.song) && barOf({ meter: x.meter }) !== this.bar; if (fixed) { this.set({ error: w("{name} needs other bars, and a recording can't change its bars. Start a new piece for it.", { name: t.name }) }); return; }
+    const old = p.layers.find((l) => l.kind === "drums" && l.sound === "tabla"); if (!old && p.layers.length >= MOST_LAYERS) { this.set({ error: w("A piece holds {most} tracks. Delete one first.", { most: MOST_LAYERS }) }); return; }
+    let to = { id: 0, part: 0 }; this.set({ range: null, loop: false });
+    this.edit((q) => { const r = remeter(q, x.meter), B = barOf(r), n = clamp(barsOf(r), 4, 32), long = x.loop / B, y = part(0, Math.ceil(n / long) * long, long, x.notes, 0, B), l = old ? { ...r.layers.find((o) => o.id === old.id)!, parts: [y] } : layer("drums", "tabla", nextHue(r), [y], { room: 0.12, name: w("Tabla") }); to = { id: l.id, part: y.id }; return { ...r, layers: old ? r.layers.map((o) => (o.id === old.id ? l : o)) : [...r.layers, l] }; }, "", { say: w("{name} added", { name: t.name }) });
+    this.set({ layer: to.id, part: to.part, many: [], ...(!this.s.mix && { tab: "notes" as const, open: true }) }); if (!this.s.playing) this.player.play(0);
+  }
+  addDrone(x: { notes: Note[]; loop: number }) {
+    const p = this.s.piece, B = this.bar; if (p.layers.length >= MOST_LAYERS) { this.set({ error: w("A piece holds {most} tracks. Delete one first.", { most: MOST_LAYERS }) }); return; }
+    const y = part(0, clamp(barsOf(p), 4, 32), x.loop / B, x.notes, 0, B), l = layer("tone", "tanpura", nextHue(p), [y], { room: 0.3, vol: 0.55 });
+    this.edit((q) => ({ ...q, layers: [...q.layers, l] }), "", { layer: l.id, part: y.id, many: [], say: w("{name} added", { name: nameOf(l) }) }); if (!this.s.playing) this.player.play(0);
+  }
   /** A ready pattern dropped on a layer: into the block that is there, or as a new one. */
   dropLoop(id: number, x: Loop, bar: number) {
     const l = this.s.piece.layers.find((q) => q.id === id), B = this.bar; if (!l || l.kind !== x.kind) return this.addLoop(x, bar);
@@ -476,6 +491,14 @@ class Studio {
     this.set({ rec: "count", tape: true, took: null, error: null, say: w("Recording after one bar of clicks") }); this.player.play(at, true);
     clearTimeout(this.full); this.full = window.setTimeout(() => { if (this.take) { this.player.stop(); this.set({ error: w("That is as long as one recording can be here. It is kept, so carry on in a new one.") }); } }, mostTape() * 1000);
   }
+  /** A voice becomes notes on the picked track if there is room for them, or on a new one. The sound itself is let go. */
+  private write(x: readonly Float32Array[], sr: number, { at, len, from, spt, late }: { at: number; len: number; from: number; spt: number; late: boolean }) {
+    const p = this.s.piece, drums = this.s.make === "beat", mono = new Float32Array(Math.max(0, Math.min(x[0].length - Math.round(from * sr), Math.round(warp(len, p.swing) * spt * sr)))), o = Math.round(from * sr); for (const c of x) for (let i = 0; i < mono.length; i++) mono[i] += (c[o + i] ?? 0) / x.length;
+    const tick = (s: number) => unwarp(s / spt, p.swing), now = this.layer, mine = now && now.kind === (drums ? "drums" : "tone") && free(now, at, at + len) ? now : null, sound = mine?.sound ?? (drums ? p.layers.find((l) => l.kind === "drums")?.sound ?? "studio" : "flute");
+    const notes = drums ? beat(hits(mono, sr), tick, len) : tune(sung(mono, sr), p, tick, len, toneOf(sound).home + 5); if (!notes.length) { this.set({ busy: null, error: drums ? w("No beat could be heard. Say it louder and closer: boom, ka, ts.") : w("No tune could be heard. Hum one note at a time, closer to the microphone.") }); return; }
+    const l = mine ?? layer(drums ? "drums" : "tone", sound, nextHue(p), [], { room: drums ? 0.06 : 0.25, vol: drums ? 0.75 : 0.65, name: drums ? w("My beat") : w("My tune") }), { parts } = this.pour(l, notes.map((n) => ({ ...n, t: n.t + at }))), made = parts.filter((q) => !l.parts.some((r) => r.id === q.id)).map((q) => q.id);
+    this.edit((q) => ({ ...q, layers: mine ? q.layers.map((r) => (r.id === l.id ? { ...r, parts } : r)) : [...q.layers, { ...l, parts }] }), "", { layer: l.id, part: made[0] ?? null, many: [], busy: null, took: { id: l.id, burst: late, notes: notes.length, ...(mine && { parts: made }) }, say: w(notes.length === 1 ? "{n} note, in {key}" : "{n} notes, in {key}", { n: notes.length, key: keyName(p) }) }); this.seek(at);
+  }
   private full = 0;
   /** What was recorded becomes a layer, right where it was played. */
   private async land() {
@@ -489,6 +512,7 @@ class Studio {
       const before = this.bar * spt, round = t.loop * spt, full = t.loop ? Math.floor(heard / round + 0.02) : 0, rounds = t.loop ? Math.max(1, full + (heard / round - full > 0.25 ? 1 : 0)) : 1;
       const len = t.loop || clamp(Math.ceil(unwarp(heard / spt, p.swing) / BEAT - 0.05) * BEAT, BEAT, END - t.at), long = t.loop ? rounds * round : warp(len, p.swing) * spt, late = input.delay;
       const got = await input.cut(player.began + late - before, before + long, stalls.map((x) => ({ at: x.at + late, by: x.by }))); if (!got) throw new Error("empty");
+      if (this.s.make !== "sound") { this.write(got.x, got.sr, { at: t.at, len, from: before + Math.max(0, full - 1) * round, spt, late: burst(got.x) }); done(); return; }
       const x = input.s.socket === "auto" ? settleSides(got.x) : got.x, kept = await keepTake(x, got.sr); if (this.s.opened !== t.opened) { this.set({ busy: null }); done(); return; }
       const name = w("Recording {n}", { n: this.s.piece.layers.filter(isTake).length + 1 }), from = before + Math.max(0, full - 1) * round;
       const l = layer("song", "song", nextHue(this.s.piece), [{ ...part(0, 1), at: t.at, len, from }], { room: 0, vol: 0.75, song: { file: kept.file, name, seconds: kept.seconds, bpm: p.bpm, first: before, fit: true, voice: true, ...(rounds > 1 && { pass: t.loop }) } });
@@ -498,7 +522,7 @@ class Studio {
     done();
   }
   /** Throws the last one away and starts over from the same bar. */
-  again() { const { took } = this.s; if (took && this.s.piece.layers.some((l) => l.id === took.id)) this.dropLayer(took.id); void this.roll(); }
+  again() { const { took } = this.s; if (took?.parts) this.edit((p) => ({ ...p, layers: p.layers.map((l) => (l.id === took.id ? { ...l, parts: l.parts.filter((x) => !took.parts!.includes(x.id)) } : l)) })); else if (took && this.s.piece.layers.some((l) => l.id === took.id)) this.dropLayer(took.id); void this.roll(); }
   /** Another round of a recording made over a loop. */
   round(id: number, to: number) { const l = this.holder(id), x = l?.parts.find((q) => q.id === id), r = l?.song && roundsOf(l.song); if (!x || !r) return; this.setPart(id, { from: Math.max(0, x.from + (to - roundAt(l.song!, r, x.from)) * r.long) }, "round"); }
 

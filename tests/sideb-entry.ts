@@ -14,3 +14,6 @@ export { wavBytes } from "@/sideb/engine/wav";
 export * as clips from "@/sideb/clips";
 export * as keys from "@/sideb/keys";
 export * as energy from "@/sideb/energy";
+export * as raga from "@/sideb/raga";
+export * as hum from "@/sideb/hum";
+export * as check from "@/sideb/check";

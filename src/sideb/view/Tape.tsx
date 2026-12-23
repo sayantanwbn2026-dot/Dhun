@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { barOf, clock } from "../model";
+import { barOf, clock, keyName } from "../model";
 import { useInput, type Socket } from "../input";
 import { nameOf, studio, useStudio } from "../studio";
-import { Btn, Check, Icon, Pick, useFrame, usePhone } from "./ui";
+import { Btn, Check, Icon, Pick, Seg, useFrame, usePhone } from "./ui";
 import { w } from "@/content/say";
 
 /*
@@ -31,10 +31,11 @@ export function Tape() {
 function Run() {
   const s = useStudio(), { input } = studio, i = useInput(input), rec = s.rec !== "off", B = barOf(s.piece), loop = studio.loopRange(), took = s.took && s.piece.layers.find((l) => l.id === s.took!.id), [level, setLevel] = useState(input.level), time = useRef<HTMLSpanElement>(null);
   useFrame(() => { if (input.level !== level) setLevel(input.level); if (time.current && studio.player.ctx) { const t = clock(Math.max(0, studio.player.ctx.currentTime - studio.player.behind - studio.player.began)); if (time.current.textContent !== t) time.current.textContent = t; } });
-  const say = i.measuring ? w("Listening for the clicks") : s.rec === "count" ? w("Get ready") : level === "none" ? w("Nothing yet. Sing or play something.") : level === "low" ? w("Quiet. Turn the input up.") : level === "high" ? w("Too loud. Turn the input down.") : w("Good level");
+  const make = s.make, say = i.measuring ? w("Listening for the clicks") : s.rec === "count" ? w("Get ready") : level === "none" ? make === "tune" ? w("Nothing yet. Hum something.") : make === "beat" ? w("Nothing yet. Say boom, ka, ts.") : w("Nothing yet. Sing or play something.") : level === "low" ? w("Quiet. Turn the input up.") : level === "high" ? w("Too loud. Turn the input down.") : w("Good level");
   const from = Math.floor(studio.player.spot / B) + 1, bars = loop && [Math.floor(loop[0] / B) + 1, Math.ceil(loop[1] / B)];
   return (
     <div className="tp-run">
+      <div className="tp-make"><span>{w("It becomes")}</span><Seg label={w("What the recording becomes")} value={make} options={[["sound", w("Sound"), "mic"], ["tune", w("A tune"), "keyed"], ["beat", w("A beat"), "drums"]] as const} onPick={(v) => studio.set({ make: v, took: null })} /><p>{make === "tune" ? w("Hum or whistle. Every note lands in {key}, and any instrument can play it.", { key: keyName(s.piece) }) : make === "beat" ? w("Say boom for the kick, ka for the snare and ts for the hi-hat.") : ""}</p></div>
       <div className="tp-see" data-rec={s.rec === "on" || undefined}>
         <Trace on={s.rec === "on"} />
         <p><span role="status" data-level={rec ? undefined : level}>{say}</span>{s.rec === "on" && <span className="tp-time" ref={time} />}</p>
@@ -44,10 +45,10 @@ function Run() {
       <div className="tp-go">
         <button type="button" className="btn tp-rec" data-on={rec || undefined} disabled={i.on !== "on" || i.measuring || !!s.busy} onClick={() => studio.record()}><Icon name={rec ? "stop" : "rec"} /><span>{rec ? w("Stop") : w("Record")}</span></button>
         <Btn icon="click" label={w("Clicks while you record")} words={w("Metronome")} on={s.click} onClick={() => studio.set({ click: !s.click })} />
-        {took && !rec ? <div className="tp-took"><b>{nameOf(took)}</b>
+        {took && !rec ? <div className="tp-took"><b>{s.took!.notes ? w(s.took!.notes === 1 ? "{n} note on {name}" : "{n} notes on {name}", { n: s.took!.notes, name: nameOf(took) }) : nameOf(took)}</b>
           <Btn icon={s.playing ? "stop" : "play"} label={s.playing ? w("Stop") : w("Hear it")} words={s.playing ? w("Stop") : w("Hear it")} onClick={() => { if (s.playing) studio.toggle(); else studio.player.play(took.parts[0]?.at ?? 0); }} />
           <Btn icon="undo" label={w("Delete it and record again")} words={w("Try again")} disabled={!!s.busy} onClick={() => studio.again()} />
-          <Btn icon="cut" label={w("Trim it, or pick another take")} words={w("Edit")} onClick={() => studio.pick(took.id, undefined, "notes")} />
+          <Btn icon="cut" label={s.took!.notes ? w("Open the notes") : w("Trim it, or pick another take")} words={w("Edit")} onClick={() => studio.pick(took.id, undefined, "notes")} />
           {s.took!.burst && <small>{w("It was too loud in places and broke up there. Turn the input down and try again.")}</small>}</div>
           : !rec && <p className="tp-where">{bars ? w("Bars {a} to {b}, again and again. Every round is a take.", { a: bars[0], b: bars[1] }) : w("Starts at bar {n}, after one bar of clicks.", { n: from })}</p>}
       </div>

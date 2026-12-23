@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { chordOn, clamp, inKey, noteName, type Layer } from "../model";
+import { chordOn, clamp, inKey, type Layer } from "../model";
 import { toneOf } from "../sound/tones";
 import { padName, padsOf, studio, useStudio, type Strum, type Surf, type Way } from "../studio";
 import { Strings, Waves, useChords } from "./Surface";
-import { Btn, Pick, Seg, typing, usePhone } from "./ui";
+import { named, Btn, Pick, Seg, typing, usePhone } from "./ui";
 import { k, w } from "@/content/say";
 
 /* Playing by hand: on keys or pads, on water, on strings, with the computer's keys, or on a real keyboard on a cable. */
@@ -50,7 +50,7 @@ export function Hands({ l }: { l: Layer }) {
   const lift = (e: React.PointerEvent) => up(`p${e.pointerId}`);
   const click = (e: React.MouseEvent) => { if (e.detail) return; const p = pOf(e.target as Element); if (p === null) return; down("tap", p); setTimeout(() => now.current.up("tap"), 180); };
   const whites = Array.from({ length: wide ? 15 : 8 }, (_, i) => base + Math.floor(i / 7) * 12 + STEPS[i % 7]).filter((p) => p <= 108), black = (p: number) => [0, 2, 5, 7, 9].includes(p % 12);
-  const way: Way = drums && s.way === "strings" ? "keys" : s.way, { surf } = s, fits = useChords(l), octave = !drums && <div className="st-tempo" role="group" aria-label={w("Octave")}><Btn icon="less" label={w("Lower")} disabled={s.octave <= -3 || base <= 24} onClick={() => studio.set({ octave: s.octave - 1 })} /><label><b>{noteName(base)}</b></label><Btn icon="add" label={w("Higher")} disabled={s.octave >= 3 || base >= 84} onClick={() => studio.set({ octave: s.octave + 1 })} /></div>;
+  const way: Way = drums && s.way === "strings" ? "keys" : s.way, { surf } = s, fits = useChords(l), octave = !drums && <div className="st-tempo" role="group" aria-label={w("Octave")}><Btn icon="less" label={w("Lower")} disabled={s.octave <= -3 || base <= 24} onClick={() => studio.set({ octave: s.octave - 1 })} /><label><b>{named(base)}</b></label><Btn icon="add" label={w("Higher")} disabled={s.octave >= 3 || base >= 84} onClick={() => studio.set({ octave: s.octave + 1 })} /></div>;
   const chords = !drums && <Btn icon="chord" label={way === "strings" ? w("Four notes in every chord") : w("One note plays a whole chord")} words={way === "strings" ? w("Fuller") : w("Chords")} on={s.chords} onClick={() => studio.set({ chords: !s.chords })} />;
   const write = <><Btn icon="draw" className="hands-keep" label={surf.keep ? w("What you play is written into the clip") : w("Just playing. Nothing is written down.")} words={w("Write it down")} on={surf.keep} onClick={() => studio.setSurf({ keep: !surf.keep })} /><Btn icon="bin" label={w("Empty this clip")} disabled={!studio.part?.notes.length} onClick={() => studio.wipe()} /></>;
   return (
@@ -75,7 +75,7 @@ export function Hands({ l }: { l: Layer }) {
       {way === "waves" ? <Waves key={l.id} l={l} base={base} /> : way === "strings" ? <Strings key={l.id} l={l} base={base} /> :
       <div ref={area} className={drums ? "pads" : "keys"} data-many={pads.length > 10 || undefined} onPointerDown={press} onPointerMove={slide} onPointerUp={lift} onPointerCancel={lift} onPointerLeave={(e) => { if (e.pointerType === "mouse") lift(e); }} onClick={click} onContextMenu={(e) => e.preventDefault()}>
         {drums ? pads.map((i) => <button key={i} type="button" data-p={i}><span>{padName(l, i)}</span><kbd>{PADS[i].slice(3)}</kbd></button>)
-          : whites.map((p, i) => <div key={p}><button type="button" data-p={p} data-in={inKey(p, s.piece) || undefined} aria-label={noteName(p)}>{p % 12 === 0 && <span>{noteName(p)}</span>}{i < 8 && <kbd>{WHITE[i].slice(3)}</kbd>}</button>{black(p) && i < whites.length - 1 && <button type="button" data-black="" data-p={p + 1} data-in={inKey(p + 1, s.piece) || undefined} aria-label={noteName(p + 1)}>{i < 8 && <kbd>{Object.keys(BLACK).find((q) => BLACK[q] === p + 1 - base)?.slice(3)}</kbd>}</button>}</div>)}
+          : whites.map((p, i) => <div key={p}><button type="button" data-p={p} data-in={inKey(p, s.piece) || undefined} aria-label={named(p)}>{p % 12 === 0 && <span>{named(p)}</span>}{i < 8 && <kbd>{WHITE[i].slice(3)}</kbd>}</button>{black(p) && i < whites.length - 1 && <button type="button" data-black="" data-p={p + 1} data-in={inKey(p + 1, s.piece) || undefined} aria-label={named(p + 1)}>{i < 8 && <kbd>{Object.keys(BLACK).find((q) => BLACK[q] === p + 1 - base)?.slice(3)}</kbd>}</button>}</div>)}
       </div>}
     </div>
   );

@@ -14,15 +14,18 @@ import { STARTERS } from "../starters";
 import { nameOf, studio, useStudio } from "../studio";
 import { MeterPick, RootPick, ScalePick, SwingPick, Tempo, useKeep, type Panel } from "./Bar";
 import { Help } from "./Guide";
+import { KEY_SETS, TABLE, keysOf, native, type KeySet } from "../keys";
+import { keyText } from "./acts";
+import { Raga } from "./Raga";
 import { Lib } from "./Lib";
 import { Groups } from "./Sound";
-import { Btn, CMD, Check, FileButton, MIDI_FILES, PIECE_FILES, SOUND_FILES, Sheet, saveFile, usePhone } from "./ui";
+import { Btn, CMD, Check, FileButton, MIDI_FILES, PIECE_FILES, SOUND_FILES, Seg, Sheet, saveFile, usePhone } from "./ui";
 import { k, w } from "@/content/say";
 
 /* Things that need a decision open on their own, over everything else, and close when it is made. */
 export function Dialogs({ panel, open }: { panel: Panel | null; open: (p: Panel | null) => void }) {
   const close = () => open(null);
-  return panel === "new" ? <New close={close} /> : panel === "add" ? <Add close={close} /> : panel === "export" ? <Export close={close} /> : panel === "piece" ? <PieceSheet open={open} close={close} /> : panel === "marks" ? <Marks close={close} /> : panel === "keys" ? <Keys close={close} /> : panel === "help" ? <Help open={open} close={close} /> : panel === "plan" ? <Plan close={close} /> : null;
+  return panel === "new" ? <New close={close} /> : panel === "add" ? <Add close={close} /> : panel === "export" ? <Export close={close} /> : panel === "piece" ? <PieceSheet open={open} close={close} /> : panel === "marks" ? <Marks close={close} /> : panel === "keys" ? <Keys close={close} /> : panel === "help" ? <Help open={open} close={close} /> : panel === "plan" ? <Plan close={close} /> : panel === "raga" ? <Raga close={close} /> : null;
 }
 
 function New({ close }: { close: () => void }) {
@@ -76,15 +79,19 @@ function Marks({ close }: { close: () => void }) {
   );
 }
 
-const KEYS: readonly [string, readonly (readonly [string, string])[]][] = [
-  [k("Playing"), [["Space", k("Play or stop")], ["Home", k("Back to the start")], ["L", k("Loop")], ["R", k("Record")], ["X", k("Mixer")], ["B", k("Open or close the list of sounds")], ["W", k("Waves")], ["I", k("Record a microphone or sound card")], ["T", k("Tap the tempo")], ["Esc", k("Close the editor")]]],
-  [k("Clips"), [["Shift", k("Hold and drag to pick several")], ["{cmd}C  {cmd}X  {cmd}V", k("Copy, cut, paste at the playhead")], ["{cmd}D", k("Duplicate")], ["{cmd}A", k("Pick every clip")], ["S", k("Split at the playhead")], ["M", k("Mute")], ["Del", k("Delete")], [k("Up and down"), k("The track above or below")]]],
-  [k("Notes"), [["Shift", k("Hold and drag to pick several")], [k("Right button"), k("Erase")], ["{cmd}C  {cmd}X  {cmd}V", k("Copy, cut, paste")], ["{cmd}D", k("Repeat what is picked")], [k("Arrows"), k("Move what is picked")], [k("Shift and arrows"), k("Longer, shorter, or an octave")]]],
-  [k("Everywhere"), [["{cmd}Z", k("Undo")], ["{cmd}Y", k("Redo")], [k("Double press"), k("A dial goes back to where it was")], ["?", k("This list")]]],
-  [k("Under Play"), [["A S D F G H J K", k("White keys, or the drum pads")], ["W E T Y U O", k("Black keys")], ["Z  X", k("An octave lower or higher")], ["1 2 3 4 5 6 7", k("Chords on the strings")]]],
-];
+/** What the mouse does. It is the same whichever keys are picked. */
+const MOUSE = (): readonly (readonly [string, string])[] => { const alt = CMD === "⌘" ? "⌥" : "Ctrl"; return [[w("{key} + drag", { key: alt }), w("Drag a copy")], [w("{key} + click", { key: "Shift" }), w("Pick one more")], [w("{key} + wheel", { key: CMD }), w("Zoom")], [w("Double-click"), w("New clip, or open one")], [w("Drag on empty ground"), w("Pick several")]]; };
 function Keys({ close }: { close: () => void }) {
-  return <Sheet title={w("Shortcuts")} close={close} wide><div className="sh-keys">{KEYS.map(([name, list]) => <section key={name}><h3>{w(name)}</h3><dl>{list.map(([key, what]) => <div key={key + what}><dt>{key.includes("{cmd}") ? key.split("{cmd}").join(CMD) : key.length > 5 ? w(key) : key}</dt><dd>{w(what)}</dd></div>)}</dl></section>)}</div></Sheet>;
+  const { keys } = useStudio();
+  return (
+    <Sheet title={w("Shortcuts")} close={close} wide>
+      <div className="ks-top"><Seg<KeySet> label={w("Use the keys of")} value={keys} options={KEY_SETS} onPick={(v) => studio.setKeys(v)} /><p>{w("Pick the software you know, and Side B answers to its keys.")} <span>{w("Keys with a dot are Side B's own.")}</span></p></div>
+      <div className="sh-keys">
+        {TABLE.map(([name, rows]) => <section key={name}><h3>{w(name)}</h3><dl>{rows.map(([id, what]) => <div key={id} data-own={!native(id, keys) || undefined}><dt>{keyText(keysOf(id, keys)[0])}</dt><dd>{w(what)}</dd></div>)}</dl></section>)}
+        <section><h3>{w("With the mouse")}</h3><dl>{MOUSE().map(([key, what]) => <div key={what}><dt>{key}</dt><dd>{what}</dd></div>)}</dl></section>
+      </div>
+    </Sheet>
+  );
 }
 
 const slug = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "side-b";

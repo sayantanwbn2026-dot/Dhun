@@ -128,6 +128,7 @@ export const SCALES: readonly { id: string; name: string; minor: boolean; steps:
   { id: "marwa", name: "Marwa", minor: false, steps: [0, 1, 4, 6, 7, 9, 11] }, { id: "todi", name: "Todi", minor: true, steps: [0, 1, 3, 6, 7, 8, 11] },
   { id: "five", name: k("Five notes, major"), minor: false, steps: [0, 2, 4, 7, 9] }, { id: "fivem", name: k("Five notes, minor"), minor: true, steps: [0, 3, 5, 7, 10] },
   { id: "blues", name: k("Blues"), minor: true, steps: [0, 3, 5, 6, 7, 10] }, { id: "all", name: k("All twelve notes"), minor: false, steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  { id: "malkauns", name: "Malkauns", minor: true, steps: [0, 3, 5, 8, 10] }, { id: "durga", name: "Durga", minor: false, steps: [0, 2, 5, 7, 9] },
 ];
 export const scaleOf = (p: Key) => SCALES.find((s) => s.id === p.scale) ?? SCALES[p.minor ? 1 : 0];
 export const keyName = (p: Key) => { const s = scaleOf(p); return s.id === "minor" ? w("{note} minor", { note: NAMES[p.root] }) : s.id === "major" ? w("{note} major", { note: NAMES[p.root] }) : `${NAMES[p.root]}, ${w(s.name)}`; };

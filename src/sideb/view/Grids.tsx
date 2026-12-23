@@ -1,9 +1,9 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { BEAT, STEP, barOf, chordOn, clamp, inKey, noteName, notesIn, pulseOf, scaleOf, type Key, type Layer, type Note, type Part } from "../model";
+import { BEAT, STEP, barOf, chordOn, clamp, inKey, notesIn, pulseOf, scaleOf, type Key, type Layer, type Note, type Part } from "../model";
 import { toneOf } from "../sound/tones";
 import { padName, padsOf, studio, useStudio } from "../studio";
 import { addPad, nextPad } from "./Sound";
-import { HUES, Icon, drawWave, follow, gesture, secondsOf, sideOf, useFrame, usePhone } from "./ui";
+import { named, HUES, Icon, drawWave, follow, gesture, secondsOf, sideOf, useFrame, usePhone } from "./ui";
 import { meaning } from "../keys";
 import { w } from "@/content/say";
 
@@ -110,7 +110,7 @@ let lastLen = BEAT / 2;
 /** Copied notes, and where in the block they were. */
 let clip: Note[] = [];
 const Rows = memo(function Rows({ rows, piece, hear }: { rows: number[]; piece: Key; hear: (p: number) => void }) {
-  return <>{rows.map((p) => <div key={p} className="gr-row" data-root={(p - piece.root) % 12 === 0 || undefined} data-out={!inKey(p, piece) || undefined} data-black={[1, 3, 6, 8, 10].includes(p % 12) || undefined}><button type="button" className="gr-name" tabIndex={-1} aria-label={w("Hear {note}", { note: noteName(p) })} onClick={() => hear(p)}>{noteName(p)}</button><div className="gr-cells" /></div>)}</>;
+  return <>{rows.map((p) => <div key={p} className="gr-row" data-root={(p - piece.root) % 12 === 0 || undefined} data-out={!inKey(p, piece) || undefined} data-black={[1, 3, 6, 8, 10].includes(p % 12) || undefined}><button type="button" className="gr-name" tabIndex={-1} aria-label={w("Hear {note}", { note: named(p) })} onClick={() => hear(p)}>{named(p)}</button><div className="gr-cells" /></div>)}</>;
 }, (a, b) => a.piece.root === b.piece.root && scaleOf(a.piece).id === scaleOf(b.piece).id && a.hear === b.hear && a.rows.join() === b.rows.join());
 
 export function Roll({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
@@ -198,8 +198,8 @@ export function Roll({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
     if (e.key === "Escape" && sel.size) { e.stopPropagation(); pick([]); return; }
     const r = cur[0] < 0 ? rowOf(rows.reduce((a, p) => (Math.abs(p - tone.home) < Math.abs(a - tone.home) ? p : a))) : Math.min(cur[0], rows.length - 1), c = Math.min(cur[1], cols - 1), t = c * snap, here = x.notes.find((n) => n.p === rows[r] && n.t <= t && n.t + n.d > t);
     if (d && e.shiftKey && here) { e.preventDefault(); studio.setNotes(x.id, x.notes.map((n) => (n === here ? { ...n, d: clamp(n.d + d[0] * snap, snap, x.loop - n.t) } : n)), "longer"); return; }
-    if (d) { e.preventDefault(); const to: [number, number] = [clamp(r + d[1], 0, rows.length - 1), clamp(c + d[0], 0, cols - 1)]; setCur(to); studio.set({ say: w("{note}, beat {beat}", { note: noteName(rows[to[0]]), beat: Math.floor((to[1] * snap) / pulse) + 1 }) }); const b = box.current!, y = to[0] * rh; if (y < b.scrollTop) b.scrollTop = y; else if (y + rh * 3 > b.scrollTop + b.clientHeight) b.scrollTop = y + rh * 3 - b.clientHeight; const cx = to[1] * cw; if (cx < b.scrollLeft) b.scrollLeft = cx; else if (cx + cw > b.scrollLeft + view) b.scrollLeft = cx + cw - view; }
-    if (e.key === "Enter" || gone) { eat(); setCur([r, c]); if (here) drop(new Set([here])); else if (!gone) add(t, rows[r]); else return; studio.set({ say: here ? w("Note deleted") : w("{note} added", { note: noteName(rows[r]) }) }); }
+    if (d) { e.preventDefault(); const to: [number, number] = [clamp(r + d[1], 0, rows.length - 1), clamp(c + d[0], 0, cols - 1)]; setCur(to); studio.set({ say: w("{note}, beat {beat}", { note: named(rows[to[0]]), beat: Math.floor((to[1] * snap) / pulse) + 1 }) }); const b = box.current!, y = to[0] * rh; if (y < b.scrollTop) b.scrollTop = y; else if (y + rh * 3 > b.scrollTop + b.clientHeight) b.scrollTop = y + rh * 3 - b.clientHeight; const cx = to[1] * cw; if (cx < b.scrollLeft) b.scrollLeft = cx; else if (cx + cw > b.scrollLeft + view) b.scrollLeft = cx + cw - view; }
+    if (e.key === "Enter" || gone) { eat(); setCur([r, c]); if (here) drop(new Set([here])); else if (!gone) add(t, rows[r]); else return; studio.set({ say: here ? w("Note deleted") : w("{note} added", { note: named(rows[r]) }) }); }
   };
   // What the other instruments play at the same time, so a tune can be written against them.
   const ghosts = useMemo(() => (s.ghosts ? piece.layers.filter((o) => o.kind === "tone" && o.id !== l.id && !o.mute).map((o) => {
@@ -214,7 +214,7 @@ export function Roll({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
         <div className="gr-body"><Rows rows={rows} piece={piece} hear={hear} />
           <div className="gr-notes" data-pen={pen} role="application" tabIndex={0} aria-label={w("Notes. Arrow keys move, Enter adds or deletes, Shift with left or right changes the length.")} onPointerDown={down} onClick={click} onKeyDown={key} onContextMenu={(e) => { if (hand.current === "mouse") e.preventDefault(); }}>
             {ghosts.length > 0 && <svg className="gr-ghosts" width={cols * cw} height={rows.length * rh} aria-hidden="true">{ghosts.map((g) => <path key={g.id} d={g.path} fill={HUES[g.hue]} />)}</svg>}
-            {x.notes.map((n, i) => <i key={i} data-i={i} data-sel={sel.has(n) || undefined} style={{ left: n.t * k, width: Math.max(6, n.d * k - 1), top: rowOf(n.p) * rh + 1, "--v": n.v / 127 } as CSSProperties}>{n.d * k > 34 && <span>{noteName(n.p)}</span>}<b data-end="" /></i>)}
+            {x.notes.map((n, i) => <i key={i} data-i={i} data-sel={sel.has(n) || undefined} style={{ left: n.t * k, width: Math.max(6, n.d * k - 1), top: rowOf(n.p) * rh + 1, "--v": n.v / 127 } as CSSProperties}>{n.d * k > 34 && <span>{named(n.p)}</span>}<b data-end="" /></i>)}
             {cur[0] >= 0 && <u style={{ left: cur[1] * cw, top: cur[0] * rh, width: cw }} />}
             {rect && <s style={{ left: rect[0], top: rect[1], width: rect[2] - rect[0], height: rect[3] - rect[1] }} />}
           </div>

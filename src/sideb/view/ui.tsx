@@ -1,8 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type PointerEvent as Press, type ReactNode } from "react";
-import { barOf, clamp, isTake, type Layer, type Note, type Part } from "../model";
+import { barOf, clamp, isTake, noteName, type Layer, type Note, type Part } from "../model";
 import { studio } from "../studio";
 import { soundOf } from "../files";
 import { toneOf } from "../sound/tones";
+import { sargam } from "../raga";
 import { w } from "@/content/say";
 
 /* Small shared pieces: colours, icons, buttons, the moving line, and one way to drag. */
@@ -208,6 +209,9 @@ export function useFrame(f: (tick: number) => void) {
   }, []);
 }
 
+/** What a note is called: C, D, E, or Sa, Re, Ga. */
+export const named = (p: number) => (studio.s.sargam ? sargam(p, studio.s.piece.root) : noteName(p));
+
 /* ---------- dragging ---------- */
 /** How wide the names are that stay put while the bars scroll. */
 export const sideOf = (box: HTMLElement) => box.querySelector<HTMLElement>("[data-side]")?.offsetWidth ?? 0;
@@ -222,8 +226,9 @@ export function follow(e: Press, box: HTMLElement, move: (x: number, y: number) 
   const tell = () => { const r = box.getBoundingClientRect(); move(x - r.left + box.scrollLeft, y - r.top + box.scrollTop); };
   const roll = () => { const r = box.getBoundingClientRect(), dx = x > r.right - 28 ? 12 : x < r.left + left + 12 ? -12 : 0; if (dx && moved) { const was = box.scrollLeft; box.scrollLeft += dx; if (box.scrollLeft !== was) tell(); } };
   const go = (m: PointerEvent) => { if (m.pointerId !== id) return; x = m.clientX; y = m.clientY; if (!moved && Math.hypot(x - x0, y - y0) < 4) return; if (!moved) { moved = true; timer = window.setInterval(roll, 30); } tell(); };
-  const stop = (m: PointerEvent) => { if (m.pointerId !== id) return; clearInterval(timer); el.removeEventListener("pointermove", go); el.removeEventListener("pointerup", stop); el.removeEventListener("pointercancel", stop); end?.(moved); };
-  el.addEventListener("pointermove", go); el.addEventListener("pointerup", stop); el.addEventListener("pointercancel", stop);
+  const stop = (m: PointerEvent) => { if (m.pointerId !== id) return; clearInterval(timer); removeEventListener("pointermove", go, true); removeEventListener("pointerup", stop, true); removeEventListener("pointercancel", stop, true); end?.(moved); };
+  // On the window: a clip that changes tracks is drawn anew, and the hand must not lose it.
+  addEventListener("pointermove", go, true); addEventListener("pointerup", stop, true); addEventListener("pointercancel", stop, true);
 }
 
 /* ---------- what a block sounds like, at a glance ---------- */

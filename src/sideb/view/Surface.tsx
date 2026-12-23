@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BEAT, barOf, barsOf, chordOn, clamp, inKey, noteName, type Dot, type Layer, type Note } from "../model";
+import { BEAT, barOf, barsOf, chordOn, clamp, inKey, type Dot, type Layer, type Note } from "../model";
 import { around, chordAt, chordName, chordal, fitting } from "../make";
 import { padName, padsOf, studio, useStudio, type Strum, type Surf } from "../studio";
-import { useFrame, usePhone } from "./ui";
+import { named, useFrame, usePhone } from "./ui";
 import { w } from "@/content/say";
 
 /*
@@ -120,7 +120,7 @@ export function Waves({ l, base }: { l: Layer; base: number }) {
     for (const d of kept) line(d.pts, 0.75);
     // Which note each height is.
     c.font = `500 11px ${FONT}`; c.textBaseline = "middle"; c.textAlign = "left"; const lit = new Set([...fingers.current.values()].map((f) => f.row));
-    rows.forEach((p, i) => { const root = !drums && pc(p - studio.s.piece.root) === 0; c.fillStyle = lit.has(i) ? "#fcfcfc" : root || drums ? "rgba(252,252,252,.72)" : "rgba(252,252,252,.4)"; c.fillText(drums ? padName(l, p) : noteName(p), 12, H * (1 - (i + 0.5) / n)); });
+    rows.forEach((p, i) => { const root = !drums && pc(p - studio.s.piece.root) === 0; c.fillStyle = lit.has(i) ? "#fcfcfc" : root || drums ? "rgba(252,252,252,.72)" : "rgba(252,252,252,.4)"; c.fillText(drums ? padName(l, p) : named(p), 12, H * (1 - (i + 0.5) / n)); });
     for (const f of fingers.current.values()) { line(f.trail, 1, 2.5); const y = Math.round(H * (1 - (f.row + 0.5) / n)) + 0.5; c.fillStyle = "rgba(255,255,255,.28)"; c.fillRect(0, y - 0.5, W, 1); c.fillStyle = "#fcfcfc"; c.fillRect(f.x * W - 5, (1 - f.y) * H - 5, 10, 10); }
     for (const h of heads) { c.fillStyle = "#fcfcfc"; c.fillRect(h.x * W - 4, (1 - h.y) * H - 4, 8, 8); }
   });
@@ -180,7 +180,7 @@ export function Strings({ l, base }: { l: Layer; base: number }) {
       const mix = (from: number[], to: number[], m: number) => from.map((q, j) => Math.round(q + (to[j] - q) * m)), rgb = v > 0.45 ? mix([252, 162, 114], [234, 250, 66], (v - 0.45) / 0.55) : mix([118, 118, 124], [252, 162, 114], v / 0.45);
       c.strokeStyle = `rgb(${rgb.join()})`; c.lineWidth = wide; c.beginPath(); const sway = v * Math.min(15, W / count / 3) * (still ? 0 : Math.sin(time * (34 + i * 3)));
       c.moveTo(px, 0); c.quadraticCurveTo(px + sway * 2, H / 2 - 10, px, H - 22); c.stroke(); if (v > 0.06 && !still) { c.globalAlpha = 0.35; c.beginPath(); c.moveTo(px, 0); c.quadraticCurveTo(px - sway * 2, H / 2 - 10, px, H - 22); c.stroke(); c.globalAlpha = 1; }
-      c.font = `500 11px ${FONT}`; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.fillStyle = root ? "#fcfcfc" : "rgba(252,252,252,.5)"; c.fillText(noteName(p), px, H - 6);
+      c.font = `500 11px ${FONT}`; c.textAlign = "center"; c.textBaseline = "alphabetic"; c.fillStyle = root ? "#fcfcfc" : "rgba(252,252,252,.5)"; c.fillText(named(p), px, H - 6);
     });
   });
   const button = (n: number, name: string, keys?: string) => <button key={n} type="button" data-step={n > 0 ? n : undefined} aria-pressed={chord === n} onPointerDown={(e) => { if (e.button) return; lets(); off.current = press(n); }} onClick={(e) => { if (!e.detail) { press(n)(); } }}><span>{name}</span>{keys && <kbd>{keys}</kbd>}</button>;

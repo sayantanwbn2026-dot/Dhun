@@ -6,7 +6,7 @@ import { build } from "vite";
 
 const src = fileURLToPath(new URL("../src", import.meta.url));
 const made = await build({ configFile: false, logLevel: "error", resolve: { alias: { "@": src } }, publicDir: false, ssr: { noExternal: true }, build: { ssr: fileURLToPath(new URL("./sideb-entry.ts", import.meta.url)), write: false, minify: false } });
-const { model, recipe, tools, starters, make, fx, midi, fromMidi, readMidi, zip, unzip, take, wavBytes, clips, keys, energy } = await import(`data:text/javascript;base64,${Buffer.from((Array.isArray(made) ? made[0] : made).output[0].code).toString("base64")}`);
+const { model, recipe, tools, starters, make, fx, midi, fromMidi, readMidi, zip, unzip, take, wavBytes, clips, keys, energy, raga, hum, check } = await import(`data:text/javascript;base64,${Buffer.from((Array.isArray(made) ? made[0] : made).output[0].code).toString("base64")}`);
 /** Without the numbers things are given while a piece is open, and with notes in the order saving puts them. */
 const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (k === "id" || v === undefined ? undefined : k === "notes" ? [...v].sort((a, b) => a.t - b.t || a.p - b.p) : v)));
 const bytes = (b) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -194,3 +194,41 @@ test("the energy line shows what plays, brings tracks in and takes them out", ()
   }
 });
 test("down and up again leaves the clips in one piece", () => { const p = starters.starter(0), full = energy.setEnergy(p, new Map([[6, 1]])), back = energy.setEnergy(energy.setEnergy(full, new Map([[6, 0]])), new Map([[6, 1]])); assert.deepEqual(back.layers.map((l) => l.parts.length), full.layers.map((l) => l.parts.length)); });
+
+/* ---------- raga and taal ---------- */
+test("every raga stays in its scale, and every taal has as many words as beats", () => {
+  for (const r of raga.RAGAS) { const s = model.SCALES.find((x) => x.id === r.scale); assert.ok(s, r.name); for (const h of [...raga.heights(r.up), ...raga.heights(r.down)]) assert.ok(s.steps.includes(((h % 12) + 12) % 12) || (r.id === "khamaj" && ((h % 12) + 12) % 12 === 11), `${r.name}: ${h}`); for (let root = 0; root < 12; root++) { const c = raga.climb(r, root); assert.ok(c.notes.every((n) => n.p > 40 && n.p < 90 && n.t + n.d <= c.loop)); assert.equal(raga.sargam(c.notes.at(-1).p, root), "Sa"); } }
+  for (const t of raga.TAALS) {
+    assert.equal(t.words.split(" ").length, t.beats, t.name); assert.equal(t.groups.reduce((a, b) => a + b), t.beats);
+    for (const quick of [false, true]) { const x = raga.theka(t, quick), bar = model.barOf({ meter: x.meter }); assert.equal(x.loop % bar, 0, `${t.name} fills whole bars`); assert.ok([1, 2, 4].includes(x.loop / bar)); assert.ok(x.notes.every((n) => Number.isInteger(n.t) && n.t < x.loop && n.p < 10)); }
+  }
+  for (const s of model.SCALES) for (let root = 0; root < 12; root++) for (const meter of [6, 7, 8, 10, 12, 14]) { const d = raga.drone({ root, minor: s.minor, scale: s.id, meter }); assert.ok(d.notes.every((n) => n.p >= 21 && n.t % STEP === 0 && n.t + n.d <= d.loop)); }
+});
+
+/* ---------- a voice becomes notes ---------- */
+const SR = 48000, voice = (list, off = 0) => { const long = list.at(-1)[1] + 0.4, x = new Float32Array(Math.round(long * SR)); let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1; for (const [from, to, m] of list) { let ph = 0; for (let i = Math.round(from * SR); i < to * SR; i++) { const t = i / SR - from, u = to - from, f = 440 * 2 ** ((m + off + 0.18 * Math.sin(2 * Math.PI * 5.2 * t) - 69) / 12); ph += (2 * Math.PI * f) / SR; const e = Math.min(1, t / 0.03, (u - t) / 0.05) * 0.25; for (let h = 1; h < 9; h++) x[i] += (e / h ** 1.3) * Math.sin(ph * h) * (h === 1 ? 0.6 : 1); } } for (let i = 0; i < x.length; i++) x[i] += rnd() * 0.002; return x; };
+test("a hummed tune comes out as the notes that were hummed", () => {
+  const key = { root: 9, minor: true }, bpm = 100, spt = 60 / bpm / 96, tick = (s) => s / spt, line = [57, 60, 62, 64, 64, 62, 60, 57], beat = 0.6;
+  for (const off of [0, 0.35, -0.3]) for (const up of [0, 12]) {
+    const x = voice(line.map((m, i) => [i * beat + 0.02, (i + 1) * beat - 0.06, m + up]), off), got = hum.tune(hum.sung(x, SR), key, tick, BAR * 2, 60 + up); assert.deepEqual(got.map((n) => n.p), line.map((m) => m + up), `${off} ${up}`); assert.deepEqual(got.map((n) => n.t), line.map((_, i) => i * 96));
+  }
+  assert.deepEqual(hum.tune(hum.sung(new Float32Array(SR * 2), SR), key, tick, BAR, 60), [], "silence is no tune");
+  // One breath, sliding from note to note without a gap.
+  const slur = hum.tune(hum.sung(voice([[0, 0.6, 57], [0.6, 1.2, 60], [1.2, 2.4, 64]]), SR), key, tick, BAR, 60); assert.deepEqual(slur.map((n) => [n.t, n.p]), [[0, 57], [96, 60], [192, 64]]);
+});
+test("a beat made with the mouth comes out as drums", () => {
+  let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1, x = new Float32Array(SR * 3), say = (at, what) => { let l = 0, h = 0, b = 0; for (let i = 0; i < SR * 0.12; i++) { const t = i / SR, r = rnd(), e = Math.min(1, t / 0.002) * Math.exp(-t / (what === "hat" ? 0.03 : 0.045)); l += (r - l) * 0.45; h = r - l; b += (r - b) * 0.18; x[Math.round(at * SR) + i] += e * (what === "kick" ? 0.7 * Math.sin(2 * Math.PI * (60 * t + 2.2 * (1 - Math.exp(-t / 0.015)))) + 0.03 * r : what === "hat" ? 0.4 * h : 0.9 * b); } };
+  const say8 = ["kick", "hat", "snare", "hat", "kick", "kick", "snare", "hat"]; say8.forEach((s, i) => say(0.02 + i * 0.3, s)); const got = hum.hits(x, SR); assert.deepEqual(got.map((h) => h.what), say8);
+  const notes = hum.beat(got, (s) => s / (60 / 100 / 96), BAR); assert.deepEqual(notes.map((n) => [n.t, n.p]), say8.map((s, i) => [i * 48, { kick: 0, snare: 1, hat: 4 }[s]])); assert.equal(hum.barsFor(notes, BAR), 1);
+});
+
+/* ---------- mix check ---------- */
+test("the mix check finds what is wrong, and one press puts it right", () => {
+  const L = (kind, sound, mix = {}) => model.layer(kind, sound, 0, [model.part(0, 4)], { room: 0.05, ...mix }), p = { ...model.empty(), layers: [L("drums", "studio"), L("tone", "finger", { room: 0.5 }), L("tone", "piano"), L("tone", "flute", { vol: 0.3 }), L("tone", "strings", { vol: 1 })] }, ids = p.layers.map((l) => l.id);
+  const H = (i, level, low = -60) => ({ id: ids[i], level, low }), found = check.review(p, [H(0, -20), H(1, -20, -21), H(2, -21, -24), H(3, -40), H(4, -6)], 0.6), by = (id) => found.find((f) => f.id === id);
+  assert.deepEqual(found.map((f) => f.id).sort(), ["buried", "loud", "low", "middle", "wet"]); assert.equal(by("buried").track, ids[3]); assert.equal(by("loud").track, ids[4]); assert.equal(by("low").track, ids[2]); assert.equal(by("low").other, ids[1]);
+  const q = found.reduce((x, f) => f.fix(x), p); assert.ok(q.layers[3].vol > 0.3 && q.layers[4].vol < 0.75 && q.layers[1].room < 0.1 && q.layers[2].fx[0].kind === "eq" && q.layers.filter((l) => l.pan).length === 3); assert.ok(q.layers.every((l) => l.vol <= 1 && Math.abs(l.pan) <= 1)); assert.equal(p.layers[3].vol, 0.3, "the piece itself is left alone");
+  const twice = by("low").fix(by("low").fix(p)); assert.equal(twice.layers[2].fx.length, 1, "one equaliser, not two");
+  assert.deepEqual(check.review(p, [], 0), []); assert.deepEqual(check.review({ ...p, layers: [p.layers[0]] }, [H(0, -20)], 0.7), []); assert.equal(check.review(p, [H(0, -10)], 2.5)[0].id, "hot"); assert.equal(check.review(p, [H(0, -40)], 0.05)[0].id, "quiet");
+  assert.ok(recipe.decode(recipe.encode(q)), "what it made can be saved");
+});

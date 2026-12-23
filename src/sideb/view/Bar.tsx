@@ -171,7 +171,7 @@ function hint(s: ReturnType<typeof useStudio>) {
     if (s.hand === "slice") return w("Press a clip to cut it in two there."); if (s.hand === "erase") return w("Drag over clips to delete them."); if (s.hand === "hush") return w("Drag over clips to silence them, or to let them sound again.");
     return s.many.length > 1 ? w("Drag one to move them all. Hold {key} to drag a copy.", { key: COPY }) : w("Drag a clip to move it, or its ends to resize it. Hold {key} to drag a copy. Press twice on empty ground for a new one.", { key: COPY });
   }
-  if (s.mix === "tape") return s.make === "sound" ? w("The recording lands on the bar the playhead is in.") : s.make === "tune" ? w("Hum or whistle one note at a time. It lands in the key of the piece.") : w("Say boom for the kick, ka for the snare and ts for the hi-hat.");
+  if (s.mix === "tape") return s.make === "sound" ? w("The recording lands on the bar the playhead is in.") : w("Headphones keep the clicks and the music out of the microphone.");
   if (s.mix) return s.mix !== "lines" ? w("Drag a fader. Press it twice to put it back. Shift makes it finer.") : "";
   const l = studio.layer; if (!l) return "";
   if (s.tab === "play") return s.way === "waves" ? w("Drag on the water. Hold still and it repeats in rhythm.") : s.way === "strings" ? w("Drag across the strings. Keys 1 to 7 play the chords.") : l.kind === "drums" ? w("Letter keys play the pads.") : w("A to K are the white keys. Z and X change the octave.");

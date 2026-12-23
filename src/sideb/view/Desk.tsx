@@ -41,7 +41,10 @@ export function pullOut(e: React.PointerEvent, x: Pane, far = 10) {
   drag(e, (px, py) => {
     if (!from) { if (Math.abs(py - y0) < far && (x !== "lib" || Math.abs(px - x0) < far)) return; studio.float(x); const b = studio.s.out[x]!; dx = Math.min(b.w / 2, 140); dy = 16; from = b; }
     studio.place(x, { ...from, x: px - dx, y: py - dy }); light(home(x, px, py));
-  }, (px, py) => { light(null); const to = from && home(x, px, py); if (to) { if (x === "lib") studio.setRight(to === "right"); studio.dock(x); } });
+  }, (px, py) => { light(null); if (!from) return; const to = home(x, px, py); if (to) { if (x === "lib") studio.setRight(to === "right"); studio.dock(x); return; }
+    // The first time it lands, all of it can be seen.
+    const b = studio.s.out[x]!; studio.place(x, { ...b, x: clamp(b.x, 0, Math.max(0, innerWidth - b.w)), y: clamp(b.y, 0, Math.max(0, innerHeight - b.h)) });
+  });
 }
 
 /** The tabs along the bottom, and the panel that is open under them. */
