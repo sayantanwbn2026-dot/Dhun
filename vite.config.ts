@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { wordList } from "./scripts/words.mts";
 
 export default defineConfig({
   resolve: {
@@ -13,12 +14,9 @@ export default defineConfig({
   ssr: { external: ["@electric-sql/pglite", "pg"] },
   plugins: [
     tailwindcss(),
-    // Pages that never change per visitor are built as plain HTML, so a CDN can
-    // serve them without touching the server. The rest is rendered on request.
-    tanstackStart({
-      prerender: { enabled: true, crawlLinks: false, autoStaticPathsDiscovery: false },
-      pages: [{ path: "/" }, { path: "/premium" }, { path: "/side-b" }],
-    }),
+    // Every page is drawn on request, from what the owner published at /admin. The CDN keeps the copies.
+    tanstackStart(),
     react(),
+    wordList(),
   ],
 });

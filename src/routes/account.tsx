@@ -6,10 +6,11 @@ import { Settings } from "@/account/Settings";
 import { VIEWS, type View } from "@/account/views";
 import { SHOP } from "@/config";
 import { loadMe, useMe, type MeView } from "@/lib/me";
+import { w } from "@/content/say";
 
 export const Route = createFileRoute("/account")({
   validateSearch: (s: Record<string, unknown>): { view?: View } => (s.view !== "home" && VIEWS.some((v) => v.id === s.view) ? { view: s.view as View } : {}),
-  head: () => ({ meta: [{ title: `Your account | ${SHOP.brand}` }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: w("Your account | {brand}", { brand: SHOP.brand }) }, { name: "robots", content: "noindex" }] }),
   component: Account,
 });
 
@@ -22,8 +23,8 @@ function Account() {
       <SiteBar className="me-bar" />
       {me?.complete ? <Inside me={me} /> : (
         <main className="me-main me-wait ac">
-          {status === "down" ? <><h1 className="title">We couldn't load your account</h1><p className="quiet">Nothing is lost. It may be your connection or ours.</p><button type="button" className="btn" onClick={() => void loadMe(true)}>Try again</button></>
-            : <><h1 className="sr-only">Your account</h1><p className="quiet" role="status">One moment.</p></>}
+          {status === "down" ? <><h1 className="title">{w("We couldn't load your account")}</h1><p className="quiet">{w("Nothing is lost. It may be your connection or ours.")}</p><button type="button" className="btn" onClick={() => void loadMe(true)}>{w("Try again")}</button></>
+            : <><h1 className="sr-only">{w("Your account")}</h1><p className="quiet" role="status">{w("One moment.")}</p></>}
         </main>)}
     </div>
   );
@@ -34,14 +35,14 @@ function Inside({ me }: { me: MeView }) {
   useEffect(() => { if (first.current) first.current = false; else title.current?.focus({ preventScroll: true }); }, [view]);
   return (
     <>
-      <nav className="me-nav" aria-label="Your account">
+      <nav className="me-nav" aria-label={w("Your account")}>
         <ul>
-          {VIEWS.map((v) => <li key={v.id}><Link to="/account" search={v.id === "home" ? {} : { view: v.id }} activeOptions={{ exact: true }}>{v.label}</Link></li>)}
-          {me.owner && <li className="me-desk"><Link to="/desk">Shop desk</Link></li>}
+          {VIEWS.map((v) => <li key={v.id}><Link to="/account" search={v.id === "home" ? {} : { view: v.id }} activeOptions={{ exact: true }}>{w(v.label)}</Link></li>)}
+          {me.owner && <li className="me-desk"><Link to="/desk">{w("Shop desk")}</Link></li>}
         </ul>
       </nav>
       <main className="me-main ac">
-        <h1 className="head" ref={title} tabIndex={-1}>{view === "home" ? `Hello, ${me.name!.split(" ")[0]}` : VIEWS.find((v) => v.id === view)!.label}</h1>
+        <h1 className="head" ref={title} tabIndex={-1}>{view === "home" ? w("Hello, {name}", { name: me.name!.split(" ")[0] }) : w(VIEWS.find((v) => v.id === view)!.label)}</h1>
         {view === "home" ? <Home orders={orders} beats={beats} /> : view === "orders" ? <Orders orders={orders} /> : view === "beats" ? <Beats beats={beats} /> : <Settings me={me} orders={orders} beats={beats} />}
       </main>
     </>

@@ -117,7 +117,7 @@
 
 /* ---------- tablet, and phones on their side ---------- */
 @media (min-width: 640px) and (max-width: 1023px), (orientation: landscape) and (min-width: 540px) and (max-width: 639px) {
-  :root { --t-price: clamp(4rem, 11vw, 7rem); --section: clamp(4.5rem, 10vw, 6.5rem); }
+  :root { --t-price: calc(clamp(4rem, 11vw, 7rem) * var(--k-head)); --section: calc(clamp(4.5rem, 10vw, 6.5rem) * var(--k-room)); }
   .station .data { font-size: 0.75rem; }
   .order-price { font-size: var(--t-price); }
   .spines label { grid-template-columns: 5.5rem 1fr 3.75rem; padding-inline: var(--s3); font-size: var(--t-ui); }
@@ -149,7 +149,7 @@
 
 /* ---------- phone ---------- */
 @media (max-width: 539px), (max-width: 639px) and (orientation: portrait) {
-  :root { --t-price: min(25vw, 7rem); --section: 4rem; }
+  :root { --t-price: calc(min(25vw, 7rem) * var(--k-head)); --section: calc(4rem * var(--k-room)); }
 
   /* the grid: one column by default, the centre rule where two sides compare */
   .frame-rules i:nth-child(odd) { display: none; }

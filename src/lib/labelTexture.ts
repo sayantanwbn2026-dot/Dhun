@@ -1,4 +1,5 @@
 import { CONFIG } from "@/config";
+import { w } from "@/content/say";
 
 function drawArcText(
   ctx: CanvasRenderingContext2D,
@@ -25,7 +26,7 @@ function drawArcText(
   ctx.restore();
 }
 
-export function createLabelTexture(side = "SIDE A / PREMIUM"): HTMLCanvasElement {
+export function createLabelTexture(side = w("SIDE A / PREMIUM")): HTMLCanvasElement {
   const size = 1024;
   const c = document.createElement("canvas");
   c.width = size;

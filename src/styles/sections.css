@@ -9,6 +9,7 @@ input[type="range"] { -webkit-appearance: none; appearance: none; background: no
 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 1px; height: 1px; }
 input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; background: none; }
 .notfound { min-height: 100svh; display: grid; align-content: center; gap: var(--s6); padding: var(--margin); }
+.notfound p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); } .notfound .btn { padding: 0 var(--s6); }
 
 /* ---------- why: sticky record, countries scroll past ---------- */
 .grooves-in { display: grid; grid-template-columns: var(--x2) minmax(0, 1fr); }
@@ -91,7 +92,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .steps-stage { grid-column: 2; grid-row: 1; position: sticky; top: 0; height: 100svh; display: flex; flex-direction: column; justify-content: center; gap: var(--s6); padding: 0 var(--margin); }
 .steps-stage::before { content: ""; height: 8px; } /* as tall as the count below, so the picture is in the exact middle */
 .dotscreen { width: 100%; aspect-ratio: 48 / 40; max-height: 74svh; display: block; object-fit: contain; }
-.steps-count { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+.steps-count { display: grid; grid-template-columns: repeat(var(--n, 4), 1fr); gap: 2px; }
 .steps-count i { height: 8px; background: var(--track); transition: background 0.4s; }
 .steps-count i[data-on] { background: var(--paper); }
 .steps-text { grid-column: 1; grid-row: 1; }
@@ -154,7 +155,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .end-nav :is(a, button) { padding: 0.35rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; letter-spacing: -0.02em; }
 .end-nav :is(a, button) { white-space: nowrap; }
 .end-nav :is(a, button):hover { color: var(--signal); }
-.end-word { margin: var(--block) 0 0; padding-left: calc(var(--margin) - 0.06em); font-size: calc((100cqw - 2 * var(--margin)) / 2.03); line-height: 0.82; padding-bottom: 0.02em; }
+.end-word { margin: var(--block) 0 0; padding-left: calc(var(--margin) - 0.06em); font-size: calc((100cqw - 2 * var(--margin)) / 2.03 / var(--long, 1)); line-height: 0.82; padding-bottom: 0.02em; }
 .end-legal { margin: 0; padding: var(--s6) var(--margin) var(--s8); font-size: var(--t-data); color: var(--muted); max-width: 64rem; }
 
 body:has(.now-product) .end-legal { padding-bottom: calc(var(--bar-h) + var(--s8)); } /* clear of the buying bar */

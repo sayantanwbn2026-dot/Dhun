@@ -1,5 +1,6 @@
 import { hz } from "../model";
 import { drive, fall, filter, finish, make, mix, noise, ring, seeded, string, type Rand } from "./dsp";
+import { k } from "@/content/say";
 
 /*
   THE INSTRUMENTS
@@ -53,28 +54,28 @@ const musicbox = (sr: number, m: number) => { const f = hz(m); return finish(rin
 const marimba = (sr: number, m: number, r: Rand) => { const f = hz(m), d = Math.min(1.5, 0.95 * 2 ** (-(m - 60) / 20)), x = ring(sr, d * 1.1, [[f, 1, d], [f * 3.93, 0.3, d * 0.32], [f * 9.2, 0.12, d * 0.12]]); mix(x, fall(filter(noise(sr, 0.02, r), sr, "band", 1200), sr, 0.016), 0.2); return finish(x, sr, 0.8); };
 
 export const TONES: readonly Tone[] = [
-  { id: "piano", name: "Piano", group: "Keys", low: 28, high: 96, home: 60, gain: 0.56, struck: { make: piano, release: 0.22, soft: 0.7 } },
-  { id: "electric", name: "Electric piano", group: "Keys", low: 28, high: 96, home: 60, gain: 0.22, struck: { make: electric, release: 0.18, soft: 0.6 } },
-  { id: "organ", name: "Organ", group: "Keys", low: 36, high: 96, home: 60, gain: 0.3, held: { osc: [{ wave: "organ", level: 0.6, cents: -3, pan: -0.3 }, { wave: "organ", level: 0.6, cents: 4, pan: 0.3 }], attack: 0.006, decay: 0.1, sustain: 0.9, release: 0.07, cut: 5200, shake: { rate: 6.4, cents: 5, after: 0 } } },
-  { id: "musicbox", name: "Music box", group: "Keys", low: 48, high: 103, home: 72, gain: 0.46, struck: { make: musicbox, release: 0.6, soft: 0.5 } },
-  { id: "marimba", name: "Marimba", group: "Keys", low: 40, high: 96, home: 60, gain: 0.57, struck: { make: marimba, release: 0.3, soft: 0.6 } },
+  { id: "piano", name: k("Piano"), group: k("Keys"), low: 28, high: 96, home: 60, gain: 0.56, struck: { make: piano, release: 0.22, soft: 0.7 } },
+  { id: "electric", name: k("Electric piano"), group: k("Keys"), low: 28, high: 96, home: 60, gain: 0.22, struck: { make: electric, release: 0.18, soft: 0.6 } },
+  { id: "organ", name: k("Organ"), group: k("Keys"), low: 36, high: 96, home: 60, gain: 0.3, held: { osc: [{ wave: "organ", level: 0.6, cents: -3, pan: -0.3 }, { wave: "organ", level: 0.6, cents: 4, pan: 0.3 }], attack: 0.006, decay: 0.1, sustain: 0.9, release: 0.07, cut: 5200, shake: { rate: 6.4, cents: 5, after: 0 } } },
+  { id: "musicbox", name: k("Music box"), group: k("Keys"), low: 48, high: 103, home: 72, gain: 0.46, struck: { make: musicbox, release: 0.6, soft: 0.5 } },
+  { id: "marimba", name: k("Marimba"), group: k("Keys"), low: 40, high: 96, home: 60, gain: 0.57, struck: { make: marimba, release: 0.3, soft: 0.6 } },
 
-  { id: "finger", name: "Bass guitar", group: "Bass", low: 24, high: 60, home: 36, gain: 0.63, struck: { make: finger, release: 0.09, soft: 0.5 } },
-  { id: "sub", name: "Sub bass", group: "Bass", low: 24, high: 60, home: 36, gain: 0.32, held: { osc: [{ wave: "sine", level: 0.8 }, { wave: "triangle", level: 0.35 }], attack: 0.008, decay: 0.3, sustain: 0.85, release: 0.09, cut: 900 } },
-  { id: "acid", name: "Synth bass", group: "Bass", low: 24, high: 60, home: 36, gain: 0.6, held: { osc: [{ wave: "sawtooth", level: 0.5 }, { wave: "square", level: 0.3, ratio: 0.5 }], attack: 0.003, decay: 0.25, sustain: 0.6, release: 0.06, cut: 260, open: 2600, close: 0.16, q: 6, steep: true } },
+  { id: "finger", name: k("Bass guitar"), group: k("Bass"), low: 24, high: 60, home: 36, gain: 0.63, struck: { make: finger, release: 0.09, soft: 0.5 } },
+  { id: "sub", name: k("Sub bass"), group: k("Bass"), low: 24, high: 60, home: 36, gain: 0.32, held: { osc: [{ wave: "sine", level: 0.8 }, { wave: "triangle", level: 0.35 }], attack: 0.008, decay: 0.3, sustain: 0.85, release: 0.09, cut: 900 } },
+  { id: "acid", name: k("Synth bass"), group: k("Bass"), low: 24, high: 60, home: 36, gain: 0.6, held: { osc: [{ wave: "sawtooth", level: 0.5 }, { wave: "square", level: 0.3, ratio: 0.5 }], attack: 0.003, decay: 0.25, sustain: 0.6, release: 0.06, cut: 260, open: 2600, close: 0.16, q: 6, steep: true } },
 
-  { id: "nylon", name: "Guitar", group: "Strings", low: 40, high: 88, home: 60, gain: 0.7, struck: { make: nylon, release: 0.12, soft: 0.55 } },
-  { id: "steel", name: "Steel guitar", group: "Strings", low: 40, high: 88, home: 60, gain: 0.95, struck: { make: steel, release: 0.12, soft: 0.6 } },
-  { id: "sitar", name: "Sitar", group: "Strings", low: 43, high: 86, home: 60, gain: 0.74, struck: { make: sitar, release: 0.35, soft: 0.7 } },
-  { id: "strings", name: "String section", group: "Strings", low: 36, high: 96, home: 60, gain: 0.44, held: { osc: [{ wave: "sawtooth", level: 0.4, cents: -9, pan: -0.7 }, { wave: "sawtooth", level: 0.4, cents: 8, pan: 0.7 }, { wave: "sawtooth", level: 0.35, cents: 2 }], attack: 0.13, decay: 0.5, sustain: 0.85, release: 0.4, cut: 2600, follow: 0.4, shake: { rate: 5.2, cents: 7, after: 0.25 } } },
+  { id: "nylon", name: k("Guitar"), group: k("Strings"), low: 40, high: 88, home: 60, gain: 0.7, struck: { make: nylon, release: 0.12, soft: 0.55 } },
+  { id: "steel", name: k("Steel guitar"), group: k("Strings"), low: 40, high: 88, home: 60, gain: 0.95, struck: { make: steel, release: 0.12, soft: 0.6 } },
+  { id: "sitar", name: k("Sitar"), group: k("Strings"), low: 43, high: 86, home: 60, gain: 0.74, struck: { make: sitar, release: 0.35, soft: 0.7 } },
+  { id: "strings", name: k("String section"), group: k("Strings"), low: 36, high: 96, home: 60, gain: 0.44, held: { osc: [{ wave: "sawtooth", level: 0.4, cents: -9, pan: -0.7 }, { wave: "sawtooth", level: 0.4, cents: 8, pan: 0.7 }, { wave: "sawtooth", level: 0.35, cents: 2 }], attack: 0.13, decay: 0.5, sustain: 0.85, release: 0.4, cut: 2600, follow: 0.4, shake: { rate: 5.2, cents: 7, after: 0.25 } } },
 
-  { id: "pad", name: "Soft pad", group: "Synths", low: 36, high: 90, home: 60, gain: 0.36, held: { osc: [{ wave: "sawtooth", level: 0.4, cents: -11, pan: -0.8 }, { wave: "sawtooth", level: 0.4, cents: 11, pan: 0.8 }, { wave: "triangle", level: 0.5, ratio: 0.5 }], attack: 0.35, decay: 1, sustain: 0.85, release: 0.8, cut: 800, open: 700, close: 1.4, follow: 0.5 } },
-  { id: "lead", name: "Synth lead", group: "Synths", low: 40, high: 96, home: 67, gain: 0.37, held: { osc: [{ wave: "sawtooth", level: 0.42, cents: -5, pan: -0.25 }, { wave: "sawtooth", level: 0.42, cents: 5, pan: 0.25 }, { wave: "square", level: 0.25, ratio: 0.5 }], attack: 0.006, decay: 0.35, sustain: 0.7, release: 0.16, cut: 1500, open: 3200, close: 0.3, q: 2.2, follow: 0.6, shake: { rate: 5.6, cents: 9, after: 0.3 } } },
-  { id: "game", name: "Game console", group: "Synths", low: 40, high: 100, home: 67, gain: 0.23, held: { osc: [{ wave: "square", level: 0.6 }], attack: 0.002, decay: 0.2, sustain: 0.6, release: 0.03, cut: 9000, shake: { rate: 6, cents: 10, after: 0.2 } } },
+  { id: "pad", name: k("Soft pad"), group: k("Synths"), low: 36, high: 90, home: 60, gain: 0.36, held: { osc: [{ wave: "sawtooth", level: 0.4, cents: -11, pan: -0.8 }, { wave: "sawtooth", level: 0.4, cents: 11, pan: 0.8 }, { wave: "triangle", level: 0.5, ratio: 0.5 }], attack: 0.35, decay: 1, sustain: 0.85, release: 0.8, cut: 800, open: 700, close: 1.4, follow: 0.5 } },
+  { id: "lead", name: k("Synth lead"), group: k("Synths"), low: 40, high: 96, home: 67, gain: 0.37, held: { osc: [{ wave: "sawtooth", level: 0.42, cents: -5, pan: -0.25 }, { wave: "sawtooth", level: 0.42, cents: 5, pan: 0.25 }, { wave: "square", level: 0.25, ratio: 0.5 }], attack: 0.006, decay: 0.35, sustain: 0.7, release: 0.16, cut: 1500, open: 3200, close: 0.3, q: 2.2, follow: 0.6, shake: { rate: 5.6, cents: 9, after: 0.3 } } },
+  { id: "game", name: k("Game console"), group: k("Synths"), low: 40, high: 100, home: 67, gain: 0.23, held: { osc: [{ wave: "square", level: 0.6 }], attack: 0.002, decay: 0.2, sustain: 0.6, release: 0.03, cut: 9000, shake: { rate: 6, cents: 10, after: 0.2 } } },
 
-  { id: "flute", name: "Bamboo flute", group: "Winds and voices", low: 55, high: 98, home: 72, gain: 0.17, held: { osc: [{ wave: "hollow", level: 0.8 }], attack: 0.06, decay: 0.3, sustain: 0.85, release: 0.12, cut: 4200, breath: 0.09, shake: { rate: 5, cents: 14, after: 0.3 } } },
-  { id: "brass", name: "Synth brass", group: "Winds and voices", low: 40, high: 90, home: 60, gain: 0.44, held: { osc: [{ wave: "sawtooth", level: 0.45, cents: -6, pan: -0.4 }, { wave: "sawtooth", level: 0.45, cents: 6, pan: 0.4 }], attack: 0.02, decay: 0.3, sustain: 0.75, release: 0.12, cut: 700, open: 3000, close: 0.35, q: 1.1, follow: 0.5 } },
-  { id: "voices", name: "Voices", group: "Winds and voices", low: 43, high: 84, home: 60, gain: 1.25, held: { osc: [{ wave: "reed", level: 0.5, cents: -8, pan: -0.5 }, { wave: "reed", level: 0.5, cents: 8, pan: 0.5 }], attack: 0.12, decay: 0.4, sustain: 0.9, release: 0.35, cut: 5000, breath: 0.012, mouth: [[720, 1, 7], [1130, 0.6, 9], [2500, 0.22, 10]], shake: { rate: 5.4, cents: 12, after: 0.35 } } },
+  { id: "flute", name: k("Bamboo flute"), group: k("Winds and voices"), low: 55, high: 98, home: 72, gain: 0.17, held: { osc: [{ wave: "hollow", level: 0.8 }], attack: 0.06, decay: 0.3, sustain: 0.85, release: 0.12, cut: 4200, breath: 0.09, shake: { rate: 5, cents: 14, after: 0.3 } } },
+  { id: "brass", name: k("Synth brass"), group: k("Winds and voices"), low: 40, high: 90, home: 60, gain: 0.44, held: { osc: [{ wave: "sawtooth", level: 0.45, cents: -6, pan: -0.4 }, { wave: "sawtooth", level: 0.45, cents: 6, pan: 0.4 }], attack: 0.02, decay: 0.3, sustain: 0.75, release: 0.12, cut: 700, open: 3000, close: 0.35, q: 1.1, follow: 0.5 } },
+  { id: "voices", name: k("Voices"), group: k("Winds and voices"), low: 43, high: 84, home: 60, gain: 1.25, held: { osc: [{ wave: "reed", level: 0.5, cents: -8, pan: -0.5 }, { wave: "reed", level: 0.5, cents: 8, pan: 0.5 }], attack: 0.12, decay: 0.4, sustain: 0.9, release: 0.35, cut: 5000, breath: 0.012, mouth: [[720, 1, 7], [1130, 0.6, 9], [2500, 0.22, 10]], shake: { rate: 5.4, cents: 12, after: 0.35 } } },
 ];
 export const toneOf = (id: string) => TONES.find((t) => t.id === id) ?? TONES[0];
 

@@ -1,48 +1,68 @@
 import type { ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { Go } from "@/content/Go";
+import { mediaUrl } from "@/content/Pic";
+import { designCss } from "@/content/design";
+import { sayPlain, useSay } from "@/content/say";
+import { content, useContent } from "@/content/store";
+import { SHOP } from "@/config";
 import { CheckoutHost } from "@/shop/Host";
 import { validateShopSearch } from "@/lib/shop";
 import css from "@/styles/app.css?url";
 
+/** The server reads what the owner has published before it draws. The browser gets it with the page. */
+const ready = createIsomorphicFn().server(async () => { await (await import("@/server/content.server")).fresh(); }).client(async () => {});
+
 export const Route = createRootRoute({
   // Plan and country follow the visitor from page to page.
   validateSearch: validateShopSearch,
-  head: () => ({
+  beforeLoad: () => ready(),
+  // The router only says that a page is missing on the match itself.
+  head: ({ match: { _notFound: lost } }) => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" },
-      { name: "theme-color", content: "#0d0d0f" },
-      { title: "Dhun: Spotify Premium from India, for less than you pay at home" },
-      {
-        name: "description",
-        content:
-          "Compare what Spotify Premium costs in your country with our price for 1, 3 or 12 months. Independent reseller, not affiliated with Spotify.",
-      },
-      { property: "og:title", content: "Less pricey Spotify Premium, from India" },
-      { property: "og:description", content: "See what you pay at home, and what the same months cost with us." },
+      { name: "theme-color", content: content.design.colours.ink },
+      ...(lost ? [{ title: `${sayPlain(content.site.lost.title).replace(/\.$/, "")} | ${SHOP.brand}` }, { name: "robots", content: "noindex" }] : [{ title: sayPlain(content.pages.home.title) }, { name: "description", content: sayPlain(content.pages.home.text) }]),
       { property: "og:type", content: "website" },
     ],
     links: [
       { rel: "stylesheet", href: css },
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      content.site.icon ? { rel: "icon", href: mediaUrl(content.site.icon) } : { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
     ],
   }),
   shellComponent: Shell,
-  component: () => <MotionConfig reducedMotion="user"><Outlet /><CheckoutHost /></MotionConfig>,
-  notFoundComponent: () => (
-    <main className="notfound">
-      <h1 className="head">This page isn't here.</h1>
-      <p><a className="link" href="/">Go to the front page</a></p>
-    </main>
-  ),
+  component: Site,
+  notFoundComponent: Lost,
 });
+
+function Site() {
+  const { design } = useContent();
+  return <MotionConfig reducedMotion={design.motion ? "user" : "always"}><Outlet /><CheckoutHost /></MotionConfig>;
+}
+function Lost() {
+  const { site } = useContent(), say = useSay();
+  return (
+    <main className="notfound">
+      <h1 className="head">{say(site.lost.title)}</h1>
+      <p><Go className="link" to="/">{say(site.lost.link)}</Go></p>
+    </main>
+  );
+}
+/** The owner's colours and sizes, over the ones in tokens.css. */
+function Design() {
+  const text = designCss(useContent().design);
+  return text ? <style dangerouslySetInnerHTML={{ __html: text }} /> : null;
+}
 
 function Shell({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
         <HeadContent />
+        <Design />
       </head>
       <body>
         {children}

@@ -1,44 +1,41 @@
-import { Link } from "@tanstack/react-router";
-import { CONFIG, SECTIONS } from "@/config";
+import { CONFIG } from "@/config";
 import { AccountLink } from "@/account/AccountLink";
 import { BuyLink } from "@/components/ui/BuyButton";
 import { Rules } from "@/components/ui/Frame";
-import { usd } from "@/lib/pricing";
+import { Go } from "@/content/Go";
+import { useSay, w } from "@/content/say";
+import { useContent } from "@/content/store";
+import type { LinkRow } from "@/content/types";
 import { useShop } from "@/lib/shop";
 import { toggleSound, useSound } from "@/lib/sound";
 
-/** On the front page links jump; from other pages they go back to it first. */
-export function End({ away = false }: { away?: boolean }) {
-  const { quote, plan } = useShop();
-  const sound = useSound();
+/** The bottom of every page. On the page a link points into, it jumps; from others it goes there first. */
+export function End() {
+  const { plan } = useShop(), { site: { foot } } = useContent(), say = useSay(), sound = useSound();
+  const links = (list: LinkRow[]) => list.map((l, i) => <Go key={i} to={l.to}>{say(l.label)}</Go>);
+  // Your account comes second in the right-hand list, before the small print.
+  const [first, ...rest] = foot.two;
   return (
-    <footer id="end" className="frame end" aria-label="End">
+    <footer id="end" className="frame end" aria-label={w("End")}>
       <Rules show="" />
       <div className="cols end-top">
         <div className="ab end-say">
-          <p className="title">Dhun is Hindi for a tune. Keep yours playing for {usd(quote.perMonthUsd)} a month.</p>
-          <BuyLink plan={plan}>Get {quote.plan.label}</BuyLink>
+          {foot.line && <p className="title">{say(foot.line)}</p>}
+          {foot.button && <BuyLink plan={plan}>{say(foot.button)}</BuyLink>}
         </div>
-        <nav className="cd end-nav" aria-label="Footer">
+        <nav className="cd end-nav" aria-label={w("Footer")}>
+          <div>{links(foot.one)}</div>
           <div>
-          {SECTIONS.map((s) => away
-            ? <Link key={s.id} to="/" hash={s.id} search={(prev) => prev}>{s.label}</Link>
-            : <a key={s.id} href={`#${s.id}`}>{s.label}</a>)}
-          <Link to="/premium" search={(prev) => prev}>What you get</Link>
-          </div>
-          <div>
-          <Link to="/side-b" search={(prev) => prev}>Side B</Link>
-          <AccountLink />
-          <Link to="/privacy">Privacy</Link>
-          {CONFIG.supportEmail && <a href={`mailto:${CONFIG.supportEmail}`}>{CONFIG.supportEmail}</a>}
-          <button type="button" aria-pressed={sound} onClick={toggleSound}>Control sounds {sound ? "on" : "off"}</button>
+            {first && links([first])}
+            {foot.account && <AccountLink />}
+            {links(rest)}
+            {CONFIG.supportEmail && <a href={`mailto:${CONFIG.supportEmail}`}>{CONFIG.supportEmail}</a>}
+            {foot.sounds && <button type="button" aria-pressed={sound} onClick={toggleSound}>{sound ? w("Control sounds on") : w("Control sounds off")}</button>}
           </div>
         </nav>
       </div>
-      <p className="end-word sunrise" aria-hidden="true">{CONFIG.brand}</p>
-      <p className="end-legal">
-        {CONFIG.brand} is an independent reseller. It is not affiliated with, endorsed by or sponsored by Spotify AB. Spotify is a trademark of Spotify AB. Other names belong to their owners.
-      </p>
+      {foot.word && <p className="end-word sunrise" aria-hidden="true" style={{ "--long": Math.max(1, CONFIG.brand.length / 4) } as React.CSSProperties}>{CONFIG.brand}</p>}
+      <p className="end-legal">{say(foot.legal)}</p>
     </footer>
   );
 }

@@ -17,8 +17,8 @@ function extent(px: Uint8ClampedArray) {
   for (let i = 0; i < W * H; i++) if (px[i * 4 + 3] > ON) { const x = i % W, y = (i / W) | 0; b.x = Math.min(b.x, x); b.x2 = Math.max(b.x2, x); b.y = Math.min(b.y, y); b.y2 = Math.max(b.y2, y); }
   return b;
 }
-const shapes = (months: number): Paint[] => [
-  (c) => {
+const shapes = (months: number): Record<string, Paint> => ({
+  months: (c) => {
     c.textAlign = "center";
     c.textBaseline = "alphabetic";
     // A digit an odd number of dots wide can't sit in the middle of an even grid, so take the first size that can.
@@ -30,13 +30,13 @@ const shapes = (months: number): Paint[] => [
       if (even) break;
     }
   },
-  (c) => {
+  card: (c) => {
     c.fillRect(5, 7, 38, 26);
     c.clearRect(5, 12, 38, 5);
     c.clearRect(9, 23, 11, 5);
     c.clearRect(35, 24, 4, 4);
   },
-  (c) => {
+  letter: (c) => {
     c.lineWidth = 2.4;
     c.strokeStyle = "#fff";
     c.strokeRect(6, 8, 36, 24);
@@ -46,18 +46,22 @@ const shapes = (months: number): Paint[] => [
     c.lineTo(42, 9);
     c.stroke();
   },
-  play,
-];
+  sound: play,
+  tick: (c) => { c.lineWidth = 5; c.strokeStyle = "#fff"; c.beginPath(); c.moveTo(10, 21); c.lineTo(20, 31); c.lineTo(39, 9); c.stroke(); },
+  phone: (c) => { c.fillRect(15, 4, 18, 32); c.clearRect(17, 8, 14, 21); c.clearRect(22, 31, 4, 3); },
+  clock: (c) => { c.lineWidth = 3; c.strokeStyle = "#fff"; c.beginPath(); c.arc(24, 20, 14.5, 0, 7); c.stroke(); c.fillRect(23, 11, 2, 10); c.fillRect(23, 19, 9, 2); },
+  world: (c) => { c.lineWidth = 2; c.strokeStyle = "#fff"; c.beginPath(); c.arc(24, 20, 15, 0, 7); c.stroke(); c.beginPath(); c.ellipse(24, 20, 6.5, 15, 0, 0, 7); c.stroke(); c.fillRect(9, 19, 30, 2); },
+});
 
 /** The page's dot grid, woken up into a display. Dots swell under the cursor. */
-export function DotScreen({ step, months, reduced }: { step: number; months: number; reduced: boolean }) {
+export function DotScreen({ art, months, reduced }: { art: string; months: number; reduced: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ step, months });
-  live.current = { step, months };
+  const live = useRef({ art, months });
+  live.current = { art, months };
 
   useEffect(() => {
     const canvas = ref.current!;
-    const ctx = canvas.getContext("2d")!;
+    const ctx = canvas.getContext("2d")!, look = getComputedStyle(document.documentElement);
     const small = document.createElement("canvas");
     small.width = W;
     small.height = H;
@@ -82,18 +86,19 @@ export function DotScreen({ step, months, reduced }: { step: number; months: num
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // the first frame can predate `last`
       last = now;
       if (!seen) return;
-      const { step: st, months: mo } = live.current;
+      const { art: st, months: mo } = live.current;
       const key = `${st}-${mo}`;
-      if (key !== painted || (st === 3 && !reduced)) {
+      if (key !== painted || (st === "sound" && !reduced)) {
         s.clearRect(0, 0, W, H);
         s.fillStyle = "#fff";
-        shapes(mo)[st](s, reduced ? 1 : now / 1000);
+        (shapes(mo)[st] ?? play)(s, reduced ? 1 : now / 1000);
         const px = s.getImageData(0, 0, W, H).data;
         for (let i = 0; i < goal.length; i++) goal[i] = px[i * 4 + 3] > ON ? 1 : 0;
         painted = key;
       }
       const dpr = Math.min(devicePixelRatio || 1, 2);
       const cw = Math.round(canvas.clientWidth * dpr), ch = Math.round(canvas.clientHeight * dpr);
+      if (!cw || !ch) return; // nowhere to draw yet, and the dots would have no size
       if (canvas.width !== cw || canvas.height !== ch) {
         canvas.width = cw;
         canvas.height = ch;
@@ -102,11 +107,7 @@ export function DotScreen({ step, months, reduced }: { step: number; months: num
       // The grid is centred both ways. When there isn't room for all of it, every side gives up the same.
       const cell = Math.min(cw / W, ch / (H - 6)), ox = (cw - cell * W) / 2, oy = (ch - cell * H) / 2;
       const g = ctx.createLinearGradient(0, ch, 0, 0);
-      g.addColorStop(0.08, "#fca272");
-      g.addColorStop(0.32, "#fae65d");
-      g.addColorStop(0.5, "#f2fb56");
-      g.addColorStop(0.8, "#f2fb56");
-      g.addColorStop(1, "#b9b4cc");
+      [[0.08, "--peach"], [0.32, "--amber"], [0.5, "--yellow"], [0.8, "--yellow"], [1, "--lilac"]].forEach(([at, name]) => g.addColorStop(at as number, look.getPropertyValue(name as string).trim() || "#f2fb56"));
       const lit = new Path2D(), dim = new Path2D();
       for (let i = 0; i < val.length; i++) {
         val[i] = reduced ? goal[i] : val[i] + (goal[i] - val[i]) * Math.min(1, dt * pace[i]);

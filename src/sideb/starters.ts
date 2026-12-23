@@ -2,6 +2,7 @@ import { GROOVES, STRIKES, VOICES, bassLine, gridOf, type Groove } from "./groov
 import { BAR, NAMES, STEP, empty, inKey, layer, part, rekey, shiftBy, type Layer, type Note, type Piece } from "./model";
 import { seeded } from "./sound/dsp";
 import { toneOf } from "./sound/tones";
+import { w } from "@/content/say";
 
 /* Eight finished pieces to open and pull apart, and the same music as ideas for a layer of your own. */
 /** Which pad plays each voice of a groove. */
@@ -45,7 +46,7 @@ const SETUP = [["dusty", "finger", "flute"], ["house", "acid", "lead"], ["studio
 export function starter(i: number): Piece {
   const g = GROOVES[i], [kit, bass, tune] = SETUP[i], grid = gridOf(g), quiet = beatNotes(grid, ["hat", "open", "perc"]);
   return {
-    name: g.name, bpm: g.bpm, swing: g.swing, ...keyOf(g),
+    name: w(g.name), bpm: g.bpm, swing: g.swing, ...keyOf(g),
     layers: [
       layer("drums", kit, 0, [part(0, 4, 1, quiet.length ? quiet : beatNotes(grid)), part(4, 12, 1, beatNotes(grid))], { room: 0.08 }),
       layer("tone", bass, 1, [part(4, 12, 4, bassNotes(g))], { room: 0 }),
@@ -54,16 +55,16 @@ export function starter(i: number): Piece {
     ],
   };
 }
-export const STARTERS = GROOVES.map((g, i) => ({ i, name: g.name, about: `${g.bpm} BPM, ${g.key}` }));
+export const STARTERS = GROOVES.map((g, i) => ({ i, name: g.name, bpm: g.bpm, ...keyOf(g) }));
 export const blank = empty;
 
 /* ---------- ideas ---------- */
 export type Idea = { id: string; name: string; group: string; bars: number; notes: (p: Piece) => Note[] };
 const moved = (g: Groove, notes: Note[]) => (p: Piece) => notes.map((n) => { let m = rekey(n.p, keyOf(g), p); if (!inKey(m, p) && inKey(n.p, keyOf(g))) m -= 1; return { ...n, p: m }; });
 export function ideasFor(l: Layer): Idea[] {
-  if (l.kind === "drums") return GROOVES.map((g, i) => ({ id: `b${i}`, name: g.name, group: "Beats", bars: 1, notes: () => beatNotes(gridOf(g)) }));
-  const lines = GROOVES.map((g, i) => ({ id: `l${i}`, name: g.name, group: "Bass lines", bars: 4, notes: moved(g, bassNotes(g)) }));
+  if (l.kind === "drums") return GROOVES.map((g, i) => ({ id: `b${i}`, name: w(g.name), group: w("Beats"), bars: 1, notes: () => beatNotes(gridOf(g)) }));
+  const lines = GROOVES.map((g, i) => ({ id: `l${i}`, name: w(g.name), group: w("Bass lines"), bars: 4, notes: moved(g, bassNotes(g)) }));
   if (toneOf(l.sound).group === "Bass") return lines;
-  return [...GROOVES.map((g, i) => ({ id: `c${i}`, name: g.name, group: "Chords", bars: 4, notes: moved(g, chordNotes(g)) })), ...GROOVES.map((g, i) => ({ id: `t${i}`, name: g.name, group: "Tunes", bars: 4, notes: moved(g, tuneNotes(g, i)) }))];
+  return [...GROOVES.map((g, i) => ({ id: `c${i}`, name: w(g.name), group: w("Chords"), bars: 4, notes: moved(g, chordNotes(g)) })), ...GROOVES.map((g, i) => ({ id: `t${i}`, name: w(g.name), group: w("Tunes"), bars: 4, notes: moved(g, tuneNotes(g, i)) }))];
 }
 export { shiftBy };

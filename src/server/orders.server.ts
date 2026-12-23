@@ -1,5 +1,6 @@
 import { SHOP, type CurrencyCode, type PlanId } from "@/config";
 import { fill, planOf, price } from "@/shop/money";
+import { known as pricesKnown } from "./content.server";
 import { q, tx, type Q, type Row } from "./db.server";
 import { hash, open, random, same, seal, sign, unseal } from "./env.server";
 import { enqueue } from "./outbox.server";
@@ -51,7 +52,7 @@ export type CheckoutOut =
 /** One session key makes one order, however many times it is sent. */
 export async function checkout(input: CheckoutIn, ctx: { ip: string; country: string | null; limited: boolean; userId?: string | null }): Promise<CheckoutOut> {
   if (!open()) return { ok: false, error: "closed" };
-  if (down()) return { ok: false, error: "down" };
+  if (down() || !pricesKnown()) return { ok: false, error: "down" };
   const plan = planOf(input.plan), amount = plan.price[input.currency];
   if (!amount) return { ok: false, error: "price" };
   if (ctx.limited && !((await under(`ip:${ctx.ip}`, 10, 10)) && (await under(`email:${input.email}`, 5, 10)))) return { ok: false, error: "busy" };

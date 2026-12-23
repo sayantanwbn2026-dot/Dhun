@@ -5,6 +5,7 @@ import { Dialogs } from "./view/Dialogs";
 import { BlockActs, Editor } from "./view/Editor";
 import { Layers } from "./view/Layers";
 import { Btn, PHONE, typing, usePhone } from "./view/ui";
+import { k, w } from "@/content/say";
 
 /*
   SIDE B
@@ -13,17 +14,17 @@ import { Btn, PHONE, typing, usePhone } from "./view/ui";
   opens over anything else, except a question that needs an answer first.
 */
 const STEPS = [
-  ["Press play.", "This piece is yours to change."],
-  ["Each row is a layer.", "Press a block to see what is in it. M mutes a layer, S plays it alone."],
-  ["Press an empty square to add a sound.", "Press it again to take it away."],
-  ["Add layers until it's your own.", "Then Export gives you the finished file."],
+  [k("Press play."), k("This piece is yours to change.")],
+  [k("Each row is a layer."), k("Press a block to see what is in it. M mutes a layer, S plays it alone.")],
+  [k("Press an empty square to add a sound."), k("Press it again to take it away.")],
+  [k("Add layers until it's your own."), k("Then Export gives you the finished file.")],
 ] as const;
 
 export default function Studio() {
   const s = useStudio(), phone = usePhone(), [panel, setPanel] = useState<Panel | null>(null), [step, setStep] = useState<number | null>(null), [over, setOver] = useState(false);
   useEffect(() => {
     const how = studio.arrive(), guide = () => setStep(0);
-    if (how === "link") studio.set({ say: "Someone sent you this piece. Press play." }); else if (how === "back") studio.set({ say: "Your piece is back" });
+    if (how === "link") studio.set({ say: w("Someone sent you this piece. Press play.") }); else if (how === "back") studio.set({ say: w("Your piece is back") });
     // On a wide screen the editor is part of the picture from the start.
     if (!matchMedia(PHONE).matches) { const l = studio.s.piece.layers[0]; if (l) studio.pick(l.id, l.parts.reduce((a, x) => (x.notes.length > (a?.notes.length ?? 0) ? x : a), l.parts[0])?.id ?? null); }
     if (how === "new" && !store.get("guided")) setStep(0);
@@ -44,23 +45,23 @@ export default function Studio() {
     return () => { clearTimeout(off); removeEventListener("dragover", drag); removeEventListener("drop", drop); };
   }, []);
 
-  const note = s.status === "none" ? "This browser can't make sound here. Try a current version of Chrome, Edge, Safari or Firefox." : s.status === "blocked" && !s.playing ? "The browser is holding the sound back. Press play once more." : "";
+  const note = s.status === "none" ? w("This browser can't make sound here. Try a current version of Chrome, Edge, Safari or Firefox.") : s.status === "blocked" && !s.playing ? w("The browser is holding the sound back. Press play once more.") : "";
   return (
     <div className="st" data-open={(s.open && s.layer !== null) || undefined} data-over={over || undefined} data-step={step ?? undefined}>
       <Head open={setPanel} guide={() => setStep(step === null ? 0 : null)} />
       <Transport />
       <div className="st-note">
-        {s.error ? <p role="alert"><span>{s.error}</span><Btn icon="close" label="Close this message" onClick={() => studio.set({ error: null })} /></p>
+        {s.error ? <p role="alert"><span>{s.error}</span><Btn icon="close" label={w("Close this message")} onClick={() => studio.set({ error: null })} /></p>
           : s.busy ? <p role="status"><span>{s.busy}</span><i className="st-wait" aria-hidden="true" /></p>
           : note ? <p role="alert"><span>{note}</span></p>
-          : step !== null && <div className="st-guide" role="region" aria-label="Guide"><p><b>{STEPS[step][0]}</b> <span>{STEPS[step][1]}</span></p><small aria-hidden="true">{step + 1} of {STEPS.length}</small>
-            <button type="button" onClick={() => (step < STEPS.length - 1 ? setStep(step + 1) : end())}>{step < STEPS.length - 1 ? "Next" : "Done"}</button>{step < STEPS.length - 1 && <Btn icon="close" label="Close the guide" onClick={end} />}</div>}
+          : step !== null && <div className="st-guide" role="region" aria-label={w("Guide")}><p><b>{w(STEPS[step][0])}</b> <span>{w(STEPS[step][1])}</span></p><small aria-hidden="true">{w("{n} of {all}", { n: step + 1, all: STEPS.length })}</small>
+            <button type="button" onClick={() => (step < STEPS.length - 1 ? setStep(step + 1) : end())}>{step < STEPS.length - 1 ? w("Next") : w("Done")}</button>{step < STEPS.length - 1 && <Btn icon="close" label={w("Close the guide")} onClick={end} />}</div>}
       </div>
       <Layers add={() => setPanel("add")} />
       {phone && !s.open && <BlockActs />}
       {s.open && <Editor />}
       <Dialogs panel={panel} open={setPanel} />
-      {over && <div className="st-drop" aria-hidden="true">Drop your song here</div>}
+      {over && <div className="st-drop" aria-hidden="true">{w("Drop your song here")}</div>}
       <p className="sr-only" role="status">{s.say}</p>
     </div>
   );

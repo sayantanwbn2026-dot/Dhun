@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { SUPABASE } from "@/config";
-import { env, hash, random, siteUrl } from "./env.server";
+import { hash, random, siteUrl } from "./env.server";
 import { email, json, z } from "./http.server";
+import { Down, base, supa } from "./supa.server";
 
 /*
   Sign-in with Google or with an email address, through Supabase. The browser never holds a token that a
@@ -9,32 +9,14 @@ import { email, json, z } from "./http.server";
   Supabase as the visitor. It has no master key, so a mistake here still can't
   show one person another person's row.
 */
-const base = () => (env("SUPABASE_URL") ?? SUPABASE.url).replace(/\/$/, ""), key = () => env("SUPABASE_KEY") ?? SUPABASE.key;
-
 export type Me = { id: string; email: string; name: string | null; country: string | null; city: string | null; phone: string | null; blocked: boolean; completed_at: string | null; created_at: string; owner: boolean };
 export type Session = { me: Me; token: string; suggested: string; ways: { google: boolean; password: boolean }; set: string[] };
-export class Down extends Error {}
-
-export async function supa<T>(path: string, o: { method?: string; token?: string; body?: unknown; prefer?: string; busy?: boolean } = {}): Promise<{ status: number; body: T }> {
-  let r: Response;
-  try {
-    r = await fetch(base() + path, {
-      method: o.method ?? (o.body === undefined ? "GET" : "POST"), signal: AbortSignal.timeout(8000), redirect: "error",
-      headers: { apikey: key(), "content-type": "application/json", ...(o.token ? { authorization: `Bearer ${o.token}` } : {}), ...(o.prefer ? { prefer: o.prefer } : {}) },
-      ...(o.body === undefined ? {} : { body: JSON.stringify(o.body) }),
-    });
-  } catch { throw new Down("Supabase did not answer"); }
-  if (r.status >= 500 || (r.status === 429 && !o.busy)) throw new Down(`Supabase answered ${r.status}`);
-  const text = await r.text();
-  try { return { status: r.status, body: (text ? JSON.parse(text) : null) as T }; } catch { throw new Down("Supabase sent something unreadable"); }
-}
-
 /* ---------- cookies ---------- */
 const secure = (r: Request) => siteUrl(r).startsWith("https:");
 const full = (r: Request, name: string) => `${secure(r) ? "__Host-" : ""}dhun_${name}`;
 /** Without `seconds` the browser drops the cookie when it closes. */
-const write = (r: Request, name: string, value: string, seconds?: number) => `${full(r, name)}=${value}; Path=/; HttpOnly; SameSite=Lax${seconds === undefined ? "" : `; Max-Age=${seconds}`}${secure(r) ? "; Secure" : ""}`;
-const readCookie = (r: Request, name: string) => { const want = `${full(r, name)}=`; return (r.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(want))?.slice(want.length) || null; };
+export const write = (r: Request, name: string, value: string, seconds?: number, site: "Lax" | "Strict" = "Lax") => `${full(r, name)}=${value}; Path=/; HttpOnly; SameSite=${site}${seconds === undefined ? "" : `; Max-Age=${seconds}`}${secure(r) ? "; Secure" : ""}`;
+export const readCookie = (r: Request, name: string) => { const want = `${full(r, name)}=`; return (r.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(want))?.slice(want.length) || null; };
 /** Says only that someone is signed in, so pages know whether it is worth asking who. */
 const hint = (on: boolean, stay = true) => `dhun_in=${on ? 1 : ""}; Path=/; SameSite=Lax${on && !stay ? "" : `; Max-Age=${on ? 2_592_000 : 0}`}`;
 /** `stay` is "Keep me signed in". The choice sits in its own cookie, so renewing a session doesn't lengthen it. */
@@ -43,15 +25,15 @@ export const forget = (r: Request) => [write(r, "at", "", 0), write(r, "rt", "",
 export function withCookies(res: Response, set: string[]) { for (const c of set) res.headers.append("set-cookie", c); return res; }
 
 /* ---------- who is asking ---------- */
-type Tokens = { access_token: string; refresh_token: string };
-type Claims = { exp?: number; user_metadata?: { full_name?: unknown; name?: unknown }; app_metadata?: { providers?: unknown } };
+export type Tokens = { access_token: string; refresh_token: string };
+type Claims = { exp?: number; email?: string; user_metadata?: { full_name?: unknown; name?: unknown }; app_metadata?: { providers?: unknown } };
 /** Read without trust. Supabase checks the signature on every call that uses the token. */
-const claims = (t: string): Claims => { try { return JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString()) as Claims; } catch { return {}; } };
+export const claims = (t: string): Claims => { try { return JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString()) as Claims; } catch { return {}; } };
 const whoami = async (token: string) => { const r = await supa<Me | null>("/rest/v1/rpc/me", { token, body: {} }); return r.status === 200 ? r.body : null; };
 
 const turning = new Map<string, Promise<Tokens | null>>();
 /** A refresh token works once, so requests that arrive together share one refresh. */
-function refresh(rt: string) {
+export function refresh(rt: string) {
   const id = hash(rt);
   let p = turning.get(id);
   if (!p) {

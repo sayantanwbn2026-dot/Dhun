@@ -23,7 +23,7 @@ section[id] { scroll-margin-top: 0; }
 .skip:focus { transform: none; }
 
 /* ---------- type ---------- */
-.head { font-weight: 300; font-size: var(--t-head); line-height: 1.04; letter-spacing: -0.04em; margin: 0; text-wrap: balance; }
+.head { font-weight: var(--w-head); font-size: var(--t-head); line-height: 1.04; letter-spacing: -0.04em; margin: 0; text-wrap: balance; }
 .title { font-weight: 400; font-size: var(--t-title); line-height: 1.2; letter-spacing: -0.025em; margin: 0; text-wrap: balance; }
 .lead { font-size: var(--t-lead); line-height: 1.4; letter-spacing: -0.015em; color: var(--muted); margin: 0; max-width: 34em; text-wrap: pretty; }
 .data { font-size: var(--t-data); line-height: 1.5; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }

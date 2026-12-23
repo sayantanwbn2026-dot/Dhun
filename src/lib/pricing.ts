@@ -5,14 +5,14 @@ import { CONFIG, type PlanId } from "@/config";
  * spotify.com/<country>/premium on 22 December 2026.
  * Exchange rates: open.er-api.com, same day.
  */
-export const PRICES_CHECKED = "22 December 2026";
+export let PRICES_CHECKED = "22 December 2026";
 
-const PER_USD = {
+export const PER_USD: Record<string, number> = {
   USD: 1, GBP: 0.782516, EUR: 0.934632, CHF: 0.866399, DKK: 6.985288, SEK: 10.504915,
   NOK: 9.953319, AUD: 1.541426, NZD: 1.862517, CAD: 1.438659, SGD: 1.301263, AED: 3.6725,
   JPY: 161.686261, KRW: 1333.076404, PLN: 4.135826, BRL: 5.674338, MXN: 19.968167, INR: 92.496665,
-} as const;
-type Currency = keyof typeof PER_USD;
+};
+type Currency = string;
 
 export type Region = {
   code: string;
@@ -23,7 +23,8 @@ export type Region = {
   usd: number;
 };
 
-const raw: [string, string, Currency, number][] = [
+type RegionRow = [code: string, name: string, currency: Currency, monthly: number];
+const raw: RegionRow[] = [
   ["DK", "Denmark", "DKK", 129],
   ["CH", "Switzerland", "CHF", 15.95],
   ["GB", "United Kingdom", "GBP", 12.99],
@@ -52,21 +53,37 @@ const raw: [string, string, Currency, number][] = [
   ["BR", "Brazil", "BRL", 23.9],
 ];
 
-const toRegion = ([code, name, currency, monthly]: (typeof raw)[number]): Region => ({
+const toRegion = ([code, name, currency, monthly]: RegionRow): Region => ({
   code, name, currency, monthly, usd: monthly / PER_USD[currency],
 });
 
 /** Dearest first. India is separate: it is where the plans come from. */
 export const REGIONS = raw.map(toRegion).sort((a, b) => b.usd - a.usd);
 export const INDIA = toRegion(["IN", "India", "INR", 139]);
-export const DEFAULT_REGION = "US";
+export let DEFAULT_REGION = "US";
+type Row = { code: string; name: string; currency: Currency; monthly: number };
+export const COUNTRY_START = {
+  checked: PRICES_CHECKED, first: DEFAULT_REGION, india: INDIA.monthly,
+  rows: raw.map(([code, name, currency, monthly]): Row => ({ code, name, currency, monthly })),
+  rates: Object.entries(PER_USD).filter(([c]) => c !== "USD").map(([currency, rate]) => ({ currency, rate })),
+};
+/** Takes in what the owner saved. The lists are changed in place, so everything that holds one stays right. */
+export function setCountries(c: typeof COUNTRY_START) {
+  PRICES_CHECKED = c.checked; DEFAULT_REGION = c.first;
+  for (const k of Object.keys(PER_USD)) delete PER_USD[k];
+  Object.assign(PER_USD, { USD: 1 }, Object.fromEntries(c.rates.map((r) => [r.currency, r.rate])));
+  const known = (x: Region) => Number.isFinite(x.usd);
+  // A country whose currency has no rate can't be compared, so it is left out until it has one.
+  REGIONS.splice(0, REGIONS.length, ...c.rows.map((r) => toRegion([r.code, r.name, r.currency, r.monthly])).filter(known).sort((a, b) => b.usd - a.usd));
+  Object.assign(INDIA, toRegion(["IN", "India", "INR", c.india]));
+}
 
 export const regionByCode = (code: string) =>
-  REGIONS.find((r) => r.code === code) ?? REGIONS.find((r) => r.code === DEFAULT_REGION)!;
+  REGIONS.find((r) => r.code === code) ?? REGIONS.find((r) => r.code === DEFAULT_REGION) ?? REGIONS[0];
 
 const WHOLE = new Set<Currency>(["JPY", "KRW", "INR"]);
 export function money(amount: number, currency: Currency) {
-  if (!Number.isFinite(amount)) return "[price]"; // not set in src/config.ts yet
+  if (!Number.isFinite(amount)) return "[price]"; // not set yet
   const whole = WHOLE.has(currency) || (Number.isInteger(amount) && ["DKK", "SEK", "NOK", "MXN"].includes(currency));
   return new Intl.NumberFormat("en", {
     style: "currency",

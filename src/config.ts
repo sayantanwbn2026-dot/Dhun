@@ -1,5 +1,9 @@
 /**
- * EVERY BUSINESS VALUE LIVES HERE
+ * THE SHOP'S STARTING VALUES
+ *
+ * The owner changes these at /admin, and what is saved there wins (src/content).
+ * `mode` and `provider` are only here: whether money can move is never a setting
+ * on a screen.
  *
  * Prices are whole numbers in the smallest unit (cents), set by hand for each
  * currency and never converted. In test mode anything still null shows in
@@ -11,7 +15,7 @@ export const PLAN_IDS = ["monthly", "quarterly", "yearly"] as const;
 export type CurrencyCode = "USD" | "EUR" | "GBP";
 export type PlanDef = { id: PlanId; months: 1 | 3 | 12; label: string; adj: string; price: Record<CurrencyCode, number | null> };
 
-type Shop = {
+export type Shop = {
   mode: "test" | "live";
   brand: string;
   legalName: string | null;
@@ -64,16 +68,12 @@ export const SUPABASE = {
 export type Plan = Omit<PlanDef, "price"> & { usd: number };
 const plan = (id: PlanId): Plan => { const { price, ...p } = SHOP.plans.find((x) => x.id === id)!; return { ...p, usd: price.USD === null ? NaN : price.USD / 100 }; };
 
-/** What the front page reads. All of it comes from SHOP, so a price exists once. */
-export const CONFIG = {
+const read = () => ({
   brand: SHOP.brand,
   plans: { monthly: plan("monthly"), quarterly: plan("quarterly"), yearly: plan("yearly") } as Record<PlanId, Plan>,
   supportEmail: SHOP.support.href?.startsWith("mailto:") ? SHOP.support.href.slice(7) : null,
-};
-
-export const SECTIONS = [
-  { id: "plans", label: "Plans and pricing" },
-  { id: "how", label: "How it works" },
-  { id: "refunds", label: "Refunds" },
-  { id: "questions", label: "Questions" },
-] as const;
+});
+/** What the pages read. All of it comes from SHOP, so a price exists once. */
+export const CONFIG = read();
+/** Takes in what the owner saved. Every part of the site reads these two objects when it draws. */
+export const setShop = (s: Omit<Shop, "mode" | "provider" | "accounts" | "renews" | "defaultCurrency">) => { Object.assign(SHOP, s); Object.assign(CONFIG, read()); };

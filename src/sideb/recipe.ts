@@ -1,6 +1,7 @@
 import { GROOVES, chordNote, scaleNote } from "./grooves";
 import { BAR, BEAT, BPM, MOST_BARS, MOST_LAYERS, MOST_NOTES, STEP, clamp, layer, part, type Kind, type Layer, type Note, type Part, type Piece } from "./model";
 import { bassNotes, beatNotes, chordNotes, starter } from "./starters";
+import { w } from "@/content/say";
 
 /*
   A whole piece as one word: letters, numbers, - and _. Links carry it in the
@@ -61,7 +62,7 @@ export function decode(code: string, most = LONGEST): Piece | null {
 }
 function newer(b: Uint8Array): Piece {
   const r = new In(b); r.n(VERSION);
-  const name = r.s(40).trim() || "A piece", bpm = r.n(BPM[1]), swing = r.n(66) / 100, key = r.n(23);
+  const name = r.s(40).trim() || w("A piece"), bpm = r.n(BPM[1]), swing = r.n(66) / 100, key = r.n(23);
   if (bpm < BPM[0] || swing < 0.5) throw new Error("range");
   const pats = Array.from({ length: r.n(600) }, () => {
     const loop = r.n(32) * BEAT; if (loop < BAR || loop % BAR) throw new Error("loop");
@@ -71,7 +72,7 @@ function newer(b: Uint8Array): Piece {
   const layers: Layer[] = Array.from({ length: r.n(MOST_LAYERS) }, () => {
     const kind = KINDS[r.n(2)], si = r.n(kind === "drums" ? KIT_IDS.length - 1 : kind === "tone" ? TONE_IDS.length - 1 : 0), hue = r.n(5), f = r.n(3);
     const l = layer(kind, kind === "drums" ? KIT_IDS[si] : kind === "tone" ? TONE_IDS[si] : "song", hue, [], { mute: !!(f & 1), solo: !!(f & 2), vol: r.pct(), pan: r.pct() * 2 - 1, tone: r.pct() * 2 - 1, room: r.pct(), echo: r.pct() });
-    if (kind === "song") { const file = r.s(40), title = r.s(40) || "Your song", seconds = r.n(72000) / 10, tempo = r.n(40000) / 100, first = r.n(7200000) / 1000, g = r.n(3); if (!/^\w*$/.test(file)) throw new Error("file"); l.song = { file, name: title, seconds, bpm: tempo > 20 ? tempo : null, first, fit: !!(g & 1), voice: !!(g & 2) }; }
+    if (kind === "song") { const file = r.s(40), title = r.s(40) || w("Your song"), seconds = r.n(72000) / 10, tempo = r.n(40000) / 100, first = r.n(7200000) / 1000, g = r.n(3); if (!/^\w*$/.test(file)) throw new Error("file"); l.song = { file, name: title, seconds, bpm: tempo > 20 ? tempo : null, first, fit: !!(g & 1), voice: !!(g & 2) }; }
     let end = 0;
     l.parts = Array.from({ length: r.n(MOST_BARS) }, () => ({ at: r.n(MOST_BARS * 4) * BEAT, len: r.n(MOST_BARS * 4) * BEAT, x: r.n(7200000) })).sort((x, y) => x.at - y.at).map(({ at, len, x }) => {
       if (at < end || len < BEAT || at + len > MOST_BARS * BAR) throw new Error("part");

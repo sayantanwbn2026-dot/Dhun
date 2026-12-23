@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { CONFIG, PLAN_IDS, type PlanId } from "@/config";
+import { useSay } from "@/content/say";
+import type { Values } from "@/content/types";
 import { usd } from "@/lib/pricing";
 import { tick } from "@/lib/sound";
+import { Pic } from "@/content/Pic";
 import { Cover } from "./Cover";
-
-const BACK = ["Music without ads", "Downloads for offline", "Audio up to about 320 kbps", "One account"];
 
 /**
  * Three sleeves in a crate. The chosen one is pulled to the front with its
  * record showing. Click it to turn it over, flick it sideways for the next.
  */
-export function Crate({ plan, onChange }: { plan: PlanId; onChange: (p: PlanId) => void }) {
+export function Crate({ v, plan, onChange }: { v: Values; plan: PlanId; onChange: (p: PlanId) => void }) {
+  const say = useSay();
   const reduced = !!useReducedMotion();
   const [flipped, setFlipped] = useState(false);
   const [peek, setPeek] = useState(false);
@@ -75,16 +77,16 @@ export function Crate({ plan, onChange }: { plan: PlanId; onChange: (p: PlanId) 
                 animate={{ x: !front || over ? "0%" : peek ? "46%" : "31%", rotate: !front || over ? 0 : peek ? 150 : 60 }} />
               <motion.div className="sleeve-card" initial={false} animate={{ rotateY: over ? 180 : 0 }} transition={spring}>
                 <div className="sleeve-face sleeve-front">
-                  <Cover plan={id} live={front && !reduced} />
+                  {v.pictures[id] ? <Pic className="cover-pic" src={v.pictures[id]} alt="" sizes="(max-width: 1023px) 80vw, 31vw" eager /> : <Cover plan={id} live={front && !reduced} />}
                   <div className="obi" aria-hidden="true">
                     <b>{CONFIG.plans[id].label}</b>
-                    <span>Premium from India</span>
+                    <span>{say(v.strip)}</span>
                     <b>{usd(CONFIG.plans[id].usd)}</b>
                   </div>
                 </div>
                 <div className="sleeve-face sleeve-back" aria-hidden={!over}>
-                  <ol>{BACK.map((b) => <li key={b}>{b}</li>)}</ol>
-                  <p>Sold by {CONFIG.brand}, an independent reseller. Not made or endorsed by Spotify.</p>
+                  <ol>{v.back.map((b: { text: string }, i: number) => <li key={i}>{say(b.text)}</li>)}</ol>
+                  <p>{say(v.backNote)}</p>
                 </div>
               </motion.div>
             </motion.div>
@@ -92,7 +94,7 @@ export function Crate({ plan, onChange }: { plan: PlanId; onChange: (p: PlanId) 
         })}
       </div>
       <button type="button" className="crate-turn" aria-pressed={flipped} onClick={turn}>
-        {flipped ? "Show the front" : "Turn it over"}
+        {say(flipped ? v.unturn : v.turn)}
       </button>
     </div>
   );

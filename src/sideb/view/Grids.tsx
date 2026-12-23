@@ -4,6 +4,7 @@ import { kitOf } from "../sound/drums";
 import { toneOf } from "../sound/tones";
 import { studio, useStudio } from "../studio";
 import { drawWave, follow, gesture, secondsOf, sideOf, useFrame, usePhone } from "./ui";
+import { w } from "@/content/say";
 
 /* Three ways to see a block: a grid of beats, a roll of notes, or the wave of a song. */
 export function useView(box: RefObject<HTMLElement | null>) {
@@ -39,7 +40,7 @@ function Loud({ x, k, name, only }: { x: Part; k: number; name: string; only?: n
     el.addEventListener("pointermove", go); el.addEventListener("pointerup", stop); el.addEventListener("pointercancel", stop);
   };
   return (
-    <div className="gr-row gr-loud"><span className="gr-name"><b>Loudness</b><small>{name}</small></span>
+    <div className="gr-row gr-loud"><span className="gr-name"><b>{w("Loudness")}</b><small>{name}</small></span>
       <div className="gr-cells" onPointerDown={down} style={{ width: x.loop * k }}>{x.notes.filter((n) => only === undefined || n.p === only).map((n, i) => <i key={i} style={{ left: n.t * k, height: `${(n.v / 127) * 100}%` }} />)}</div>
     </div>
   );
@@ -75,10 +76,10 @@ export function Beats({ l, x }: { l: Layer; x: Part }) {
     <div className="gr" ref={box} data-lenis-prevent="" style={lines(k, snap)}>
       <div className="gr-in" style={{ width: `calc(var(--side) + ${cols * cw}px)` }} onPointerDown={down} onClick={click} onKeyDown={key}>
         <div className="gr-row gr-top"><span className="gr-name" data-side="" /><Beatline loop={x.loop} k={k} /></div>
-        {kit.pads.map(([name], p) => <BeatRow key={p} p={p} name={name} cols={cols} snap={snap} on={x.notes.filter((n) => n.p === p).map((n) => `${colOf(n)}:${n.v}`).join()} focus={at[0] === p ? Math.min(at[1], cols - 1) : -1} picked={s.loud && row === p} hear={() => { setRow(p); studio.player.sample(l, p, 104); }} />)}
-        {s.loud && <Loud x={x} k={k} only={row} name={kit.pads[row][0]} />}
+        {kit.pads.map(([name], p) => <BeatRow key={p} p={p} name={w(name)} cols={cols} snap={snap} on={x.notes.filter((n) => n.p === p).map((n) => `${colOf(n)}:${n.v}`).join()} focus={at[0] === p ? Math.min(at[1], cols - 1) : -1} picked={s.loud && row === p} hear={() => { setRow(p); studio.player.sample(l, p, 104); }} />)}
+        {s.loud && <Loud x={x} k={k} only={row} name={w(kit.pads[row][0])} />}
         <i className="gr-line" ref={line} />
-        {x.len < x.loop && <i className="gr-cut" style={{ left: `calc(var(--side) + ${x.len * k}px)` }}><span>The block ends here</span></i>}
+        {x.len < x.loop && <i className="gr-cut" style={{ left: `calc(var(--side) + ${x.len * k}px)` }}><span>{w("The block ends here")}</span></i>}
       </div>
     </div>
   );
@@ -86,8 +87,8 @@ export function Beats({ l, x }: { l: Layer; x: Part }) {
 const BeatRow = memo(function BeatRow({ p, name, cols, snap, on, focus, picked, hear }: { p: number; name: string; cols: number; snap: number; on: string; focus: number; picked: boolean; hear: () => void }) {
   const hits = new Map(on ? on.split(",").map((h) => h.split(":").map(Number) as [number, number]) : []), beat = BEAT / snap;
   return (
-    <div className="gr-row" data-picked={picked || undefined}><button type="button" className="gr-name" aria-label={`Hear ${name}`} onClick={hear}>{name}</button>
-      <div className="gr-cells" role="group" aria-label={name}>{Array.from({ length: cols }, (_, c) => { const v = hits.get(c); return <button key={c} type="button" data-p={p} data-c={c} data-odd={Math.floor(c / beat) % 2 || undefined} data-one={(c % (beat * 4) === 0 && c > 0) || undefined} tabIndex={c === focus ? 0 : -1} aria-pressed={v !== undefined} aria-label={`${name}, beat ${Math.floor(c / beat) + 1}, step ${(c % beat) + 1}`} style={v ? ({ "--v": v / 127 } as CSSProperties) : undefined} />; })}</div>
+    <div className="gr-row" data-picked={picked || undefined}><button type="button" className="gr-name" aria-label={w("Hear {name}", { name })} onClick={hear}>{name}</button>
+      <div className="gr-cells" role="group" aria-label={name}>{Array.from({ length: cols }, (_, c) => { const v = hits.get(c); return <button key={c} type="button" data-p={p} data-c={c} data-odd={Math.floor(c / beat) % 2 || undefined} data-one={(c % (beat * 4) === 0 && c > 0) || undefined} tabIndex={c === focus ? 0 : -1} aria-pressed={v !== undefined} aria-label={w("{name}, beat {beat}, step {step}", { name, beat: Math.floor(c / beat) + 1, step: (c % beat) + 1 })} style={v ? ({ "--v": v / 127 } as CSSProperties) : undefined} />; })}</div>
     </div>
   );
 }, (a, b) => a.on === b.on && a.focus === b.focus && a.picked === b.picked && a.cols === b.cols && a.snap === b.snap && a.name === b.name);
@@ -95,7 +96,7 @@ const BeatRow = memo(function BeatRow({ p, name, cols, snap, on, focus, picked, 
 /* ---------- notes ---------- */
 let lastLen = BEAT / 2;
 const Rows = memo(function Rows({ rows, root, minor, hear }: { rows: number[]; root: number; minor: boolean; hear: (p: number) => void }) {
-  return <>{rows.map((p) => <div key={p} className="gr-row" data-root={(p - root) % 12 === 0 || undefined} data-out={!inKey(p, { root, minor }) || undefined}><button type="button" className="gr-name" tabIndex={-1} aria-label={`Hear ${noteName(p)}`} onClick={() => hear(p)}>{noteName(p)}</button><div className="gr-cells" /></div>)}</>;
+  return <>{rows.map((p) => <div key={p} className="gr-row" data-root={(p - root) % 12 === 0 || undefined} data-out={!inKey(p, { root, minor }) || undefined}><button type="button" className="gr-name" tabIndex={-1} aria-label={w("Hear {note}", { note: noteName(p) })} onClick={() => hear(p)}>{noteName(p)}</button><div className="gr-cells" /></div>)}</>;
 }, (a, b) => a.root === b.root && a.minor === b.minor && a.rows.join() === b.rows.join());
 
 export function Roll({ l, x }: { l: Layer; x: Part }) {
@@ -155,23 +156,23 @@ export function Roll({ l, x }: { l: Layer; x: Part }) {
     if (e.key === "Escape" && sel.size) { e.stopPropagation(); setSel(new Set()); return; }
     const r = cur[0] < 0 ? rowOf(rows.reduce((a, p) => (Math.abs(p - tone.home) < Math.abs(a - tone.home) ? p : a))) : Math.min(cur[0], rows.length - 1), c = Math.min(cur[1], cols - 1), t = c * snap, here = x.notes.find((n) => n.p === rows[r] && n.t <= t && n.t + n.d > t);
     if (d && e.shiftKey && here) { e.preventDefault(); studio.setNotes(x.id, x.notes.map((n) => (n === here ? { ...n, d: clamp(n.d + d[0] * snap, snap, x.loop - n.t) } : n)), "longer"); return; }
-    if (d) { e.preventDefault(); const to: [number, number] = [clamp(r + d[1], 0, rows.length - 1), clamp(c + d[0], 0, cols - 1)]; setCur(to); studio.set({ say: `${noteName(rows[to[0]])}, beat ${Math.floor((to[1] * snap) / BEAT) + 1}` }); const b = box.current!, y = to[0] * rh; if (y < b.scrollTop) b.scrollTop = y; else if (y + rh * 3 > b.scrollTop + b.clientHeight) b.scrollTop = y + rh * 3 - b.clientHeight; const cx = to[1] * cw; if (cx < b.scrollLeft) b.scrollLeft = cx; else if (cx + cw > b.scrollLeft + view) b.scrollLeft = cx + cw - view; }
-    if (e.key === "Enter" || (gone && here)) { e.preventDefault(); e.stopPropagation(); setCur([r, c]); if (here) studio.setNotes(x.id, x.notes.filter((n) => n !== here)); else add(t, rows[r]); studio.set({ say: here ? "Note deleted" : `${noteName(rows[r])} added` }); }
+    if (d) { e.preventDefault(); const to: [number, number] = [clamp(r + d[1], 0, rows.length - 1), clamp(c + d[0], 0, cols - 1)]; setCur(to); studio.set({ say: w("{note}, beat {beat}", { note: noteName(rows[to[0]]), beat: Math.floor((to[1] * snap) / BEAT) + 1 }) }); const b = box.current!, y = to[0] * rh; if (y < b.scrollTop) b.scrollTop = y; else if (y + rh * 3 > b.scrollTop + b.clientHeight) b.scrollTop = y + rh * 3 - b.clientHeight; const cx = to[1] * cw; if (cx < b.scrollLeft) b.scrollLeft = cx; else if (cx + cw > b.scrollLeft + view) b.scrollLeft = cx + cw - view; }
+    if (e.key === "Enter" || (gone && here)) { e.preventDefault(); e.stopPropagation(); setCur([r, c]); if (here) studio.setNotes(x.id, x.notes.filter((n) => n !== here)); else add(t, rows[r]); studio.set({ say: here ? w("Note deleted") : w("{note} added", { note: noteName(rows[r]) }) }); }
   };
   return (
     <div className="gr gr-roll" ref={box} data-lenis-prevent="" style={{ ...lines(k, snap), "--rh": `${rh}px` } as CSSProperties}>
       <div className="gr-in" style={{ width: `calc(var(--side) + ${cols * cw}px)` }}>
         <div className="gr-row gr-top"><span className="gr-name" data-side="" /><Beatline loop={x.loop} k={k} /></div>
         <div className="gr-body"><Rows rows={rows} root={piece.root} minor={piece.minor} hear={hear} />
-          <div className="gr-notes" role="application" tabIndex={0} aria-label="Notes. Arrow keys move, Enter adds or deletes, Shift with left or right changes the length." onPointerDown={down} onClick={click} onKeyDown={key}>
+          <div className="gr-notes" role="application" tabIndex={0} aria-label={w("Notes. Arrow keys move, Enter adds or deletes, Shift with left or right changes the length.")} onPointerDown={down} onClick={click} onKeyDown={key}>
             {x.notes.map((n, i) => <i key={i} data-i={i} data-sel={sel.has(n) || undefined} style={{ left: n.t * k, width: Math.max(6, n.d * k - 1), top: rowOf(n.p) * rh + 1, "--v": n.v / 127 } as CSSProperties}>{n.d * k > 34 && <span>{noteName(n.p)}</span>}<b data-end="" /></i>)}
             {cur[0] >= 0 && <u style={{ left: cur[1] * cw, top: cur[0] * rh, width: cw }} />}
             {rect && <s style={{ left: rect[0], top: rect[1], width: rect[2] - rect[0], height: rect[3] - rect[1] }} />}
           </div>
         </div>
-        {s.loud && <Loud x={x} k={k} name="All notes" />}
+        {s.loud && <Loud x={x} k={k} name={w("All notes")} />}
         <i className="gr-line" ref={line} />
-        {x.len < x.loop && <i className="gr-cut" style={{ left: `calc(var(--side) + ${x.len * k}px)` }}><span>The block ends here</span></i>}
+        {x.len < x.loop && <i className="gr-cut" style={{ left: `calc(var(--side) + ${x.len * k}px)` }}><span>{w("The block ends here")}</span></i>}
       </div>
     </div>
   );
@@ -197,7 +198,7 @@ export function Wave({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
     <div className="gr wv" ref={box} data-lenis-prevent="">
       <div className="wv-in" style={{ width: W }}>
         <canvas ref={pic} />
-        <div className="wv-part" style={{ left: x.from * pps, width: long * pps }} onPointerDown={drag("all")}><b onPointerDown={drag("a")} title="Start of the block" /><b onPointerDown={drag("b")} title="End of the block" /></div>
+        <div className="wv-part" style={{ left: x.from * pps, width: long * pps }} onPointerDown={drag("all")}><b onPointerDown={drag("a")} title={w("Start of the block")} /><b onPointerDown={drag("b")} title={w("End of the block")} /></div>
         <i className="gr-line" ref={line} />
       </div>
     </div>

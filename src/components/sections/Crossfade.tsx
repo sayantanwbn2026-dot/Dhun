@@ -1,31 +1,27 @@
 import { Frame } from "@/components/ui/Frame";
-
-const ROWS = [
-  { q: "Who sells it", them: "One of many independent sellers. You pick from a list.", us: "We do. One shop, and the same name on every order." },
-  { q: "The price", them: "Each seller sets their own, so it depends on the listing.", us: "One price per plan, the same for everyone." },
-  { q: "What's in it", them: "Whatever the listing says. Check it closely.", us: "Premium Standard from India: one account, no ads in music, offline downloads." },
-  { q: "If something breaks", them: "You open a dispute and the site reviews both sides.", us: "You tell us. We sold it, so we refund the unused time." },
-];
+import { useSay, w } from "@/content/say";
+import type { Values } from "@/content/types";
 
 /** The two ways to buy, side by side. */
-export function Crossfade() {
+export function Crossfade({ v }: { v: Values }) {
+  const say = useSay();
   return (
-    <Frame label="Shop or marketplace" rules="" className="fade">
+    <Frame label={say(v.title)} rules="" className="fade">
       <div className="cols fade-top">
-        <h2 className="head ab">A shop, not a marketplace</h2>
-        <p className="lead cd">Eldorado, G2G and PlayerAuctions connect you with sellers. That works for many things. Here is what changes when you buy from the shop itself.</p>
+        <h2 className="head ab">{say(v.title)}</h2>
+        <p className="lead cd">{say(v.text)}</p>
       </div>
-      <div className="fade-table ruled" role="table" aria-label="Marketplaces compared with Dhun">
+      <div className="fade-table ruled" role="table" aria-label={`${say(v.them)}, ${say(v.us)}`}>
         <div className="cols fade-row fade-heads" role="row">
-          <span className="a" role="columnheader"><span className="sr-only">Topic</span></span>
-          <span className="b them title" role="columnheader">Marketplace</span>
-          <span className="cd us title" role="columnheader">Dhun</span>
+          <span className="a" role="columnheader"><span className="sr-only">{w("Topic")}</span></span>
+          <span className="b them title" role="columnheader">{say(v.them)}</span>
+          <span className="cd us title" role="columnheader">{say(v.us)}</span>
         </div>
-        {ROWS.map((r) => (
-          <div key={r.q} className="cols fade-row" role="row">
-            <span className="a quiet" role="rowheader">{r.q}</span>
-            <span className="b them" role="cell">{r.them}</span>
-            <span className="cd us" role="cell">{r.us}</span>
+        {v.rows.map((r: { q: string; them: string; us: string }, i: number) => (
+          <div key={i} className="cols fade-row" role="row">
+            <span className="a quiet" role="rowheader">{say(r.q)}</span>
+            <span className="b them" role="cell">{say(r.them)}</span>
+            <span className="cd us" role="cell">{say(r.us)}</span>
           </div>
         ))}
       </div>

@@ -1,4 +1,5 @@
 import { drive, fall, filter, finish, make, mix, noise, ring, seeded, slide, type Rand } from "./dsp";
+import { k } from "@/content/say";
 
 /*
   THE KITS
@@ -54,15 +55,15 @@ const baya = (f: number, rise: number, len: number) => (sr: number, r: Rand) => 
 const both = (a: (sr: number, r: Rand) => Float32Array, b: (sr: number, r: Rand) => Float32Array) => (sr: number, r: Rand) => { const x = a(sr, r), y = b(sr, r), z = new Float32Array(Math.max(x.length, y.length)); mix(z, x, 0.75); mix(z, y, 0.7); return finish(z, sr, 0.95); };
 
 const NA = skin(330, [[1, 0.35, 0.5], [2, 1, 0.75], [3, 0.7, 0.6], [4, 0.32, 0.4], [5, 0.2, 0.25]], 0.7), GE = baya(82, 46, 0.62);
-const STUDIO = ["Kick", "Snare", "Clap", "Rim", "Closed hat", "Open hat", "Low tom", "High tom", "Block", "Crash"] as const;
+const STUDIO = [k("Kick"), k("Snare"), k("Clap"), k("Rim"), k("Closed hat"), k("Open hat"), k("Low tom"), k("High tom"), k("Block"), k("Crash")] as const;
 const kit = (id: string, name: string, about: string, names: readonly string[], makes: Pad[1][]): Kit => ({ id, name, about, pads: names.map((n, i) => [n, makes[i]] as const) });
 
 export const KITS: readonly Kit[] = [
-  kit("studio", "Studio kit", "A dry, natural drum set", STUDIO, [kick({ from: 160, to: 52, glide: 0.022, len: 0.38, click: 0.5, warm: 1.2 }), snare({ f: 185, body: 0.55, snap: 0.8, len: 0.24, bright: 3600 }), clap(0.2), rim(820), hat(0.07), hat(0.42), tom(88, 0.5), tom(150, 0.38), wood(860), crash(1.9)]),
-  kit("deep", "Deep kit", "Long, low kicks for hip hop and trap", STUDIO, [kick({ from: 190, to: 43, glide: 0.018, len: 1.15, click: 0.25, warm: 2 }), snare({ f: 205, body: 0.4, snap: 0.9, len: 0.2, bright: 5200 }), clap(0.26, 1250), rim(1680), hat(0.045, { base: 540, low: 8200 }), hat(0.3, { base: 540, low: 8000 }), tom(66, 0.7), tom(112, 0.5), wood(560, 0.3), crash(1.6, 4200)]),
-  kit("house", "House kit", "Punchy, for the dance floor", STUDIO, [kick({ from: 230, to: 50, glide: 0.028, len: 0.3, click: 0.7, warm: 2.4 }), snare({ f: 225, body: 0.5, snap: 0.75, len: 0.16, bright: 4400 }), clap(0.24, 1700), rim(1150), hat(0.05, { air: 0.7 }), hat(0.32, { air: 0.65, low: 6200 }), tom(98, 0.3), tom(165, 0.24), wood(560, 0.12), crash(1.4)]),
-  kit("dusty", "Dusty kit", "Soft and worn, like an old record", STUDIO, [old(kick({ from: 135, to: 56, glide: 0.03, len: 0.32, click: 0.3, warm: 1.4 }), 4200), old(snare({ f: 172, body: 0.6, snap: 0.7, len: 0.2, bright: 2700 }), 5600), old(clap(0.16, 1300), 5200), old(rim(740), 5600), old(hat(0.06, { low: 5200 }), 8000), old(hat(0.3, { low: 4800 }), 7600), old(tom(82, 0.42), 4200), old(tom(138, 0.32), 4600), shaker(0.11), old(crash(1.3, 2400), 6200)]),
-  kit("tabla", "Tabla", "The two hand drums of India", ["Ge", "Dha", "Clap", "Tin", "Te", "Tun", "Dhol, low", "Dhol, high", "Na", "Bells"],
+  kit("studio", k("Studio kit"), k("A dry, natural drum set"), STUDIO, [kick({ from: 160, to: 52, glide: 0.022, len: 0.38, click: 0.5, warm: 1.2 }), snare({ f: 185, body: 0.55, snap: 0.8, len: 0.24, bright: 3600 }), clap(0.2), rim(820), hat(0.07), hat(0.42), tom(88, 0.5), tom(150, 0.38), wood(860), crash(1.9)]),
+  kit("deep", k("Deep kit"), k("Long, low kicks for hip hop and trap"), STUDIO, [kick({ from: 190, to: 43, glide: 0.018, len: 1.15, click: 0.25, warm: 2 }), snare({ f: 205, body: 0.4, snap: 0.9, len: 0.2, bright: 5200 }), clap(0.26, 1250), rim(1680), hat(0.045, { base: 540, low: 8200 }), hat(0.3, { base: 540, low: 8000 }), tom(66, 0.7), tom(112, 0.5), wood(560, 0.3), crash(1.6, 4200)]),
+  kit("house", k("House kit"), k("Punchy, for the dance floor"), STUDIO, [kick({ from: 230, to: 50, glide: 0.028, len: 0.3, click: 0.7, warm: 2.4 }), snare({ f: 225, body: 0.5, snap: 0.75, len: 0.16, bright: 4400 }), clap(0.24, 1700), rim(1150), hat(0.05, { air: 0.7 }), hat(0.32, { air: 0.65, low: 6200 }), tom(98, 0.3), tom(165, 0.24), wood(560, 0.12), crash(1.4)]),
+  kit("dusty", k("Dusty kit"), k("Soft and worn, like an old record"), STUDIO, [old(kick({ from: 135, to: 56, glide: 0.03, len: 0.32, click: 0.3, warm: 1.4 }), 4200), old(snare({ f: 172, body: 0.6, snap: 0.7, len: 0.2, bright: 2700 }), 5600), old(clap(0.16, 1300), 5200), old(rim(740), 5600), old(hat(0.06, { low: 5200 }), 8000), old(hat(0.3, { low: 4800 }), 7600), old(tom(82, 0.42), 4200), old(tom(138, 0.32), 4600), shaker(0.11), old(crash(1.3, 2400), 6200)]),
+  kit("tabla", k("Tabla"), k("The two hand drums of India"), ["Ge", k("Dha"), k("Clap"), k("Tin"), "Te", k("Tun"), k("Dhol, low"), k("Dhol, high"), "Na", k("Bells")],
     [GE, both(GE, NA), clap(0.14, 1900), skin(330, [[1, 1, 0.55], [2, 0.3, 0.3], [3, 0.12, 0.2]], 0.25), skin(520, [[1, 0.5, 0.05], [2.2, 0.5, 0.04], [3.7, 0.4, 0.03]], 1), skin(247, [[1, 1, 0.9], [2, 0.16, 0.4]], 0.15), baya(66, 0, 0.42), skin(236, [[1, 0.9, 0.16], [1.6, 0.6, 0.11], [2.3, 0.45, 0.08]], 0.9), NA, (sr) => finish(ring(sr, 1.3, [[2310, 1, 1.2], [2342, 0.8, 1.1], [5170, 0.5, 0.7], [7890, 0.25, 0.4]]), sr, 0.4)]),
 ];
 export const kitOf = (id: string) => KITS.find((k) => k.id === id) ?? KITS[0];

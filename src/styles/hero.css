@@ -55,7 +55,7 @@
 .headline { position: absolute; left: var(--margin); bottom: var(--foot); z-index: 5; margin: 0; pointer-events: none; }
 .less { position: absolute; left: -0.04em; bottom: calc(0.8 * var(--word)); font-weight: 300; font-size: calc(0.5 * var(--word)); line-height: 1; letter-spacing: -0.035em; color: var(--paper); }
 /* -0.066em pulls the side bearing out, so the stem of the P sits on the margin */
-.pricey { display: flex; margin-left: -0.066em; margin-bottom: -0.27em; font-family: var(--mono); font-weight: 700; font-size: var(--word); line-height: 0.78; letter-spacing: 0; white-space: nowrap; color: transparent; font-kerning: none; font-feature-settings: "kern" 0; }
+.pricey { display: flex; margin-left: -0.066em; margin-bottom: -0.27em; font-family: var(--mono); font-weight: 700; font-size: calc(var(--word) / var(--long, 1)); line-height: 0.78; letter-spacing: 0; white-space: nowrap; color: transparent; font-kerning: none; font-feature-settings: "kern" 0; }
 .pricey-ch {
   display: block;
   line-height: 0.78;
@@ -111,3 +111,7 @@
 .hero .color-field { animation: show 0.7s ease both; }
 .hero .pricey-ch { animation: rise-in 0.75s var(--ease) calc(0.25s + var(--i) * 45ms) both; }
 .hero .less { animation: show 0.5s ease 0.5s both; }
+
+/* ---- the owner's own picture and logo, in place of the record and the name ---- */
+.record-slot > .hero-pic { position: absolute; left: 50%; top: 43%; max-width: 46%; max-height: 62%; width: auto; height: auto; object-fit: contain; transform: translate(-50%, -50%); z-index: 6; }
+.logo-pic { display: block; width: auto; height: auto; max-width: 9rem; max-height: 2.25rem; object-fit: contain; }

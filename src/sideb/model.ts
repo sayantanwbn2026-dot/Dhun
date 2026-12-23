@@ -1,3 +1,4 @@
+import { w } from "@/content/say";
 /*
   A PIECE OF MUSIC
   Layers on top of each other, and on each layer parts, laid along the bars.
@@ -37,7 +38,7 @@ export const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 export const part = (at: number, bars: number, loopBars = bars, notes: Note[] = [], from = 0): Part => ({ id: uid(), at: at * BAR, len: bars * BAR, loop: loopBars * BAR, notes, from });
 export const layer = (kind: Kind, sound: string, hue: number, parts: Part[] = [], mix: Partial<Layer> = {}): Layer =>
   ({ id: uid(), kind, sound, hue, vol: 0.75, pan: 0, tone: 0, room: 0.12, echo: 0, mute: false, solo: false, parts, ...mix });
-export const empty = (): Piece => ({ name: "New piece", bpm: 100, swing: 0.5, root: 9, minor: true, layers: [layer("drums", "studio", 0, [part(0, 2, 1)], { room: 0.06 })] });
+export const empty = (): Piece => ({ name: w("New piece"), bpm: 100, swing: 0.5, root: 9, minor: true, layers: [layer("drums", "studio", 0, [part(0, 2, 1)], { room: 0.06 })] });
 
 export const endOf = (p: Piece) => p.layers.reduce((n, l) => l.parts.reduce((m, x) => Math.max(m, x.at + x.len), n), 0);
 /** Whole bars, so a piece always ends on one. */
@@ -73,7 +74,7 @@ export function* notesIn(l: Layer, a: number, b: number): Generator<{ t: number;
 /* ---------- keys and scales ---------- */
 export const NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 export const noteName = (m: number) => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
-export const keyName = (p: Pick<Piece, "root" | "minor">) => `${NAMES[p.root]} ${p.minor ? "minor" : "major"}`;
+export const keyName = (p: Pick<Piece, "root" | "minor">) => w(p.minor ? "{note} minor" : "{note} major", { note: NAMES[p.root] });
 export const SCALE = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11] };
 export const inKey = (m: number, p: Pick<Piece, "root" | "minor">) => SCALE[p.minor ? "minor" : "major"].includes((((m - p.root) % 12) + 12) % 12);
 /** The chord that belongs on this note: every second note of the key above it. */

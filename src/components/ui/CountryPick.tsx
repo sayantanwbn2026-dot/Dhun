@@ -1,21 +1,25 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { REGIONS } from "@/lib/pricing";
+import { w } from "@/content/say";
 
-const PRICED = [...REGIONS].sort((a, b) => a.name.localeCompare(b.name));
+/** Read each time, because the owner can add a country. */
+const priced = () => [...REGIONS].sort((a, b) => a.name.localeCompare(b.name));
 const ROW = 44;
 
 /**
  * The country list. Focus stays on the button the whole time, and the list
  * answers to the same keys as a system one: arrows, Home, End, letters, Enter, Escape.
  */
-export function CountryPick({ value, onChange, label, labelledBy, className = "", list: LIST = PRICED }: {
+export function CountryPick({ value, onChange, label, labelledBy, className = "", list: given, what = w("Countries") }: {
   /** In the order to show. Left out, it is the countries with a price. */
   list?: readonly { code: string; name: string }[];
   value: string; onChange: (code: string) => void; className?: string;
+  /** What the list holds, read aloud. */
+  what?: string;
   /** Give one of the two: words, or the id of a label already on the page. */
   label?: string; labelledBy?: string;
 }) {
-  const id = useId();
+  const id = useId(), LIST = given ?? priced();
   const clamp = (i: number) => Math.max(0, Math.min(LIST.length - 1, i));
   const box = useRef<HTMLSpanElement>(null), button = useRef<HTMLButtonElement>(null), list = useRef<HTMLSpanElement>(null);
   const typed = useRef({ text: "", at: 0 });
@@ -88,7 +92,7 @@ export function CountryPick({ value, onChange, label, labelledBy, className = ""
         <span id={`${id}v`}>{LIST[chosen].name}</span>
       </button>
       {/* Pressing a row must not take focus from the button. */}
-      <span ref={list} id={`${id}l`} role="listbox" aria-label="Countries" className="pick-list" hidden={!open} data-lenis-prevent="" onMouseDown={(e) => e.preventDefault()}>
+      <span ref={list} id={`${id}l`} role="listbox" aria-label={what} className="pick-list" hidden={!open} data-lenis-prevent="" onMouseDown={(e) => e.preventDefault()}>
         {open && LIST.map((r, i) => (
           <span key={r.code} id={`${id}${i}`} role="option" aria-selected={i === chosen} data-on={i === on || undefined}
             onPointerMove={(e) => { if (e.pointerType === "mouse" && i !== on) setOn(i); }} onClick={() => pick(i)}>{r.name}</span>

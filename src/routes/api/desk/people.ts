@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { signedIn, supa, type Me } from "@/server/auth.server";
+import { signedIn, type Me } from "@/server/auth.server";
+import { supa } from "@/server/supa.server";
 import { json, read, safely, z } from "@/server/http.server";
 import { deskLog } from "@/server/orders.server";
 

@@ -70,6 +70,11 @@ export default function ColorField({ reduced }: { reduced: boolean }) {
 
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      // In a frame that isn't on show yet there is no room, so no cell size either: wait for some.
+      if (!w || !h || !vw || !vh) {
+        if (!reduced) raf.current = requestAnimationFrame(draw);
+        return;
+      }
       const u =
         vw < 1024 || (vh > vw && vw <= 1366) ? Math.min(vw / 390, vh / 844) : Math.min(vw / 1664, vh / 923);
       const cell = 14 * u;

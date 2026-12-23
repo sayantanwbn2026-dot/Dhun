@@ -3,6 +3,9 @@ import { useMotionValueEvent, useReducedMotion, useSpring } from "framer-motion"
 import { Frame } from "@/components/ui/Frame";
 import { useActiveStep } from "@/components/ui/useActiveStep";
 import { INDIA, REGIONS, money, usd } from "@/lib/pricing";
+import { Go } from "@/content/Go";
+import { useSay, w } from "@/content/say";
+import type { Values } from "@/content/types";
 import { useShop } from "@/lib/shop";
 
 const C = { x: 440, y: 500 };
@@ -16,20 +19,18 @@ const radius = (usdPrice: number) => 120 + 280 * (usdPrice / 20);
 /** Arm angle that puts the needle on a groove of radius r (law of cosines). */
 const armAngle = (r: number) => TOWARD - (Math.acos((D * D + ARM * ARM - r * r) / (2 * D * ARM)) * 180) / Math.PI;
 
-const TOUR = ["DK", "GB", "DE", "US", "AU", "SG", "AE"];
-
 /** A mono decimal point takes a full cell; pull it in for display sizes. */
 function Tight({ children }: { children: string }) {
   const [whole, cents] = children.split(".");
   return cents ? <>{whole}<span className="dot">.</span>{cents}</> : <>{whole}</>;
 }
 
-export function Grooves() {
-  const { region } = useShop();
+export function Grooves({ v }: { v: Values }) {
+  const { region } = useShop(), say = useSay(), tour = v.tour.map((t: { code: string }) => t.code).join();
   const reduced = useReducedMotion();
   const stops = useMemo(
-    () => [...REGIONS.filter((r) => TOUR.includes(r.code) || r.code === region.code), INDIA],
-    [region.code],
+    () => [...REGIONS.filter((r) => tour.split(",").includes(r.code) || r.code === region.code), INDIA],
+    [region, tour],
   );
   const [listRef, activeRaw] = useActiveStep<HTMLOListElement>(56);
   const active = Math.min(activeRaw, stops.length - 1);
@@ -47,12 +48,12 @@ export function Grooves() {
   }, [stop.usd, r, reduced]);
 
   return (
-    <Frame id="why" label="Why it costs less" rules="2" dots className="grooves">
+    <Frame label={w("Why it costs less")} rules="2" dots className="grooves">
       <div className="grooves-in">
         <div className="grooves-stage">
           <div className="platter" data-india={isIndia || undefined}>
             <div className="platter-vinyl" aria-hidden="true" />
-            <svg viewBox="0 0 1000 1000" role="img" aria-label={`Record with one groove per country. The needle is on ${stop.name}, ${usd(stop.usd)} a month.`}>
+            <svg viewBox="0 0 1000 1000" role="img" aria-label={w("Record with one groove per country. The needle is on {country}, {money} a month.", { country: stop.name, money: usd(stop.usd) })}>
               <defs>
                 <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor="#f4f4fa" /><stop offset="0.45" stopColor="#8c8c98" /><stop offset="0.55" stopColor="#3a3a42" /><stop offset="1" stopColor="#c9c9d6" />
@@ -64,7 +65,7 @@ export function Grooves() {
               <circle cx={C.x} cy={C.y} r={radius(stop.usd)} className="groove on" />
               <circle cx={C.x} cy={C.y} r={112} className="platter-label" />
               <text x={C.x} y={C.y - 4} className="platter-price">{usd(stop.usd)}</text>
-              <text x={C.x} y={C.y + 38} className="platter-unit">a month</text>
+              <text x={C.x} y={C.y + 38} className="platter-unit">{say(v.month)}</text>
               <circle cx={PIVOT.x} cy={PIVOT.y} r="46" fill="#1b1b1f" stroke="#55555e" strokeWidth="2" />
               <circle cx={PIVOT.x} cy={PIVOT.y} r="24" fill="url(#chrome)" />
               <g ref={arm} transform={`translate(${PIVOT.x} ${PIVOT.y}) rotate(${armAngle(radius(stops[0].usd))})`}>
@@ -79,19 +80,19 @@ export function Grooves() {
         </div>
         <div className="grooves-text">
           <div className="grooves-intro">
-            <h2 className="head">Same Spotify. Your country sets the price.</h2>
-            <p className="lead">Each groove is a country. The closer the needle gets to the label, the less people there pay each month.</p>
+            <h2 className="head">{say(v.title)}</h2>
+            <p className="lead">{say(v.text)}</p>
           </div>
           <ol ref={listRef} className="stops">
             {stops.map((s, i) => (
               <li key={s.code} data-step data-on={i === active || undefined} className={s.code === "IN" ? "stop-india" : undefined}>
-                <p className="stop-name">{s.name}{s.code === region.code && <span className="data"> your country</span>}</p>
+                <p className="stop-name">{s.name}{s.code === region.code && <span className="data"> {say(v.yours)}</span>}</p>
                 <p className="stop-price">
                   <span className={s.code === "IN" ? "sunrise" : ""}><Tight>{money(s.monthly, s.currency)}</Tight></span>
-                  <span className="data quiet">{s.currency === "USD" ? "a month" : `about ${usd(s.usd)} a month`}</span>
+                  <span className="data quiet">{s.currency === "USD" ? say(v.month) : say(v.about, { usd: usd(s.usd) })}</span>
                 </p>
                 {s.code === "IN" && (
-                  <p className="lead">We buy here, add our margin, and you still pay less than at home. <a className="link" href="#plans">See your price</a></p>
+                  <p className="lead">{say(v.end)}{v.link && <> <Go className="link" to={v.to}>{say(v.link)}</Go></>}</p>
                 )}
               </li>
             ))}

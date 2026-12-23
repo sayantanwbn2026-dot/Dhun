@@ -10,18 +10,18 @@ import { loadProvider } from "./pay";
 import { HOWS, script, type How } from "./pay/script";
 import type { CardField, MountedFields } from "./pay/types";
 import { measure, shopUi } from "./ui";
+import { k, parts, w } from "@/content/say";
 
 const TEST = SHOP.mode === "test", CUR = SHOP.defaultCurrency;
 /** The menu of pretend outcomes: always while developing, and with #try in the address on a preview. */
 const tries = () => TEST && (import.meta.env.DEV || location.hash === "#try");
 const SAID: Record<string, string> = {
-  declined: "Your bank declined this card. You have not been charged. Try another card.",
-  funds: "Your bank says there are not enough funds. You have not been charged.",
-  bank_failed: "Your bank could not confirm it was you. You have not been charged.",
-  bank_closed: "You closed the bank check. You have not been charged.",
+  declined: k("Your bank declined this card. You have not been charged. Try another card."),
+  funds: k("Your bank says there are not enough funds. You have not been charged."),
+  bank_failed: k("Your bank could not confirm it was you. You have not been charged."),
+  bank_closed: k("You closed the bank check. You have not been charged."),
 };
-const NOTHING = "Nothing was sent to your bank.";
-const DOWN: Problem = { text: `Payments are not working right now. ${NOTHING} We can write to you once when they do.`, notify: true };
+const down = (): Problem => ({ text: w("Payments are not working right now. Nothing was sent to your bank. We can write to you once when they do."), notify: true });
 type Phase = "choose" | "working" | "checking" | "long" | "placed";
 type Problem = { text: string; notify?: true } | null;
 
@@ -56,7 +56,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
     const kept = memory.get();
     if (email.current && kept.email) email.current.value = kept.email;
     measure("plan_opened", { plan: planNow.current });
-    void fetch("/api/shop").then((r) => r.json()).then((s) => { if (!s.open) setGate("closed"); else if (s.down) setProblem(DOWN); }).catch(() => {});
+    void fetch("/api/shop").then((r) => r.json()).then((s) => { if (!s.open) setGate("closed"); else if (s.down) setProblem(down()); }).catch(() => {});
     // A reminder's link carries the last order, so the email is already filled in.
     const renew = /^#renew=([2-9A-Z]{10})\.([\w-]+)$/.exec(location.hash);
     if (renew) { history.replaceState(history.state, "", location.pathname + location.search); void getOrder({ id: renew[1], token: renew[2] }).then((o) => { if (o && email.current && !email.current.value) { email.current.value = o.email; memory.patch({ email: o.email }); } }).catch(() => {}); }
@@ -80,7 +80,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
       onWalletReady: (name) => { clearTimeout(late); if (gone) return; setWallet(name); measure("method_shown", { plan: planNow.current, method: name ? "wallet" : "card" }); },
       onField: (f, text) => setErrors((e) => ({ ...e, [f]: text ?? undefined })),
       onBank: (on) => { timer.current?.hold(on); if (on) measure("bank_check_shown", { plan: planNow.current }); },
-    })).then((m) => { if (!m) return; if (gone) m.destroy(); else fields.current = mounted = m; }).catch((e) => { console.error(e); setProblem(DOWN); });
+    })).then((m) => { if (!m) return; if (gone) m.destroy(); else fields.current = mounted = m; }).catch((e) => { console.error(e); setProblem(down()); });
     return () => { gone = true; clearTimeout(late); mounted?.destroy(); fields.current = null; };
   }, [how === "nowallet"]);
 
@@ -90,7 +90,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
   const refused = (reason: string, method: "card" | "wallet") => {
     memory.patch({ waiting: undefined }); measure("declined", { plan: planNow.current, method, reason });
     if (reason !== "bank_closed") setHint(null);
-    stop({ text: SAID[reason] ?? SAID.declined });
+    stop({ text: w(SAID[reason] ?? SAID.declined) });
   };
 
   /** Sent, and no answer. Ask our own server until it knows, and never say what isn't certain. */
@@ -101,7 +101,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
       const v = await getOrder(o).catch(() => null);
       if (v?.paidAt) return placed(o, method);
       if (v?.status === "failed") return refused(v.reason ?? "declined", method);
-      if (v?.status === "expired") { memory.set({ key: newKey(), email: memory.get().email }); return stop({ text: "This payment was never finished, and it has been closed. You can start again." }); }
+      if (v?.status === "expired") { memory.set({ key: newKey(), email: memory.get().email }); return stop({ text: w("This payment was never finished, and it has been closed. You can start again.") }); }
       await new Promise((r) => setTimeout(r, 2000));
     }
     shopUi.set({ locked: false });
@@ -113,23 +113,23 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
     lock.current = true; shopUi.set({ locked: true });
     setPhase("working"); setProblem(null); setChanged(null);
     measure("pay_pressed", { plan: planId, method });
-    if (!navigator.onLine) return stop({ text: "You are offline. Your details are still here." });
+    if (!navigator.onLine) return stop({ text: w("You are offline. Your details are still here.") });
     const kept = memory.patch(method === "card" ? { email: to } : {});
     let r: { status: number; body: any };
-    try { r = await send("/api/checkout", { plan: planId, currency: CUR, email: to, key: kept.key }); } catch { return stop({ text: `We couldn't reach the shop. ${NOTHING} Your details are still here.` }); }
+    try { r = await send("/api/checkout", { plan: planId, currency: CUR, email: to, key: kept.key }); } catch { return stop({ text: w("We couldn't reach the shop. Nothing was sent to your bank. Your details are still here.") }); }
     const b = r.body;
     if (!b.ok) switch (b.error) {
       case "paid": return placed({ id: b.id, token: b.token }, method);
       case "checking": return find({ id: b.id, token: b.token }, method);
-      case "restart": memory.set({ key: newKey(), email: memory.get().email }); return again ? stop({ text: `Something went wrong here. ${NOTHING} Try once more.` }) : start(method, to, label, true);
-      case "busy": return stop({ text: `That was a lot of tries. ${NOTHING} Wait ten minutes, then try again.` });
+      case "restart": memory.set({ key: newKey(), email: memory.get().email }); return again ? stop({ text: w("Something went wrong here. Nothing was sent to your bank. Try once more.") }) : start(method, to, label, true);
+      case "busy": return stop({ text: w("That was a lot of tries. Nothing was sent to your bank. Wait ten minutes, then try again.") });
       case "closed": setGate("closed"); return stop(null);
-      case "down": return stop(DOWN);
-      default: return stop({ text: `Something went wrong here. ${NOTHING} Try once more.` });
+      case "down": return stop(down());
+      default: return stop({ text: w("Something went wrong here. Nothing was sent to your bank. Try once more.") });
     }
     const o = { id: b.id as string, token: b.token as string };
     // The page may be older than the price. Nobody pays a number they haven't seen.
-    if (b.amount !== amount || b.currency !== CUR) { setChanged(price(b.amount, b.currency)); return stop({ text: `The price is now ${price(b.amount, b.currency)}. Reload the page to continue.` }); }
+    if (b.amount !== amount || b.currency !== CUR) { setChanged(price(b.amount, b.currency)); return stop({ text: w("The price is now {price}. Reload the page to continue.", { price: price(b.amount, b.currency) }) }); }
     setOrder(o); memory.patch({ waiting: o });
     const result = await Promise.race([
       fields.current!.confirm(b.clientToken, label),
@@ -162,37 +162,37 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
 
   const err = (f: "email" | CardField) => <p className="co-err" id={`co-err-${f}`} role={errors[f] ? "alert" : undefined}>{errors[f]}</p>;
   const notify = () => { const to = checkEmail(); if (!to) { email.current!.focus(); return; } void send("/api/notify", { email: to }).then(() => setNoted(true)).catch(() => {}); };
-  const writeToMe = noted ? <p>Done. We will write to you once.</p> : <button type="button" className="btn btn-line" onClick={notify}>Email me when it works</button>;
+  const writeToMe = noted ? <p>{w("Done. We will write to you once.")}</p> : <button type="button" className="btn btn-line" onClick={notify}>{w("Email me when it works")}</button>;
   /* Only what has been filled in shows. A real shop can't open with any of it missing (see missing() in env.server.ts). */
   const facts: [string, ReactNode][] = [
-    ["Delivery", SHOP.delivery.promise && `${SHOP.delivery.promise}, by email.`],
-    ["If it stops early", SHOP.earlyEndLine ?? "Spotify can end plans used outside their country. If yours stops early, we refund the time you didn't get."],
-    ["Refunds", (SHOP.refundLine || SHOP.links.refunds) && <>{SHOP.refundLine} {SHOP.links.refunds && <a className="link" href={SHOP.links.refunds}>Refund policy</a>}</>],
-    ["Your password", "We never ask for your Spotify password."],
-    ["Help", SHOP.support.channel && <>{SHOP.support.href ? <a className="link" href={SHOP.support.href}>{SHOP.support.channel}</a> : SHOP.support.channel}{SHOP.support.replyTime && `, ${SHOP.support.replyTime}`}.</>],
-    ["Who you're buying from", `${SHOP.legalName ?? SHOP.brand}, an independent reseller. Not affiliated with Spotify.`],
+    [w("Delivery"), SHOP.delivery.promise && w("{delivery}, by email.", { delivery: SHOP.delivery.promise })],
+    [w("If it stops early"), SHOP.earlyEndLine ?? w("Spotify can end plans used outside their country. If yours stops early, we refund the time you didn't get.")],
+    [w("Refunds"), (SHOP.refundLine || SHOP.links.refunds) && <>{SHOP.refundLine} {SHOP.links.refunds && <a className="link" href={SHOP.links.refunds}>{w("Refund policy")}</a>}</>],
+    [w("Your password"), w("We never ask for your Spotify password.")],
+    [w("Help"), SHOP.support.channel && <>{SHOP.support.href ? <a className="link" href={SHOP.support.href}>{SHOP.support.channel}</a> : SHOP.support.channel}{SHOP.support.replyTime && `, ${SHOP.support.replyTime}`}.</>],
+    [w("Who you're buying from"), w("{name}, an independent reseller. Not affiliated with Spotify.", { name: SHOP.legalName ?? SHOP.brand })],
   ];
 
   return (
     <div className="co" ref={root} data-phase={phase}
       onFocus={(e) => { const t = e.target as HTMLElement; if (t.matches("input:not([type=radio])")) touched.current = t.id.replace(/^card-|.*-email$/, (m) => (m === "card-" ? "" : "email")); }}>
       <header className="co-bar">
-        <h2 id="co-title">{phase === "placed" ? "Order placed" : "Checkout"}</h2>
-        <button type="button" className="co-close" onClick={close} disabled={busy}>{page && phase !== "placed" ? "Back" : "Close"}</button>
+        <h2 id="co-title">{phase === "placed" ? w("Order placed") : w("Checkout")}</h2>
+        <button type="button" className="co-close" onClick={close} disabled={busy}>{page && phase !== "placed" ? w("Back") : w("Close")}</button>
       </header>
 
       {phase === "placed" && order ? <div className="co-main"><OrderStatus order={order} fresh /></div>
         : phase === "checking" || (phase === "long" && order) ? (
           <div className="co-main co-wait" role="status">
-            {phase === "checking" ? <><p className="title">Checking your payment</p><Working /><p>This takes a few seconds. Please don't pay again.</p></>
-              : <><p className="title">Still checking</p><p>This is taking longer than usual. We'll email you{memory.get().email ? ` at ${memory.get().email}` : ""} as soon as we know. Please don't pay again.</p><a className="btn" href={`/order/${order!.id}?t=${order!.token}`}>Track order</a></>}
+            {phase === "checking" ? <><p className="title">{w("Checking your payment")}</p><Working /><p>{w("This takes a few seconds. Please don't pay again.")}</p></>
+              : <><p className="title">{w("Still checking")}</p><p>{w(memory.get().email ? "This is taking longer than usual. We'll email you at {email} as soon as we know. Please don't pay again." : "This is taking longer than usual. We'll email you as soon as we know. Please don't pay again.", { email: memory.get().email })}</p><a className="btn" href={`/order/${order!.id}?t=${order!.token}`}>{w("Track order")}</a></>}
           </div>
         ) : null}
 
       {/* Kept in the page while a payment is checked, because the payment company's own fields live in it. */}
       <form className="co-main" onSubmit={pressPay} noValidate hidden={phase === "placed" || phase === "checking" || phase === "long"}>
         <fieldset className="co-plans" disabled={busy}>
-          <legend className="co-step">How long do you want Spotify Premium?</legend>
+          <legend className="co-step">{w("How long do you want Spotify Premium?")}</legend>
           {SHOP.plans.map((p) => {
             const own = p.price[CUR];
             return (
@@ -200,7 +200,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
                 <input type="radio" name={`${uid}-plan`} value={p.id} checked={p.id === planId} onChange={() => { setPlan(p.id as PlanId); setProblem(null); }} />
                 <i aria-hidden="true" />
                 <span className="co-name">{p.label}</span>
-                {p.months > 1 && <span className="co-each">{price(own && perMonth(own, p.months), CUR)} a month</span>}
+                {p.months > 1 && <span className="co-each">{w("{price} a month", { price: price(own && perMonth(own, p.months), CUR) })}</span>}
                 <span className="co-price">{price(own, CUR)}</span>
               </label>
             );
@@ -208,34 +208,34 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
         </fieldset>
 
         <div className="co-part">
-          <label className="co-step" htmlFor={`${uid}-email`}>Where should we send it?</label>
+          <label className="co-step" htmlFor={`${uid}-email`}>{w("Where should we send it?")}</label>
           <div className="co-field co-email">
-            <input ref={email} id={`${uid}-email`} type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} placeholder="Your email" aria-invalid={!!errors.email} aria-describedby="co-err-email" readOnly={busy}
+            <input ref={email} id={`${uid}-email`} type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} placeholder={w("Your email")} aria-invalid={!!errors.email} aria-describedby="co-err-email" readOnly={busy}
               onBlur={(e) => { if (e.target.value) checkEmail(); }} onChange={(e) => { if (errors.email && !emailProblem(tidy(e.target.value))) setErrors((x) => ({ ...x, email: undefined })); if (hint) setHint(null); }} />
           </div>
           {err("email")}
-          {hint && <p className="co-err co-hint">Did you mean <button type="button" className="link" onClick={() => { email.current!.value = hint.email; checkEmail(); fields.current?.focus("number"); }}>{hint.domain}</button>?</p>}
+          {hint && <p className="co-err co-hint">{parts(w("Did you mean {address}?"), { address: <button type="button" className="link" onClick={() => { email.current!.value = hint.email; checkEmail(); fields.current?.focus("number"); }}>{hint.domain}</button> })}</p>}
         </div>
 
         <div className="co-part co-pay">
-          <p className="co-step">Pay</p>
-          {gate === "closed" ? <div className="co-soon"><p>Payments aren't open yet.</p>{writeToMe}</div> : (
+          <p className="co-step">{w("Pay")}</p>
+          {gate === "closed" ? <div className="co-soon"><p>{w("Payments aren't open yet.")}</p>{writeToMe}</div> : (
             <>
               <div className="co-methods">
                 <div className="co-wallet" ref={walletBox} hidden={wallet === null} inert={busy} />
-                {wallet !== null && <p className="co-or"><span>or by card</span></p>}
+                {wallet !== null && <p className="co-or"><span>{w("or by card")}</span></p>}
                 <div className="co-fields" ref={cardBox} inert={busy} />
                 {err("number")}{err("expiry")}{err("code")}
-                {TEST && <p className="co-sample">Preview: sample card, nothing is charged.</p>}
+                {TEST && <p className="co-sample">{w("Preview: sample card, nothing is charged.")}</p>}
                 {problem && (
                   <div className="co-problem" role="alert">
                     <p>{problem.text}</p>
-                    {changed && <button type="button" className="btn" onClick={() => location.reload()}>Show {changed}</button>}
+                    {changed && <button type="button" className="btn" onClick={() => location.reload()}>{w("Show {price}", { price: changed })}</button>}
                     {problem.notify && writeToMe}
                   </div>
                 )}
-                <button type="submit" className="co-go" aria-disabled={busy}>{phase === "working" ? <><span>Confirming</span><Working /></> : <span>Pay {total}</span>}</button>
-                {!SHOP.renews && <p className="co-note">One payment. It doesn't renew.</p>}
+                <button type="submit" className="co-go" aria-disabled={busy}>{phase === "working" ? <><span>{w("Confirming")}</span><Working /></> : <span>{w("Pay {price}", { price: total })}</span>}</button>
+                {!SHOP.renews && <p className="co-note">{w("One payment. It doesn't renew.")}</p>}
               </div>
               <div className="co-overs" ref={over} />
             </>
@@ -243,16 +243,16 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
         </div>
 
         <details className="co-more">
-          <summary>Delivery, refunds and help</summary>
+          <summary>{w("Delivery, refunds and help")}</summary>
           <dl>{facts.map(([k, v]) => v && <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         </details>
         {menu && (
-          <label className="co-test">Next sample payment will
+          <label className="co-test">{w("Next sample payment will")}
             <select value={how} onChange={(e) => { script.how = e.target.value as How; setHow(script.how); }}>{Object.entries(HOWS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           </label>
         )}
       </form>
-      <p className="sr-only" role="status" aria-live="polite">Total {total}, {plan.label}</p>
+      <p className="sr-only" role="status" aria-live="polite">{w("Total {price}, {plan}", { price: total, plan: plan.label })}</p>
     </div>
   );
 }

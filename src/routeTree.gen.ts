@@ -10,10 +10,13 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as AccountRouteImport } from './routes/account'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as DeskRouteImport } from './routes/desk'
 import { Route as PremiumRouteImport } from './routes/premium'
+import { Route as PreviewRouteImport } from './routes/preview'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SideBRouteImport } from './routes/side-b'
 import { Route as SignInRouteImport } from './routes/sign-in'
@@ -26,7 +29,11 @@ import { Route as ApiMeasureRouteImport } from './routes/api/measure'
 import { Route as ApiMockRouteImport } from './routes/api/mock'
 import { Route as ApiNotifyRouteImport } from './routes/api/notify'
 import { Route as ApiShopRouteImport } from './routes/api/shop'
+import { Route as MediaNameRouteImport } from './routes/media.$name'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
+import { Route as ApiAdminIndexRouteImport } from './routes/api/admin/index'
+import { Route as ApiAdminLoginRouteImport } from './routes/api/admin/login'
+import { Route as ApiAdminMediaRouteImport } from './routes/api/admin/media'
 import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
 import { Route as ApiAuthEmailRouteImport } from './routes/api/auth/email'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
@@ -46,9 +53,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SlugRoute = SlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountRoute = AccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CheckoutRoute = CheckoutRouteImport.update({
@@ -64,6 +81,11 @@ const DeskRoute = DeskRouteImport.update({
 const PremiumRoute = PremiumRouteImport.update({
   id: '/premium',
   path: '/premium',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PreviewRoute = PreviewRouteImport.update({
+  id: '/preview',
+  path: '/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -126,9 +148,29 @@ const ApiShopRoute = ApiShopRouteImport.update({
   path: '/api/shop',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MediaNameRoute = MediaNameRouteImport.update({
+  id: '/media/$name',
+  path: '/media/$name',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrderIdRoute = OrderIdRouteImport.update({
   id: '/order/$id',
   path: '/order/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminIndexRoute = ApiAdminIndexRouteImport.update({
+  id: '/api/admin/',
+  path: '/api/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminLoginRoute = ApiAdminLoginRouteImport.update({
+  id: '/api/admin/login',
+  path: '/api/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminMediaRoute = ApiAdminMediaRouteImport.update({
+  id: '/api/admin/media',
+  path: '/api/admin/media',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
@@ -199,10 +241,13 @@ const ApiOrderIdActRoute = ApiOrderIdActRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/account': typeof AccountRoute
+  '/admin': typeof AdminRoute
   '/checkout': typeof CheckoutRoute
   '/desk': typeof DeskRoute
   '/premium': typeof PremiumRoute
+  '/preview': typeof PreviewRoute
   '/privacy': typeof PrivacyRoute
   '/side-b': typeof SideBRoute
   '/sign-in': typeof SignInRoute
@@ -215,7 +260,10 @@ export interface FileRoutesByFullPath {
   '/api/mock': typeof ApiMockRoute
   '/api/notify': typeof ApiNotifyRoute
   '/api/shop': typeof ApiShopRoute
+  '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
+  '/api/admin/login': typeof ApiAdminLoginRoute
+  '/api/admin/media': typeof ApiAdminMediaRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/email': typeof ApiAuthEmailRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
@@ -226,16 +274,20 @@ export interface FileRoutesByFullPath {
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
+  '/api/admin/': typeof ApiAdminIndexRoute
   '/api/desk/': typeof ApiDeskIndexRoute
   '/api/me/': typeof ApiMeIndexRoute
   '/api/order/$id/$act': typeof ApiOrderIdActRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/account': typeof AccountRoute
+  '/admin': typeof AdminRoute
   '/checkout': typeof CheckoutRoute
   '/desk': typeof DeskRoute
   '/premium': typeof PremiumRoute
+  '/preview': typeof PreviewRoute
   '/privacy': typeof PrivacyRoute
   '/side-b': typeof SideBRoute
   '/sign-in': typeof SignInRoute
@@ -248,7 +300,10 @@ export interface FileRoutesByTo {
   '/api/mock': typeof ApiMockRoute
   '/api/notify': typeof ApiNotifyRoute
   '/api/shop': typeof ApiShopRoute
+  '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
+  '/api/admin/login': typeof ApiAdminLoginRoute
+  '/api/admin/media': typeof ApiAdminMediaRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/email': typeof ApiAuthEmailRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
@@ -259,6 +314,7 @@ export interface FileRoutesByTo {
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
+  '/api/admin': typeof ApiAdminIndexRoute
   '/api/desk': typeof ApiDeskIndexRoute
   '/api/me': typeof ApiMeIndexRoute
   '/api/order/$id/$act': typeof ApiOrderIdActRoute
@@ -266,10 +322,13 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/account': typeof AccountRoute
+  '/admin': typeof AdminRoute
   '/checkout': typeof CheckoutRoute
   '/desk': typeof DeskRoute
   '/premium': typeof PremiumRoute
+  '/preview': typeof PreviewRoute
   '/privacy': typeof PrivacyRoute
   '/side-b': typeof SideBRoute
   '/sign-in': typeof SignInRoute
@@ -282,7 +341,10 @@ export interface FileRoutesById {
   '/api/mock': typeof ApiMockRoute
   '/api/notify': typeof ApiNotifyRoute
   '/api/shop': typeof ApiShopRoute
+  '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
+  '/api/admin/login': typeof ApiAdminLoginRoute
+  '/api/admin/media': typeof ApiAdminMediaRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/email': typeof ApiAuthEmailRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
@@ -293,6 +355,7 @@ export interface FileRoutesById {
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
+  '/api/admin/': typeof ApiAdminIndexRoute
   '/api/desk/': typeof ApiDeskIndexRoute
   '/api/me/': typeof ApiMeIndexRoute
   '/api/order/$id_/$act': typeof ApiOrderIdActRoute
@@ -301,10 +364,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$slug'
     | '/account'
+    | '/admin'
     | '/checkout'
     | '/desk'
     | '/premium'
+    | '/preview'
     | '/privacy'
     | '/side-b'
     | '/sign-in'
@@ -317,7 +383,10 @@ export interface FileRouteTypes {
     | '/api/mock'
     | '/api/notify'
     | '/api/shop'
+    | '/media/$name'
     | '/order/$id'
+    | '/api/admin/login'
+    | '/api/admin/media'
     | '/api/auth/callback'
     | '/api/auth/email'
     | '/api/auth/google'
@@ -328,16 +397,20 @@ export interface FileRouteTypes {
     | '/api/me/safety'
     | '/api/order/$id'
     | '/api/webhooks/payment'
+    | '/api/admin/'
     | '/api/desk/'
     | '/api/me/'
     | '/api/order/$id/$act'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$slug'
     | '/account'
+    | '/admin'
     | '/checkout'
     | '/desk'
     | '/premium'
+    | '/preview'
     | '/privacy'
     | '/side-b'
     | '/sign-in'
@@ -350,7 +423,10 @@ export interface FileRouteTypes {
     | '/api/mock'
     | '/api/notify'
     | '/api/shop'
+    | '/media/$name'
     | '/order/$id'
+    | '/api/admin/login'
+    | '/api/admin/media'
     | '/api/auth/callback'
     | '/api/auth/email'
     | '/api/auth/google'
@@ -361,16 +437,20 @@ export interface FileRouteTypes {
     | '/api/me/safety'
     | '/api/order/$id'
     | '/api/webhooks/payment'
+    | '/api/admin'
     | '/api/desk'
     | '/api/me'
     | '/api/order/$id/$act'
   id:
     | '__root__'
     | '/'
+    | '/$slug'
     | '/account'
+    | '/admin'
     | '/checkout'
     | '/desk'
     | '/premium'
+    | '/preview'
     | '/privacy'
     | '/side-b'
     | '/sign-in'
@@ -383,7 +463,10 @@ export interface FileRouteTypes {
     | '/api/mock'
     | '/api/notify'
     | '/api/shop'
+    | '/media/$name'
     | '/order/$id'
+    | '/api/admin/login'
+    | '/api/admin/media'
     | '/api/auth/callback'
     | '/api/auth/email'
     | '/api/auth/google'
@@ -394,6 +477,7 @@ export interface FileRouteTypes {
     | '/api/me/safety'
     | '/api/order/$id'
     | '/api/webhooks/payment'
+    | '/api/admin/'
     | '/api/desk/'
     | '/api/me/'
     | '/api/order/$id_/$act'
@@ -401,10 +485,13 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SlugRoute: typeof SlugRoute
   AccountRoute: typeof AccountRoute
+  AdminRoute: typeof AdminRoute
   CheckoutRoute: typeof CheckoutRoute
   DeskRoute: typeof DeskRoute
   PremiumRoute: typeof PremiumRoute
+  PreviewRoute: typeof PreviewRoute
   PrivacyRoute: typeof PrivacyRoute
   SideBRoute: typeof SideBRoute
   SignInRoute: typeof SignInRoute
@@ -417,7 +504,10 @@ export interface RootRouteChildren {
   ApiMockRoute: typeof ApiMockRoute
   ApiNotifyRoute: typeof ApiNotifyRoute
   ApiShopRoute: typeof ApiShopRoute
+  MediaNameRoute: typeof MediaNameRoute
   OrderIdRoute: typeof OrderIdRoute
+  ApiAdminLoginRoute: typeof ApiAdminLoginRoute
+  ApiAdminMediaRoute: typeof ApiAdminMediaRoute
   ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
   ApiAuthEmailRoute: typeof ApiAuthEmailRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
@@ -428,6 +518,7 @@ export interface RootRouteChildren {
   ApiMeSafetyRoute: typeof ApiMeSafetyRoute
   ApiOrderIdRoute: typeof ApiOrderIdRoute
   ApiWebhooksPaymentRoute: typeof ApiWebhooksPaymentRoute
+  ApiAdminIndexRoute: typeof ApiAdminIndexRoute
   ApiDeskIndexRoute: typeof ApiDeskIndexRoute
   ApiMeIndexRoute: typeof ApiMeIndexRoute
   ApiOrderIdActRoute: typeof ApiOrderIdActRoute
@@ -442,11 +533,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$slug': {
+      id: '/$slug'
+      path: '/$slug'
+      fullPath: '/$slug'
+      preLoaderRoute: typeof SlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account': {
       id: '/account'
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/checkout': {
@@ -468,6 +573,13 @@ declare module '@tanstack/react-router' {
       path: '/premium'
       fullPath: '/premium'
       preLoaderRoute: typeof PremiumRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/preview': {
+      id: '/preview'
+      path: '/preview'
+      fullPath: '/preview'
+      preLoaderRoute: typeof PreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -554,11 +666,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiShopRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/media/$name': {
+      id: '/media/$name'
+      path: '/media/$name'
+      fullPath: '/media/$name'
+      preLoaderRoute: typeof MediaNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/order/$id': {
       id: '/order/$id'
       path: '/order/$id'
       fullPath: '/order/$id'
       preLoaderRoute: typeof OrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/': {
+      id: '/api/admin/'
+      path: '/api/admin'
+      fullPath: '/api/admin/'
+      preLoaderRoute: typeof ApiAdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/login': {
+      id: '/api/admin/login'
+      path: '/api/admin/login'
+      fullPath: '/api/admin/login'
+      preLoaderRoute: typeof ApiAdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/media': {
+      id: '/api/admin/media'
+      path: '/api/admin/media'
+      fullPath: '/api/admin/media'
+      preLoaderRoute: typeof ApiAdminMediaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/callback': {
@@ -657,10 +797,13 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SlugRoute: SlugRoute,
   AccountRoute: AccountRoute,
+  AdminRoute: AdminRoute,
   CheckoutRoute: CheckoutRoute,
   DeskRoute: DeskRoute,
   PremiumRoute: PremiumRoute,
+  PreviewRoute: PreviewRoute,
   PrivacyRoute: PrivacyRoute,
   SideBRoute: SideBRoute,
   SignInRoute: SignInRoute,
@@ -673,7 +816,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMockRoute: ApiMockRoute,
   ApiNotifyRoute: ApiNotifyRoute,
   ApiShopRoute: ApiShopRoute,
+  MediaNameRoute: MediaNameRoute,
   OrderIdRoute: OrderIdRoute,
+  ApiAdminLoginRoute: ApiAdminLoginRoute,
+  ApiAdminMediaRoute: ApiAdminMediaRoute,
   ApiAuthCallbackRoute: ApiAuthCallbackRoute,
   ApiAuthEmailRoute: ApiAuthEmailRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
@@ -684,6 +830,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMeSafetyRoute: ApiMeSafetyRoute,
   ApiOrderIdRoute: ApiOrderIdRoute,
   ApiWebhooksPaymentRoute: ApiWebhooksPaymentRoute,
+  ApiAdminIndexRoute: ApiAdminIndexRoute,
   ApiDeskIndexRoute: ApiDeskIndexRoute,
   ApiMeIndexRoute: ApiMeIndexRoute,
   ApiOrderIdActRoute: ApiOrderIdActRoute,

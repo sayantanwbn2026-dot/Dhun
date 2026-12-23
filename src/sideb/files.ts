@@ -1,5 +1,6 @@
 import { study, type Shape } from "./engine/song";
 import type { Song } from "./model";
+import { w } from "@/content/say";
 
 /*
   Songs people bring. They are opened here, kept in this browser so a refresh
@@ -26,7 +27,7 @@ const small = () => matchMedia("(pointer: coarse)").matches && Math.min(screen.w
 export class Refused extends Error {}
 async function decode(ctx: BaseAudioContext, bytes: ArrayBuffer) {
   let b: AudioBuffer;
-  try { b = await ctx.decodeAudioData(bytes); } catch { throw new Refused("There's no sound in that file this browser can read. MP3, WAV, M4A and MP4 work best."); }
+  try { b = await ctx.decodeAudioData(bytes); } catch { throw new Refused(w("There's no sound in that file this browser can read. MP3, WAV, M4A and MP4 work best.")); }
   const n = Math.min(b.length, b.sampleRate * 60 * (small() ? 6 : 10));
   if (n === b.length && b.numberOfChannels <= 2) return b;
   const out = new AudioBuffer({ numberOfChannels: Math.min(2, b.numberOfChannels), length: n, sampleRate: b.sampleRate });
@@ -36,13 +37,13 @@ async function decode(ctx: BaseAudioContext, bytes: ArrayBuffer) {
 const settle = async (id: string, buffer: AudioBuffer) => { const f = await study(buffer); open.set(id, { buffer, shape: f.shape, gain: Math.min(3, 0.55 / f.shape.top) }); return f; };
 
 export async function bring(ctx: BaseAudioContext, file: File, say: (s: string) => void): Promise<{ song: Song; key: { root: number; minor: boolean } | null }> {
-  if (file.size > (small() ? 250 : 700) * 1e6) throw new Refused("That file is too big to open here. Try the sound on its own, as MP3 or M4A.");
-  say("Opening your song");
+  if (file.size > (small() ? 250 : 700) * 1e6) throw new Refused(w("That file is too big to open here. Try the sound on its own, as MP3 or M4A."));
+  say(w("Opening your song"));
   const bytes = await file.arrayBuffer(), copy = file.size < 80e6 ? new Blob([bytes]) : null, buffer = await decode(ctx, bytes);
-  say("Finding the beat");
+  say(w("Finding the beat"));
   const id = `f${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`, f = await settle(id, buffer);
   if (copy) void base("readwrite", (s) => s.put(copy, id));
-  return { song: { file: id, name: file.name.replace(/\.[^.]+$/, "").replace(/[_\p{C}]/gu, " ").trim().slice(0, 40) || "Your song", seconds: buffer.duration, bpm: f.bpm && Math.round(f.bpm * 100) / 100, first: f.first / buffer.sampleRate, fit: false, voice: true }, key: f.key };
+  return { song: { file: id, name: file.name.replace(/\.[^.]+$/, "").replace(/[_\p{C}]/gu, " ").trim().slice(0, 40) || w("Your song"), seconds: buffer.duration, bpm: f.bpm && Math.round(f.bpm * 100) / 100, first: f.first / buffer.sampleRate, fit: false, voice: true }, key: f.key };
 }
 /** Opens a song again after a refresh. False when this browser doesn't have it. */
 export async function again(ctx: BaseAudioContext, id: string) {

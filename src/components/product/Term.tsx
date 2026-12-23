@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import type { Plan } from "@/config";
+import { useLook } from "@/content/look";
+import { useSay, w } from "@/content/say";
+import type { Values } from "@/content/types";
+import { useShop } from "@/lib/shop";
 import { useScrub } from "@/components/ui/useScrub";
 import { tick } from "@/lib/sound";
 
@@ -21,11 +24,12 @@ const dayOf = (d: Date) => long.format(d).replace(" ", "\u00a0");
 const short = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** The whole term as one waveform, a stretch per month. Drag to read any day. */
-export function Term({ plan }: { plan: Plan }) {
+export function Term({ v }: { v: Values }) {
+  const { quote: { plan } } = useShop(), say = useSay(), look = useLook();
   // The date is only known in the browser; the prerendered page leaves it out.
   const stamp = useSyncExternalStore(never, today, () => null);
   const [picked, setPicked] = useState<number | null>(null);
-  useEffect(() => setPicked(null), [plan]);
+  useEffect(() => setPicked(null), [plan.id]);
 
   const { months, days, start } = useMemo(() => {
     const now = stamp ? new Date(stamp) : new Date(2026, 0, 1);
@@ -66,24 +70,24 @@ export function Term({ plan }: { plan: Plan }) {
   const end = new Date(+start + (days - 1) * DAY);
 
   return (
-    <section className="term" aria-labelledby="term-h">
+    <section className="term" id={look.anchor || undefined} aria-labelledby="term-h">
       <div className="term-top">
-        <h2 className="head" id="term-h">{stamp ? `It plays until ${dayOf(end)}` : `It plays for ${plan.label}`}</h2>
-        <p className="lead">That's if it starts today. You pay once, and nothing renews when it ends.</p>
+        <h2 className="head" id="term-h">{stamp ? say(v.title, { date: dayOf(end) }) : say(v.soon)}</h2>
+        <p className="lead">{say(v.text)}</p>
       </div>
       <div className="wave" {...scrub} style={{ "--at": day / days } as React.CSSProperties}>
         <svg viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
         <svg className="wave-lit" viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
         <span className="wave-head" aria-hidden="true" />
         <input type="range" min={1} max={days} value={day} onChange={(e) => go(Number(e.target.value))}
-          aria-label="Day of the plan" aria-valuetext={`Day ${day}, ${dayOf(date)}`} />
+          aria-label={w("Day of the plan")} aria-valuetext={`${say(v.day, { day, days })}, ${dayOf(date)}`} />
       </div>
       <div className="wave-months data" data-long={plan.months > 3 || undefined} aria-hidden="true" style={{ gridTemplateColumns: months.map((m) => `${m.days}fr`).join(" ") }}>
         {months.map((m, i) => <span key={i} data-on={i === month || undefined}>{stamp ? short.format(m.from) : i + 1}</span>)}
       </div>
       <p className="term-read">
-        <span className="title">Day {day} of {days}{stamp && `, ${dayOf(date)}`}</span>
-        <span className="quiet">{picked === null ? "Drag across to see any day" : `Month ${month + 1} of ${plan.months}`}</span>
+        <span className="title">{say(v.day, { day, days })}{stamp && `, ${dayOf(date)}`}</span>
+        <span className="quiet">{picked === null ? say(v.hint) : say(v.month, { n: month + 1, months: plan.months })}</span>
       </p>
     </section>
   );

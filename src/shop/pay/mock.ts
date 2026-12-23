@@ -1,6 +1,7 @@
 import { SHOP } from "@/config";
 import { script } from "./script";
 import type { CardField, PayResult, PaymentBrowser } from "./types";
+import { w } from "@/content/say";
 
 type Kid = Node | string;
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { class?: string }, ...kids: Kid[]) => {
@@ -16,7 +17,7 @@ const walletName = () => {
 
 export const mock: PaymentBrowser = {
   async mount(o) {
-    const number = field("Card number", "number", 19), expiry = field("Expiry", "expiry", 5), code = field("Security code", "code", 4);
+    const number = field(w("Card number"), "number", 19), expiry = field(w("Expiry"), "expiry", 5), code = field(w("Security code"), "code", 4);
     const all = { number, expiry, code };
     o.card.replaceChildren(number.box, expiry.box, code.box);
     // The card is filled in and can't be changed, so nobody types a real one into a preview.
@@ -26,7 +27,7 @@ export const mock: PaymentBrowser = {
     const name = walletName(), aside = new AbortController();
     if (name) {
       const b = h("button", { type: "button", class: "co-wallet-btn", textContent: name });
-      b.addEventListener("click", () => void sheet(o.over, aside.signal, `${name}, sample`, [`${SHOP.brand}`, o.total(), "test.buyer@example.com"], [["Pay", "ok"], ["Cancel", "no"]]).then((r) => { if (r === "ok") o.onWallet({ email: "test.buyer@example.com", label: name }); else b.focus(); }));
+      b.addEventListener("click", () => void sheet(o.over, aside.signal, w("{name}, sample", { name }), [`${SHOP.brand}`, o.total(), "test.buyer@example.com"], [[w("Pay"), "ok"], [w("Cancel"), "no"]]).then((r) => { if (r === "ok") o.onWallet({ email: "test.buyer@example.com", label: name }); else b.focus(); }));
       o.wallet.replaceChildren(b);
     } else o.wallet.replaceChildren();
     o.onWalletReady(name);
@@ -44,7 +45,7 @@ export const mock: PaymentBrowser = {
           let r = await send(token, label ?? "card 4242");
           if (r.status === "bank") {
             o.onBank(true);
-            const said = await sheet(o.over, aside.signal, "Your bank wants to check it's you", ["This stands in for your bank's own page.", o.total()], [["Approve", "ok"], ["Fail the check", "fail"], ["Close", "closed"]]);
+            const said = await sheet(o.over, aside.signal, w("Your bank wants to check it's you"), [w("This stands in for your bank's own page."), o.total()], [[w("Approve"), "ok"], [w("Fail the check"), "fail"], [w("Close"), "closed"]]);
             o.onBank(false);
             if (!said) return { status: "unknown" };
             r = await send(token, label ?? "card 4242", said);
