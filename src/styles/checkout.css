@@ -44,6 +44,10 @@ html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel woul
 .co-field input:-webkit-autofill { -webkit-text-fill-color: var(--paper); box-shadow: inset 0 0 0 99px var(--ink-2); }
 .co-field:focus-within { border-color: var(--signal); outline: 1px solid var(--signal); }
 .co-field:has([aria-invalid="true"]) { border-color: var(--peach); } .co-field:has([aria-invalid="true"]):focus-within { outline-color: var(--peach); }
+/* Forms outside the checkout have more room: the name and what is typed sit together in the middle, with air around them. */
+:is(.si-fields, .ac-form, .gb-fields, .os-form) { --in-top: 1.375rem; --in-side: 1.125rem; }
+:is(.si-fields, .ac-form, .gb-fields, .os-form) .co-field label { left: var(--in-side); } :is(.si-fields, .ac-form, .gb-fields, .os-form) .co-field:not(.co-area) label { top: calc(50% - 1.25rem); }
+:is(.si-fields, .ac-form, .gb-fields, .os-form) .co-field > input { padding: var(--in-top) var(--in-side) 0; }
 .co-area { height: 6.5rem; } .co-area textarea { resize: none; padding-top: 1.625rem; line-height: 1.4; }
 .co-main .co-field { height: var(--field); } .co-email input { padding-top: 0; }
 .co-err { font-size: 0.875rem; line-height: 1.35; color: var(--peach); } .co-err:not(:empty) { padding-top: 0.375rem; }
@@ -134,7 +138,7 @@ html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel woul
 .os-steps li > :last-child { text-align: right; } .os-steps i { width: 14px; height: 14px; border: 1px solid var(--muted); }
 .os-steps [data-on] { color: var(--paper); } .os-steps [data-on] i { border-color: var(--signal); background: var(--signal); }
 .os-say, .os-none { color: var(--muted); text-wrap: pretty; overflow-wrap: anywhere; } .os-say b { color: var(--paper); font-weight: 500; } .os .link { color: var(--paper); min-height: 1.5rem; }
-.os-form { display: grid; gap: var(--s3); } .os-form .co-field { margin: 0; } .os-form p { color: var(--muted); font-size: 0.875rem; }
+.os-form { display: grid; gap: 0.875rem; } .os-form .co-field { margin: 0; } .os-form .co-field:not(.co-area) { height: 4rem; } .os-form .co-area label { top: 0.875rem; } .os-form .co-area textarea { padding: 2.125rem var(--in-side) 0.75rem; } .os-form p { color: var(--muted); font-size: 0.875rem; }
 .os-pick legend { padding: 0 0 4px; color: var(--muted); } .os-pick label { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--rule-soft); cursor: pointer; }
 .os-pick input { appearance: none; width: 14px; height: 14px; margin: 0; border: 1px solid var(--muted); } .os-pick input:checked { background: var(--signal); border-color: var(--signal); }
 .os-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); } .os-acts .btn { flex: 1 0 100%; }
