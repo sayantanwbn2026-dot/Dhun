@@ -45,6 +45,16 @@ Whether real money can move (`mode`, `provider`, `LIVE_READY`) stays in the code
 
 How it works: `src/content/schema.ts` lists every field and cleans whatever is saved, `src/content/blocks` draws the sections, and the database decides who may change what (`supabase/migrations/*_cms.sql`). The starting content came from the code, through `node scripts/seed.mjs`. If the database can't be reached, the site shows the last content it had, or what is in the code.
 
+## Side B
+
+A music studio in the browser at `/side-b`. Every sound is made by the browser itself: no sample packs, and nothing a visitor loads ever leaves their device.
+
+- **Layers** play together. Each holds blocks of notes, a beat, or the visitor's own song. Blocks can be moved, split, linked, faded and muted, one or many at a time.
+- **The editor** has a tab each for notes or beats, ideas, playing by hand, the sound, effects and automation. **Mixer** has the levels, and effects for the whole piece.
+- **Export** gives a WAV, one WAV per layer, MIDI, or a project file that opens again on any device. A link holds the whole piece, except a visitor's own sounds.
+
+How it works: `src/sideb/model.ts` says what a piece is, `studio.ts` changes it, `player.ts` plays it, and `bounce.ts` turns it into a file through the same desk (`sound/desk.ts`), so a download sounds like what was heard. `recipe.ts` packs a piece into text for links and accounts. When a piece gains something new, add a version there and keep reading the old ones: people's saved music depends on it. `tests/sideb.test.mjs` checks that.
+
 ## Before you take real money
 
 In live mode a single empty value keeps checkout closed, and the server log lists what is missing. Details that are still empty show in square brackets.
