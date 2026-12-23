@@ -154,12 +154,18 @@ function PieceSheet({ open, close }: { open: (p: Panel | null) => void; close: (
       </div>
       {phone && <ul className="sh-list">
         {s.redo > 0 && <li><button type="button" onClick={() => studio.redo()}><span>{w("Redo")}</span><small>{w("Do again what was undone")}</small></button></li>}
-        <li><button type="button" onClick={() => open("plan")}><span>{w("Song layout")}</span><small>{w("Intro, verses and choruses in one press")}</small></button></li>
-        <li><button type="button" onClick={() => open("marks")}><span>{w("Sections")}</span><small>{w("Verse, chorus and the rest")}</small></button></li>
         <li><button type="button" onClick={() => open("new")}><span>{w("New piece")}</span><small>{w("Empty, in a style, or from a finished one")}</small></button></li>
         <li><button type="button" onClick={keep}><span>{said ? text : w("Save to your account")}</span><small>{w("Open it later on any device")}</small></button></li>
         <li><button type="button" onClick={() => open("help")}><span>{w("Guide")}</span><small>{w("A walk around, and help on every part")}</small></button></li>
       </ul>}
+      {phone && <><h3>{w("Only in Side B")}</h3><ul className="sh-list">
+        <li><button type="button" onClick={() => { close(); studio.set({ make: "sound" }); studio.hum(); }}><span>{w("Hum it")}</span><small>{w("Your voice becomes notes or drums")}</small></button></li>
+        <li><button type="button" onClick={() => open("raga")}><span>{w("Raga and taal")}</span><small>{w("Indian scales, tabla cycles and a tanpura")}</small></button></li>
+        <li><button type="button" onClick={() => { close(); studio.close(); studio.setEnergyLine(!s.energy); }}><span>{s.energy ? w("Hide the energy line") : w("Energy line")}</span><small>{w("Pull one line to shape the song")}</small></button></li>
+        <li><button type="button" onClick={() => { close(); if (!(s.checking && s.mix === "levels")) studio.checkMix(); }}><span>{w("Mix check")}</span><small>{w("Listens for you, and fixes what it finds")}</small></button></li>
+        <li><button type="button" onClick={() => open("plan")}><span>{w("Song layout")}</span><small>{w("Intro, verses and choruses in one press")}</small></button></li>
+        <li><button type="button" onClick={() => open("marks")}><span>{w("Sections")}</span><small>{w("Verse, chorus and the rest")}</small></button></li>
+      </ul></>}
       <p className="sh-note">{phone ? <BuyLink plan={SHOP.defaultPlan} className="link">{w("Get Premium")}</BuyLink> : w("A new key or scale moves every tune with it, so the tracks still fit together.")}</p>
     </Sheet>
   );

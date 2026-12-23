@@ -106,7 +106,7 @@ function Tracks({ add }: { add: () => void }) {
           {secs.map((m, i) => { const to = secs[i + 1]?.t ?? Math.max(end, m.t + B); return <button key={m.t} type="button" className="tl-mark" style={{ left: (m.t / B) * bw, width: ((to - m.t) / B) * bw - 1 }} data-tip={w("Go to {name}. Press twice to play only this.", { name: m.name })} onPointerDown={(e) => e.stopPropagation()} onClick={() => studio.seek(m.t)} onDoubleClick={() => { studio.set({ loop: true, range: [m.t, to] }); if (!studio.s.playing) studio.player.play(m.t); }}><span>{m.name}</span></button>; })}
         </div>
       </div>
-      {s.energy && !phone && <Energy bw={bw} bars={bars} box={box} />}
+      {s.energy && <Energy bw={bw} bars={bars} box={box} />}
       {piece.layers.map((l) => (
         <div className="tl-row" key={l.id} data-layer={l.id} style={hue(l)} data-off={!on(l) || undefined} data-on={l.id === s.layer || undefined} data-lift={l.id === lift || undefined}>
           <div className="tl-head" onPointerDown={(e) => carry(e, l.id)} onClick={() => { if (!dragged.current) { if (phone) studio.pick(l.id); else studio.select(l.id); } }} onContextMenu={(e) => { if (phone) return; e.preventDefault(); studio.select(l.id); setHead({ id: l.id, at: point(e) }); }}>
