@@ -37,8 +37,10 @@ async function decode(ctx: BaseAudioContext, bytes: ArrayBuffer) {
 }
 /** Ids that start with s are short sounds, for a pad or an instrument. They have no beat to look for. */
 const short = (id: string) => id[0] === "s";
+/** Ids that start with p are parts of one song from the splitter. They keep the level they had in it, so together they are the song again. */
+const share = (id: string) => id[0] === "p";
 const peak = (b: AudioBuffer) => { let top = 0.05; for (let c = 0; c < b.numberOfChannels; c++) for (const v of b.getChannelData(c)) { const a = Math.abs(v); if (a > top) top = a; } return Math.min(4, 0.85 / top); };
-const settle = async (id: string, buffer: AudioBuffer) => { const f = await study(buffer); open.set(id, { buffer, shape: f.shape, gain: Math.min(3, 0.55 / f.shape.top) }); return f; };
+const settle = async (id: string, buffer: AudioBuffer) => { const f = await study(buffer); open.set(id, { buffer, shape: f.shape, gain: share(id) ? 1 : Math.min(3, 0.55 / f.shape.top) }); return f; };
 
 export async function bring(ctx: BaseAudioContext, file: File, say: (s: string) => void): Promise<{ song: Song; key: { root: number; minor: boolean } | null }> {
   if (file.size > (small() ? 250 : 700) * 1e6) throw new Refused(w("That file is too big to open here. Try the sound on its own, as MP3 or M4A."));
@@ -70,6 +72,7 @@ const clean = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[_\p{C}]/g
 /** What a project file carries, and how it comes back. */
 export const kept = (id: string) => base<Blob>("readonly", (s) => s.get(id));
 export const putBack = (id: string, b: Blob) => base("readwrite", (s) => s.put(b, id));
+export const gone = (id: string) => base("readwrite", (s) => s.delete(id));
 const turned = new WeakMap<AudioBuffer, AudioBuffer>();
 /** The same sound, last moment first. */
 export function backwards(b: AudioBuffer) { let r = turned.get(b); if (!r) { r = new AudioBuffer({ numberOfChannels: b.numberOfChannels, length: b.length, sampleRate: b.sampleRate }); for (let c = 0; c < b.numberOfChannels; c++) r.copyToChannel(Float32Array.from(b.getChannelData(c)).reverse(), c); turned.set(b, r); } return r; }

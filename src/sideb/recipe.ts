@@ -187,5 +187,5 @@ function older(raw: Uint8Array): Piece | null {
   if (tune.length) layers.push(layer("tone", LEADS[lead], 4, [part(0, 8, 2, tune)], { vol: 0.6, room: 0.3, echo: 0.3 }));
   return { ...p, swing, bpm: bpm || g.bpm, layers };
 }
-export const makeLink = (p: Piece) => `${location.origin}/side-b#tape=${encode(p)}`;
+export const makeLink = (p: Piece) => `${location.origin}/studio#tape=${encode(p)}`;
 export const fromLink = (hash: string) => { const m = /^#tape=([\w-]+)$/.exec(hash); return m ? decode(m[1]) : null; };

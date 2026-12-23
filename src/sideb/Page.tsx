@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { dockOf, store, studio, useStudio } from "./studio";
 import { Foot, Head, Rail, Transport, type Panel } from "./view/Bar";
 import { Dialogs } from "./view/Dialogs";
@@ -18,7 +18,7 @@ import { w } from "@/content/say";
   pulled out into a window of its own. A phone shows one part at a time.
 */
 export default function Studio() {
-  const s = useStudio(), phone = usePhone(), [panel, setPanel] = useState<Panel | null>(null), [tour, setTour] = useState(false), [over, setOver] = useState(false), [tall, setTall] = useState<number | null>(null);
+  const s = useStudio(), phone = usePhone(), [panel, setPanel] = useState<Panel | null>(null), [tour, setTour] = useState(false), [over, setOver] = useState(false), [tall, setTall] = useState<number | null>(null), first = useRef(false);
   useEffect(() => {
     const how = studio.arrive(), guide = () => setTour(true);
     if (how === "link") studio.set({ say: w("Someone sent you this piece. Press play.") }); else if (how === "back") studio.set({ say: w("Your piece is back") });
@@ -26,13 +26,15 @@ export default function Studio() {
     if (!matchMedia(PHONE).matches) { const l = studio.s.piece.layers[0]; if (l) studio.pick(l.id, l.parts.reduce((a, x) => (x.notes.length > (a?.notes.length ?? 0) ? x : a), l.parts[0])?.id ?? null); }
     // The list of sounds is open where there is room for it, until someone closes it.
     if (innerWidth >= 1180 && innerHeight > 620 && store.get("lib") !== "0") studio.set({ lib: true });
-    if (how === "new" && !store.get("guided")) setTour(true);
+    // Someone new is shown around, after they have chosen what to start from.
+    if (how === "ask") { setPanel("new"); first.current = !store.get("guided"); } else if (how === "new" && !store.get("guided")) setTour(true);
     addEventListener("sideb-guide", guide);
     if (store.get("mic")) { store.set("mic", ""); studio.set({ mix: "tape", open: true }); }
     const gone = () => studio.saveNow(), leaving = (e: BeforeUnloadEvent) => { if (studio.taping) e.preventDefault(); }; addEventListener("pagehide", gone); addEventListener("beforeunload", leaving);
     return () => { removeEventListener("sideb-guide", guide); removeEventListener("pagehide", gone); removeEventListener("beforeunload", leaving); studio.saveNow(); studio.player.stop(); studio.input.leave(); };
   }, []);
   const end = () => { store.set("guided", "1"); setTour(false); };
+  useEffect(() => { if (!panel && first.current) { first.current = false; setTour(true); } }, [panel]);
   useKeys(setPanel);
   // A song, a sound, a MIDI file or a project can be dropped anywhere on the page.
   useEffect(() => {

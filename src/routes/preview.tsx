@@ -7,7 +7,9 @@ import type { Docs, PageCard } from "@/content/types";
 import { Checkout } from "@/shop/Checkout";
 import Hero from "@/components/hero/Hero";
 
-const Studio = lazy(() => import("@/sideb/Page"));
+const Start = lazy(() => import("@/side/Start"));
+
+
 /*
   The site as it will look, for the frame in /admin. It holds nothing of its own:
   drafts are handed to it by the page around it, and only by this same site.
@@ -59,7 +61,7 @@ function Preview() {
 
   if (view === "checkout") return <main className="co-page"><Hero still /><div className="co-panel"><Checkout page onClose={() => {}} /></div></main>;
   if (view === "sign-in") return <SignInPage make={false} />;
-  if (view === "side-b") return <main className="st-page"><Suspense><Studio /></Suspense></main>;
+  if (view === "side-b") return <div className="sb-page"><Suspense><Start /></Suspense></div>;
   const page = pages[view];
   return page ? <PageView key={view} page={page} /> : null;
 }

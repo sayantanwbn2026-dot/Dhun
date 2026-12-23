@@ -6,7 +6,7 @@ import { SHOP } from "@/config";
 import { loadMe, signOut, useMe } from "@/lib/me";
 import { w } from "@/content/say";
 
-const NEXT = ["/account", "/side-b", "/premium", "/desk", "/"] as const;
+const NEXT = ["/account", "/side-b", "/studio", "/premium", "/desk", "/"] as const;
 export const Route = createFileRoute("/welcome")({
   validateSearch: (s: Record<string, unknown>): { next?: string; at?: number } => ({ ...(NEXT.includes(s.next as never) ? { next: s.next as string } : {}), ...(s.at === 1 || s.at === 2 || s.at === 3 ? { at: s.at } : {}) }),
   head: () => ({ meta: [{ title: w("Finish your account | {brand}", { brand: SHOP.brand }) }, { name: "robots", content: "noindex" }] }),

@@ -139,7 +139,7 @@ export function menus(s: State, open: (p: Panel) => void, more: { save: () => vo
   const none_ = !studio.chosen.length, now = dockOf(s), view = (x: Pane, id: Cmd) => act(id, paneName(x), open, { on: seen(s, x), run: () => studio.show(x) });
   return [
     { id: "file", name: w("File"), acts: [
-      { name: w("New piece"), run: () => open("new") }, { name: w("Open a project file"), run: more.file },
+      { name: w("New project"), run: () => open("new") }, { name: w("Your projects"), run: () => { location.href = "/side-b"; } }, { name: w("Open a project file"), run: more.file },
       act("save", w("Save to your account"), open, { apart: true, run: more.save }), { name: w("Export"), run: () => open("export") },
       { name: w("Tempo, key and swing"), apart: true, run: () => open("piece") }, { name: w("Import a song, sound or MIDI file"), run: () => { studio.set({ rack: "own" }); studio.shelf(true); } },
     ] },
@@ -153,7 +153,7 @@ export function menus(s: State, open: (p: Panel) => void, more: { save: () => vo
       { name: w("Open this panel as a window"), apart: true, off: !now, run: () => { if (now) studio.float(now); } }, { name: s.right ? w("Browser on the left") : w("Browser on the right"), run: () => studio.setRight(!s.right) }, { name: w("Put everything back"), note: w("Every panel in its first place and size"), run: () => studio.tidyDesk() },
       act("zoomIn", w("Zoom in"), open, { apart: true }), act("zoomOut", w("Zoom out"), open), act("zoomFit", w("Show the whole song"), open),
     ] },
-    { id: "sideb", name: w("Side B"), acts: [
+    { id: "sideb", name: w("Create"), acts: [
       act("hum", w("Hum it"), open, { note: w("Your voice becomes notes or drums") }), act("waves", w("Waves"), open, { note: w("Drag on water, always in tune") }), act("strings", w("Strings"), open, { note: w("Strum chords without a guitar") }),
       act("raga", w("Raga and taal"), open, { apart: true, note: w("Indian scales, tabla cycles and a tanpura") }), act("energy", w("Energy line"), open, { note: w("Pull one line to shape the song"), on: s.energy }), act("check", w("Mix check"), open, { note: w("Listens for you, and fixes what it finds") }),
       { name: w("Song layout"), apart: true, run: () => open("plan") }, { name: w("Sections"), run: () => open("marks") }, { name: w("Surprise me"), run: () => studio.surprise() },

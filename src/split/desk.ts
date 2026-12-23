@@ -139,6 +139,21 @@ class Desk {
   get whole() { return this.s.stage === "open" && this.s.done >= this.s.of; }
   file(i: number) { return wav(this.sound!, PARTS.map((_, n) => (n === i ? 1 : 0))).blob; }
   now() { return wav(this.sound!, this.gains()).blob; }
+  /** Every part that plays becomes a track of a new project, all starting on the same beat. */
+  async studio() {
+    const s = this.sound!, { faint, name } = this.s, HUE = [0, 1, 3, 4, 5, 2]; this.set({ busy: 0 });
+    try {
+      const [{ study }, { putBack }, { BEAT, BPM, END, clamp, empty, layer, part }, { add, show }] = await Promise.all([import("@/sideb/engine/song"), import("@/sideb/files"), import("@/sideb/model"), import("@/sideb/library")]);
+      const b = new AudioBuffer({ numberOfChannels: 2, length: s.frames, sampleRate: RATE }); for (const c of [0, 1]) { const x = b.getChannelData(c); for (let i = 0; i < s.frames; i++) x[i] = s.mix[i * 2 + c] / 32768; }
+      const f = await study(b), found = f.bpm && f.bpm >= BPM[0] && f.bpm <= BPM[1] ? f.bpm : null, bpm = Math.round(found ?? 100), own = found && Math.abs(found / bpm - 1) < 0.0015 ? bpm : found, first = f.first / RATE, seconds = s.frames / RATE;
+      const len = clamp(Math.floor(((seconds - first) * (own ?? bpm)) / 60), 1, END / BEAT) * BEAT, on = PARTS.map((_, i) => i).filter((i) => !faint[i]), layers = [], stamp = Date.now().toString(36);
+      for (const [n, i] of on.entries()) {
+        const file = `p${stamp}${i}${Math.floor(Math.random() * 1e6).toString(36)}`; if ((await putBack(file, this.file(i))) === undefined) throw new Error("room");
+        layers.push(layer("song", "song", HUE[i], [{ ...part(0, 1), len, from: first }], { room: 0, vol: 0.7, song: { file, name: w(PARTS[i][1]), seconds, bpm: own, first, fit: !!own, voice: true } })); this.set({ busy: (n + 1) / on.length }); await new Promise((ok) => setTimeout(ok));
+      }
+      show(await add({ ...empty(), name: name.slice(0, 40), bpm, ...(f.key ? { root: f.key.root, minor: f.key.minor } : {}), layers })); location.href = "/studio";
+    } catch (e) { console.warn("[split]", e); this.set({ busy: null, note: w("The parts didn't fit in this browser's storage. Download them and add them in the studio instead.") }); }
+  }
   async all() { const s = this.sound!, name = this.s.name.replace(/[\\/:*?"<>|]/g, ""); this.set({ busy: 0 }); try { return await pack(PARTS.map(([, n], i) => ({ name: `${name} - ${w(n)}.wav`, make: () => wav(s, PARTS.map((_, q) => (q === i ? 1 : 0))).pieces })), (busy) => this.set({ busy })); } finally { this.set({ busy: null }); } }
 }
 export const desk = new Desk();

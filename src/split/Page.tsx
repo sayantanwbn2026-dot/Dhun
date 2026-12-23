@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { w } from "@/content/say";
+import { HUES } from "@/side/art";
 import { End, Mark, Switch } from "@/side/Top";
 import { Btn, FileButton, Icon, Menu, Seg, Sheet, Tips, pct, saveFile, typing, under, usePhone, type IconName } from "@/sideb/view/parts";
 import { MIXES, PARTS, desk, most, useDesk, type State } from "./desk";
-import { Empty, FILES, HUES } from "./view/Empty";
+import { Empty, FILES } from "./view/Empty";
 import { Head, Place, Wave, mmss } from "./view/Waves";
 
 const PICS: IconName[] = ["mic", "drums", "bass", "strings", "keys", "song"];
@@ -59,6 +60,7 @@ function Song() {
       <div className="sp-top">
         <div className="sp-title"><h2>{s.name}</h2>{s.artist && <p>{s.artist}</p>}</div>
         <Status />
+        {!phone && <button type="button" className="btn-line sp-to" disabled={!whole || s.busy !== null} data-tip={whole ? w("Each part becomes a track you can mix and add to") : w("Ready when the whole song is split")} onClick={() => void desk.studio()}>{w("Open in the studio")}</button>}
         <button type="button" className="btn sp-take" disabled={!whole || s.busy !== null} data-tip={whole ? undefined : w("Ready when the whole song is split")} aria-haspopup="menu" onClick={(e) => setTake(under(e.currentTarget))}><span>{s.busy !== null ? w("Making your files") : w("Download")}</span></button>
         {take && <Menu at={take} label={w("Download")} close={() => setTake(null)} acts={[{ name: w("All parts in one zip file"), run: () => void all() }, { name: w("What I hear now, as one WAV"), run: () => void now() }]} />}
       </div>

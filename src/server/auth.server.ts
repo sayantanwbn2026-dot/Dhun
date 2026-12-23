@@ -74,7 +74,7 @@ async function open() {
   return (ways = { google: b?.external?.google === true, email: b?.external?.email === true && b.mailer_autoconfirm === false, at: Date.now() });
 }
 /** Only pages of this site, by name. Nothing from the address is ever followed as it is. */
-export const PLACES = ["/account", "/side-b", "/premium", "/desk", "/"] as const;
+export const PLACES = ["/account", "/side-b", "/studio", "/premium", "/desk", "/"] as const;
 export const place = (v: string | null) => PLACES.find((p) => p === v) ?? "/account";
 const go = (to: string, set: string[] = []) => withCookies(new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store" } }), set);
 

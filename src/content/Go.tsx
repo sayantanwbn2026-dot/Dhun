@@ -11,6 +11,6 @@ export function Go({ to, children, ...rest }: P) {
   const [path, hash] = to.split("#");
   // On the page it is already on, a link to a part of it just moves there.
   if (hash && (path || "/") === here) return <a href={`#${hash}`} {...rest}>{children}</a>;
-  // Side B may use the microphone and no other page may. The browser decides that when a page loads, so this one always loads.
-  return <Link to={path || "/"} hash={hash} search={(prev: object) => prev} reloadDocument={path === "/side-b"} {...rest}>{children}</Link>;
+  // Some pages may use the microphone or shared memory and the others may not. The browser decides that when a page loads, so these always load.
+  return <Link to={path || "/"} hash={hash} search={(prev: object) => prev} reloadDocument={/^\/(side-b|studio|guitar|splitter|tuner)$/.test(path)} {...rest}>{children}</Link>;
 }

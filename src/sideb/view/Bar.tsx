@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { CONFIG, SHOP } from "@/config";
+import { SHOP } from "@/config";
 import { BuyLink } from "@/components/ui/BuyButton";
-import { Name } from "@/components/ui/Name";
-import { Corner } from "@/components/ui/SiteBar";
+import { End, Mark, Switch } from "@/side/Top";
 import { loadMe, useMe } from "@/lib/me";
 import { send } from "@/shop/api";
 import { BEAT, BPM, METERS, NAMES, SCALES, STEP, barOf, barsOf, clock, keyName, pulseOf, scaleOf, tickSeconds } from "../model";
@@ -11,7 +9,6 @@ import { LONGEST, encode } from "../recipe";
 import type { Cmd } from "../keys";
 import { seen, store, studio, useStudio, type Hand } from "../studio";
 import { keyFor, menus } from "./acts";
-import { Switch } from "./Switch";
 import { Btn, CMD, Icon, Menu, PIECE_FILES, Pick, under, useFrame, usePhone, type IconName } from "./ui";
 import { k, w } from "@/content/say";
 
@@ -24,14 +21,14 @@ export function useKeep() {
   useEffect(() => setSaid(""), [s.piece]);
   const away = (to: string) => { store.set("draft", encode(studio.s.piece)); location.href = to; };
   const keep = async () => {
-    if (status !== "in") return away("/sign-in?next=/side-b");
-    if (!me?.complete) return away("/welcome?next=/side-b");
+    if (status !== "in") return away("/sign-in?next=/studio");
+    if (!me?.complete) return away("/welcome?next=/studio");
     if (said) return;
     const { piece } = studio.s, recipe = encode(piece);
     if (recipe.length > LONGEST) { studio.set({ error: w("This piece is too full to save to your account. It stays in this browser, and Export downloads it.") }); return; }
     setSaid("busy");
     const r = await send<{ error?: string }>("/api/beats", { name: piece.name.trim() || w("A piece"), recipe }).catch(() => null);
-    if (r?.status === 401) { await loadMe(); return away("/sign-in?next=/side-b"); }
+    if (r?.status === 401) { await loadMe(); return away("/sign-in?next=/studio"); }
     if (r?.status === 200) { setSaid("saved"); studio.set({ say: w("Saved to your account"), error: null }); return; }
     setSaid(""); studio.set({ error: r?.status === 409 ? w("You have 100 pieces saved. Delete one in your account first.") : w("That didn't save. Check your connection and try again.") });
   };
@@ -45,13 +42,13 @@ export function Head({ open }: { open: (p: Panel) => void }) {
   if (phone) return (
     <header className="st-head">
       <div className="st-left">
-        <Link className="bar-logo" to="/" search={(prev) => prev} aria-label={w("{brand}, front page", { brand: CONFIG.brand })}><Name /></Link>
+        <Mark />
         <div className="st-name"><button type="button" aria-haspopup="dialog" onClick={() => open("piece")}><span>{s.piece.name}</span><Icon name="down" /></button></div>
         <div className="st-group"><Btn icon="undo" label={w("Undo")} disabled={!s.undo} onClick={() => studio.undo()} /></div>
       </div>
       <div className="st-right">
         <button type="button" className="btn st-export" aria-haspopup="dialog" onClick={() => open("export")}><span>{w("Export")}</span></button>
-        <nav className="st-site" aria-label={w("Site")}><Corner /></nav>
+        <End here="studio" />
       </div>
     </header>
   );
@@ -59,7 +56,7 @@ export function Head({ open }: { open: (p: Panel) => void }) {
   return (
     <header className="st-head">
       <div className="st-left">
-        <Link className="bar-logo" to="/" search={(prev) => prev} aria-label={w("{brand}, front page", { brand: CONFIG.brand })}><Name /></Link>
+        <Mark />
         <Switch here="studio" />
         <div className="mb" role="menubar" aria-label={w("Menus")} ref={bar} onKeyDown={(e) => { const at = [...bar.current!.children].indexOf(document.activeElement!), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d && at >= 0) { e.preventDefault(); e.stopPropagation(); (bar.current!.children[(at + d + list.length) % list.length] as HTMLElement).focus(); } if (e.key === "ArrowDown" && at >= 0) { e.preventDefault(); e.stopPropagation(); show(at); } }}>
           {list.map((m, i) => <button key={m.id} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={menu?.i === i} data-menu={m.id} tabIndex={i ? -1 : 0} onPointerDown={(e) => { if (e.button) return; e.preventDefault(); if (menu?.i === i) setMenu(null); else show(i); }} onClick={(e) => { if (!e.detail) show(i); }} onPointerEnter={() => { if (menu && menu.i !== i) show(i); }}>{m.name}</button>)}
@@ -69,7 +66,7 @@ export function Head({ open }: { open: (p: Panel) => void }) {
       <div className="st-right">
         <Btn icon={said === "saved" ? "tick" : "save"} className="st-save" label={said ? text : w("Save to your account. It is always kept in this browser.")} words={text} keys={keyFor("save")} onClick={keep} />
         <button type="button" className="btn st-export" aria-haspopup="dialog" onClick={() => open("export")}><span>{w("Export")}</span></button>
-        <nav className="st-site" aria-label={w("Site")}><Corner /></nav>
+        <End here="studio" />
       </div>
       <input ref={file} type="file" hidden accept={PIECE_FILES} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void studio.bringProject(f); }} />
       {menu && <Menu key={menu.i} at={menu.at} label={list[menu.i].name} acts={list[menu.i].acts} close={() => setMenu(null)} beside={(d) => show(menu.i + d)} />}

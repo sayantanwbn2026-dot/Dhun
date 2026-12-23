@@ -92,7 +92,7 @@ function BeatRows({ beats: { list, load, remove }, most = 100, can }: { beats: B
   if (!list.length) return <div className="ac-none"><p className="quiet">{w("Nothing saved yet.")}</p>{!can && <Link className="link" to="/side-b" reloadDocument>{w("Make a piece")}</Link>}</div>;
   const drop = async (id: string) => { setSaid(""); setSure(null); if (!(await remove(id))) setSaid(w("That piece wasn't deleted. Try again.")); };
   return (
-    <><ul className="ac-rows">{list.slice(0, most).map((b) => <li key={b.id}><a href={`/side-b#tape=${b.recipe}`}><b>{b.name}</b><span>{day(b.created_at)}</span></a>
+    <><ul className="ac-rows">{list.slice(0, most).map((b) => <li key={b.id}><a href={`/studio#tape=${b.recipe}`}><b>{b.name}</b><span>{day(b.created_at)}</span></a>
       {can && (sure === b.id
         ? <span className="me-sure"><button type="button" className="link" autoFocus onClick={() => void drop(b.id)}>{w("Yes, delete")}<span className="sr-only"> {b.name}</span></button><button type="button" className="link" onClick={() => setSure(null)}>{w("Keep")}</button></span>
         : <button type="button" className="link" onClick={() => setSure(b.id)}>{w("Delete")}<span className="sr-only"> {b.name}</span></button>)}</li>)}</ul>

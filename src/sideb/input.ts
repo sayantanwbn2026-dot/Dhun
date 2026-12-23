@@ -26,8 +26,8 @@ const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 /** Names come with codes nobody needs, such as (1235:8211). */
 const plain = (name: string) => name.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/gi, "").trim();
 
-/** Only Side B may listen, and a browser settles that when a page loads. Someone who came here from another page without a load can't yet. */
-const strayed = () => { try { return location.pathname === "/side-b" && !/^\/side-b\/?$/.test(new URL(performance.getEntriesByType("navigation")[0].name).pathname); } catch { return false; } };
+/** Only the studio may listen, and a browser settles that when a page loads. Someone who came here from another page without a load can't yet. */
+const strayed = () => { try { return location.pathname === "/studio" && !/^\/studio\/?$/.test(new URL(performance.getEntriesByType("navigation")[0].name).pathname); } catch { return false; } };
 
 export class Input {
   s: InputState = { on: "off", wrong: "", list: [], outs: [], id: "", out: "", many: 1, socket: "auto", hear: false, clean: false, late: null, measuring: false };

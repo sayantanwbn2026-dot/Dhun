@@ -31,7 +31,9 @@ import { Route as SideBRouteImport } from './routes/side-b'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SplitterRouteImport } from './routes/splitter'
+import { Route as StudioRouteImport } from './routes/studio'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as TunerRouteImport } from './routes/tuner'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiBeatsRouteImport } from './routes/api/beats'
 import { Route as ApiCheckoutRouteImport } from './routes/api/checkout'
@@ -173,9 +175,19 @@ const SplitterRoute = SplitterRouteImport.update({
   path: '/splitter',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StudioRoute = StudioRouteImport.update({
+  id: '/studio',
+  path: '/studio',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TunerRoute = TunerRouteImport.update({
+  id: '/tuner',
+  path: '/tuner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -352,7 +364,9 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/splitter': typeof SplitterRoute
+  '/studio': typeof StudioRoute
   '/terms': typeof TermsRoute
+  '/tuner': typeof TunerRoute
   '/welcome': typeof WelcomeRoute
   '/api/beats': typeof ApiBeatsRoute
   '/api/checkout': typeof ApiCheckoutRoute
@@ -407,7 +421,9 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/splitter': typeof SplitterRoute
+  '/studio': typeof StudioRoute
   '/terms': typeof TermsRoute
+  '/tuner': typeof TunerRoute
   '/welcome': typeof WelcomeRoute
   '/api/beats': typeof ApiBeatsRoute
   '/api/checkout': typeof ApiCheckoutRoute
@@ -463,7 +479,9 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/splitter': typeof SplitterRoute
+  '/studio': typeof StudioRoute
   '/terms': typeof TermsRoute
+  '/tuner': typeof TunerRoute
   '/welcome': typeof WelcomeRoute
   '/api/beats': typeof ApiBeatsRoute
   '/api/checkout': typeof ApiCheckoutRoute
@@ -520,7 +538,9 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sitemap.xml'
     | '/splitter'
+    | '/studio'
     | '/terms'
+    | '/tuner'
     | '/welcome'
     | '/api/beats'
     | '/api/checkout'
@@ -575,7 +595,9 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sitemap.xml'
     | '/splitter'
+    | '/studio'
     | '/terms'
+    | '/tuner'
     | '/welcome'
     | '/api/beats'
     | '/api/checkout'
@@ -630,7 +652,9 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sitemap.xml'
     | '/splitter'
+    | '/studio'
     | '/terms'
+    | '/tuner'
     | '/welcome'
     | '/api/beats'
     | '/api/checkout'
@@ -686,7 +710,9 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SplitterRoute: typeof SplitterRoute
+  StudioRoute: typeof StudioRoute
   TermsRoute: typeof TermsRoute
+  TunerRoute: typeof TunerRoute
   WelcomeRoute: typeof WelcomeRoute
   ApiBeatsRoute: typeof ApiBeatsRoute
   ApiCheckoutRoute: typeof ApiCheckoutRoute
@@ -875,11 +901,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SplitterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/studio': {
+      id: '/studio'
+      path: '/studio'
+      fullPath: '/studio'
+      preLoaderRoute: typeof StudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tuner': {
+      id: '/tuner'
+      path: '/tuner'
+      fullPath: '/tuner'
+      preLoaderRoute: typeof TunerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome': {
@@ -1118,7 +1158,9 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SplitterRoute: SplitterRoute,
+  StudioRoute: StudioRoute,
   TermsRoute: TermsRoute,
+  TunerRoute: TunerRoute,
   WelcomeRoute: WelcomeRoute,
   ApiBeatsRoute: ApiBeatsRoute,
   ApiCheckoutRoute: ApiCheckoutRoute,

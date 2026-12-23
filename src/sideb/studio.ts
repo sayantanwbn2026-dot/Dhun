@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { Refused, bring, bringSound, keepTake, mostTape, tidy } from "./files";
+import { Refused, bring, bringSound, gone, keepTake, kept, mostTape, tidy } from "./files";
+import { all, newPiece, put, sounds } from "./library";
 import { burst, settleSides } from "./engine/take";
 import { BEAT, BPM, END, keyName, LOOPS, MOST_FX, MOST_LAYERS, MOST_NOTES, MOST_PADS, REST, STEP, autoOf, barOf, barsOf, clamp, filesOf, free, isTake, layer, nextHue, part, rebar, rekey, remeter, roundAt, roundsOf, tickSeconds, uid, unwarp, warp, BAR, type Auto, type Dot, type Effect, type Key, type Kind, type Layer, type Master, type Note, type PadSet, type Part, type Piece } from "./model";
 import { Player, type Caught, type Status } from "./player";
@@ -130,6 +131,8 @@ class Studio {
     this.settle(was, now, more);
   }
   private settle(was: Piece, piece: Piece, more: Partial<State> = {}) {
+    // A changed piece is still the same project. One that was opened has its own place already.
+    if (!this.ids.has(piece)) { const id = this.ids.get(was); if (id) this.ids.set(piece, { id: id.id, keep: true }); }
     this.set({ piece, undo: this.past.length, redo: this.future.length, changed: this.s.changed + 1, ...more });
     const l = this.layer; if (this.s.layer !== null && !l) this.set({ layer: null, part: null, open: this.s.open && !!this.s.mix }); else if (l && this.s.part !== null && !l.parts.some((x) => x.id === this.s.part)) this.set({ part: l.parts[0]?.id ?? null });
     if (this.s.many.length) { const all = new Set(piece.layers.flatMap((x) => x.parts.map((q) => q.id))); if (this.s.many.some((id) => !all.has(id))) this.set({ many: this.s.many.filter((id) => all.has(id)) }); }
@@ -138,8 +141,13 @@ class Studio {
   undo() { const p = this.past.pop(); if (!p) return; this.future.push(this.s.piece); this.last.tag = ""; this.settle(this.s.piece, p, { say: w("Undone") }); }
   redo() { const p = this.future.pop(); if (!p) return; this.past.push(this.s.piece); this.last.tag = ""; this.settle(this.s.piece, p, { say: w("Done again") }); }
   private timer = 0;
-  private save() { clearTimeout(this.timer); this.timer = window.setTimeout(() => store.set("piece", encode(this.s.piece)), 500); }
-  saveNow() { clearTimeout(this.timer); store.set("piece", encode(this.s.piece)); }
+  /** Which project each state of the piece belongs to, so Undo across two projects leads back to the right one. */
+  private ids = new WeakMap<Piece, { id: string; keep: boolean }>(); private wrote = "";
+  private save() { clearTimeout(this.timer); this.timer = window.setTimeout(() => this.saveNow(), 500); }
+  saveNow() {
+    clearTimeout(this.timer); const { piece } = this.s, recipe = encode(piece), me = this.ids.get(piece); store.set("piece", recipe); store.set("now", me?.keep ? me.id : "-");
+    if (me?.keep && this.wrote !== me.id + recipe) { this.wrote = me.id + recipe; void put({ id: me.id, name: piece.name, at: Date.now(), recipe }); }
+  }
 
   get layer() { return this.s.piece.layers.find((l) => l.id === this.s.layer) ?? null; }
   get part() { return this.layer?.parts.find((x) => x.id === this.s.part) ?? null; }
@@ -174,8 +182,9 @@ class Studio {
   setMark(t: number, name: string | null) { this.edit((p) => { const rest = (p.marks ?? []).filter((m) => m.t !== t), marks = name === null ? rest : [...rest, { t, name: name.slice(0, 24) }].sort((a, b) => a.t - b.t).slice(0, 64); return { ...p, marks: marks.length ? marks : undefined }; }, `mark${t}`); }
 
   /** Another piece takes this one's place. Undo brings the old one back. */
-  open(piece: Piece, say: string) { this.player.stop(); this.player.spot = 0; this.edit(() => piece, "", { layer: null, part: null, many: [], open: false, mix: null, range: null, loop: false, gone: [], error: null, say, opened: this.s.opened + 1 }); this.reopen(); }
-  start(i: number | null) { const p = i === null ? blank() : starter(i); this.open(p, w("{name} is open", { name: p.name })); if (i === null) this.pick(p.layers[0].id, p.layers[0].parts[0].id); }
+  /** `keep`: it goes into the list of projects at once. An empty one waits until something is in it. */
+  open(piece: Piece, say: string, keep = true) { this.saveNow(); this.ids.set(piece, { id: newPiece(), keep }); this.player.stop(); this.player.spot = 0; this.edit(() => piece, "", { layer: null, part: null, many: [], open: false, mix: null, range: null, loop: false, gone: [], error: null, say, opened: this.s.opened + 1 }); this.reopen(); }
+  start(i: number | null) { const p = i === null ? blank() : starter(i); this.open(p, w("{name} is open", { name: p.name }), false); if (i === null) this.pick(p.layers[0].id, p.layers[0].parts[0].id); }
 
   /* ---------- layers ---------- */
   /** Shows a layer, or one of its parts, in the editor. */
@@ -325,7 +334,7 @@ class Studio {
     this.fill(withFill(notes, loop, B), loop, w("A fill at the end of bar {n}", { n: Math.round(loop / B) }));
   }
   /** A whole new piece in one style. */
-  surprise(id?: string) { const s: Style = STYLES.find((x) => x.id === id) ?? STYLES[Math.floor(Math.random() * STYLES.length)], p = compose(s); this.open(p, w("{name} is open", { name: p.name })); this.player.play(0); }
+  surprise(id?: string) { const s: Style = STYLES.find((x) => x.id === id) ?? STYLES[Math.floor(Math.random() * STYLES.length)], p = compose(s); this.open(p, w("{name} is open", { name: p.name }), false); this.player.play(0); }
   /** The loop that is there, laid out as a whole song. */
   arrange(id: string) { this.set({ loop: false, range: null, many: [] }); this.edit((p) => layOut(p, id), "", { say: w("Laid out as a song. Undo brings back the loop."), opened: this.s.opened + 1 }); const l = this.layer; if (l && !l.parts.some((x) => x.id === this.s.part)) this.set({ part: l.parts[0]?.id ?? null }); }
   /** What clips land on when a key moves them, in ticks. */
@@ -584,21 +593,27 @@ class Studio {
   }
 
   /* ---------- opening the page ---------- */
-  /** What someone put aside to sign in comes first, then a link, then what this browser remembers. */
-  arrive(): "back" | "link" | "own" | "new" {
+  /** What someone put aside to sign in comes first, then a link, then what the start page asked for, then what this browser remembers. */
+  arrive(): "back" | "link" | "own" | "new" | "ask" | "file" {
     this.past = []; this.future = [];
-    const own = decode(store.get("piece") ?? "", 3e6), draft = decode(store.get("draft") ?? "", 3e6), sent = fromLink(location.hash), broken = !sent && location.hash.startsWith("#tape=");
-    if (draft) store.set("draft", "");
+    const own = decode(store.get("piece") ?? "", 3e6), draft = decode(store.get("draft") ?? "", 3e6), sent = fromLink(location.hash), broken = !sent && location.hash.startsWith("#tape="), ask = store.get("ask"), now = store.get("now");
+    if (draft) store.set("draft", ""); if (ask) store.set("ask", "");
     if (sent || broken) history.replaceState(history.state, "", location.pathname);
-    const piece = draft ?? sent ?? own;
-    if (piece && own && piece !== own) this.past.push(own);
-    this.s = { ...this.s, piece: piece ?? starter(0), layer: null, part: null, many: [], mix: null, open: false, undo: this.past.length, redo: 0, range: null, loop: false, error: broken ? w("That link is broken or cut short, so it can't be opened. Ask for it again.") : null, busy: null, say: "", opened: this.s.opened + 1 };
+    const empty = !draft && !sent && ask ? blank() : null, piece = draft ?? sent ?? empty ?? own ?? starter(0), mine = !!own && (now ? now !== "-" : store.get("piece") !== encode(starter(0))), same = !!own && encode(piece) === encode(own);
+    if (own) this.ids.set(own, { id: mine && now ? now : newPiece(), keep: mine });
+    // Signing in to save doesn't make a second project out of the first.
+    if (own && (draft || same)) this.ids.set(piece, { ...this.ids.get(own)!, keep: mine || !!draft }); else if (piece !== own) this.ids.set(piece, { id: newPiece(), keep: !!sent });
+    if (own && piece !== own && !same) { this.past.push(own); if (mine) void put({ id: this.ids.get(own)!.id, name: own.name, at: Date.now() - 1, recipe: encode(own) }); }
+    this.s = { ...this.s, piece, layer: null, part: null, many: [], mix: null, open: false, undo: this.past.length, redo: 0, range: null, loop: false, error: broken ? w("That link is broken or cut short, so it can't be opened. Ask for it again.") : null, busy: null, say: "", opened: this.s.opened + 1 };
+    this.saveNow();
     try { const x = JSON.parse(store.get("surf") ?? "{}") as Partial<Surf>, d = this.s.surf; this.s.surf = { every: [0, 96, 48, 32, 24].includes(x.every!) ? x.every! : d.every, side: (["tone", "loud", "room", "echo"] as const).find((q) => q === x.side) ?? d.side, follow: x.follow !== false, keep: x.keep !== false, chord: 0, strum: (["once", "beat", "folk", "off"] as const).find((q) => q === x.strum) ?? d.strum }; } catch { /* as it comes */ }
     try { const d = JSON.parse(store.get("desk") ?? "{}") as { out?: Record<string, Box>; right?: boolean; spots?: Record<string, Box> }, fine = (o?: Record<string, Box>) => Object.fromEntries((["lib", "notes", "sound", "lines", "ideas", "play", "mixer"] as const).flatMap((x) => { const b = o?.[x]; return b && [b.x, b.y, b.w, b.h].every(Number.isFinite) ? [[x, { x: b.x, y: b.y, w: b.w, h: b.h }]] : []; })); this.spots = fine(d.spots); if (matchMedia("(min-width: 768px) and (min-height: 541px)").matches) { this.s.out = fine(d.out); this.s.keyOnly = false; this.s.loud = true; } this.s.right = !!d.right; } catch { /* as it comes */ }
     const keys = store.get("keys"); this.s.keys = keys === "live" || keys === "logic" ? keys : "fl"; this.s.sargam = store.get("sargam") === "1"; this.s.energy = store.get("energy") === "1";
     this.set({}); this.reopen();
-    void tidy([this.s.piece, ...(own ? [own] : [])].flatMap((p) => p.layers.flatMap(filesOf)));
-    return draft ? "back" : sent ? "link" : own ? "own" : "new";
+    // Sounds nothing plays any more are let go of, but only when the whole list could be read.
+    void all().then((list) => { if (list) void tidy(["hand", ...sounds(list), ...[this.s.piece, ...this.past].flatMap((p) => p.layers.flatMap(filesOf))]); });
+    if (empty && ask === "file") void kept("hand").then(async (f) => { if (f) { await gone("hand"); await this.bringAny(f instanceof File ? f : new File([f], w("Your song"))); const l = this.s.piece.layers.find((x) => x.song); if (l && this.s.piece.name === piece.name) this.setName(l.song!.name); } });
+    return draft ? "back" : sent ? "link" : empty ? (ask === "file" ? "file" : "ask") : own ? "own" : "new";
   }
 }
 export const studio = new Studio();

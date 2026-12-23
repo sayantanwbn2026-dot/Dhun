@@ -31,15 +31,15 @@ export function Dialogs({ panel, open }: { panel: Panel | null; open: (p: Panel 
 function New({ close }: { close: () => void }) {
   const go = (i: number | null) => { studio.start(i); close(); }, make = (id?: string) => { close(); studio.surprise(id); };
   return (
-    <Sheet title={w("New piece")} close={close} wide>
+    <Sheet title={w("New project")} close={close} wide>
       <div className="nw">
         <div className="nw-first"><button type="button" className="sh-card" data-hot="" onClick={() => make()}><b>{w("Surprise me")}</b><small>{w("A beat, a bass, chords and a tune that fit together")}</small></button>
-          <button type="button" className="sh-card" onClick={() => go(null)}><b>{w("Empty piece")}</b><small>{w("One track of drums, and nothing in it yet")}</small></button>
+          <button type="button" className="sh-card" onClick={() => go(null)}><b>{w("Empty project")}</b><small>{w("One track of drums, and nothing in it yet")}</small></button>
           <FileButton className="sh-card" accept={PIECE_FILES} words={<><b>{w("Open a project file")}</b><small>{w("One you saved with Export")}</small></>} pick={(f) => { close(); void studio.bringProject(f); }} /></div>
         <section><h3>{w("Make something in a style")}</h3><div className="nw-styles">{STYLES.map((x) => <button key={x.id} type="button" onClick={() => make(x.id)}><b>{w(x.name)}</b><small>{w("{bpm} BPM", { bpm: `${x.bpm[0]}–${x.bpm[1]}` })}</small></button>)}</div></section>
         <section><h3>{w("Or start from a finished one")}</h3><div className="nw-styles">{STARTERS.map((g) => <button key={g.i} type="button" onClick={() => go(g.i)}><b>{w(g.name)}</b><small>{w("{bpm} BPM, {key}", { bpm: g.bpm, key: keyName(g) })}</small></button>)}</div></section>
       </div>
-      <p className="sh-note">{w("This takes the place of the piece you have open. Undo brings it back.")}</p>
+      <p className="sh-note">{w("The one you have open stays in your projects, on the start page.")}</p>
     </Sheet>
   );
 }
@@ -155,7 +155,8 @@ function PieceSheet({ open, close }: { open: (p: Panel | null) => void; close: (
       </div>
       {phone && <ul className="sh-list">
         {s.redo > 0 && <li><button type="button" onClick={() => studio.redo()}><span>{w("Redo")}</span><small>{w("Do again what was undone")}</small></button></li>}
-        <li><button type="button" onClick={() => open("new")}><span>{w("New piece")}</span><small>{w("Empty, in a style, or from a finished one")}</small></button></li>
+        <li><button type="button" onClick={() => open("new")}><span>{w("New project")}</span><small>{w("Empty, in a style, or from a finished one")}</small></button></li>
+        <li><a href="/side-b"><span>{w("Your projects")}</span><small>{w("Everything you made, on the start page")}</small></a></li>
         <li><button type="button" onClick={keep}><span>{said ? text : w("Save to your account")}</span><small>{w("Open it later on any device")}</small></button></li>
         <li><button type="button" onClick={() => open("help")}><span>{w("Guide")}</span><small>{w("A walk around, and help on every part")}</small></button></li>
       </ul>}

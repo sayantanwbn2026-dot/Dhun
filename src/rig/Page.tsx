@@ -1,11 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
-import { CONFIG, SHOP } from "@/config";
+import { SHOP } from "@/config";
 import { BuyLink } from "@/components/ui/BuyButton";
-import { Name } from "@/components/ui/Name";
-import { Corner } from "@/components/ui/SiteBar";
 import { w } from "@/content/say";
-import { Switch } from "@/sideb/view/Switch";
+import { End, Mark, Switch } from "@/side/Top";
 import { Btn, Icon, Knob, Sheet, Tips, typing, usePhone } from "@/sideb/view/parts";
 import { board, useBoard } from "./board";
 import { LEVEL, slotOf } from "./kit";
@@ -26,9 +23,9 @@ export default function Guitar() {
   return (
     <div className="st rig" data-stage={s.stage || undefined}>
       <header className="st-head rg-head">
-        <div className="st-left"><Link className="bar-logo" to="/" search={(prev) => prev} aria-label={w("{brand}, front page", { brand: CONFIG.brand })}><Name /></Link><Switch here="guitar" /></div>
+        <div className="st-left"><Mark /><Switch here="guitar" /></div>
         <div className="st-right">{!phone && <Tempo />}{!phone && <><Tool pic="tuner" label={w("Tuner")} words={w("Tuner")} keys="T" on={s.tuner} onClick={() => board.tune()} /><Btn icon="hush" label={w("Mute")} words={w("Mute")} keys="M" on={s.quiet} onClick={() => board.hush()} /><Tool pic="foot" label={w("Setup")} words={w("Setup")} aria-haspopup="dialog" onClick={() => setSetup("sound")} /><button type="button" className="btn-line rg-stagego" data-tip={w("Big and simple, for playing live")} data-keys="S" onClick={() => board.set({ stage: true })}>{w("Stage view")}</button></>}
-          <nav className="st-site" aria-label={w("Site")}><Corner /></nav></div>
+          <End here="guitar" /></div>
       </header>
       {!phone && <Patches />}
       <main className="rg-main">

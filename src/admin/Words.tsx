@@ -13,7 +13,10 @@ const AREAS: [name: string, tip: string, fits: RegExp][] = [
   ["Emails", "Sent to buyers about their order.", /^server\/mail/],
   ["Sign in and account", "Signing in, and the visitor's own page.", /^account\/|^routes\/(sign-in|account|welcome)/],
   ["Guitar", "The guitar processor beside Side B.", /^rig\/|^routes\/guitar/],
-  ["Side B", "The music maker.", /^sideb\/|^routes\/side-b/],
+  ["Song splitter", "The page that takes a song apart.", /^split\/|^routes\/splitter/],
+  ["Tuner", "The tuner page.", /^tuner\/|^routes\/tuner/],
+  ["Side B start page", "The page in front of the studio, and Side B's own menu.", /^side\/|^routes\/side-b/],
+  ["Studio", "The music maker.", /^sideb\/|^routes\/studio/],
   ["Menus and small labels", "Buttons and labels used around the site.", /./],
 ];
 const GROUPS = AREAS.map(([name, tip]) => ({ name, tip, words: [...new Set(all.filter((f) => AREAS.find(([, , fits]) => fits.test(f.file))![0] === name).flatMap((f) => f.words))] })).filter((g) => g.words.length);
