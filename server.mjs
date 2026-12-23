@@ -43,7 +43,7 @@ const guard = (path) => ({
   "x-content-type-options": "nosniff", "x-frame-options": path === "/preview" ? "SAMEORIGIN" : "DENY",
   // The key to an order is in its address, so that address is never passed on.
   "referrer-policy": /^\/(order|desk|checkout|account|welcome|sign-in|api|admin|preview)/.test(path) ? "no-referrer" : "strict-origin-when-cross-origin",
-  "permissions-policy": `camera=(), geolocation=(), microphone=(${path === "/side-b" ? "self" : ""}), payment=(self${CSP_PAYMENT.frame ? ` "${CSP_PAYMENT.frame}"` : ""})`,
+  "permissions-policy": `camera=(), geolocation=(), microphone=(${path === "/side-b" || path === "/guitar" ? "self" : ""}), payment=(self${CSP_PAYMENT.frame ? ` "${CSP_PAYMENT.frame}"` : ""})`,
   ...(SECURE ? { "strict-transport-security": "max-age=31536000; includeSubDomains" } : {}),
 });
 

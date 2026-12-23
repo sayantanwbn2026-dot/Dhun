@@ -9,7 +9,7 @@ import { KINDS, pedalOf, type Kind } from "./kit";
 export type Job = "next" | "prev" | "up" | "down" | "a" | "b" | "c" | "d" | "tap" | "tuner" | "mute" | "volume" | `on:${Kind}` | `${Kind}:${number}`;
 /** cc: a pedal that sends control changes. note: one that sends notes. */
 export type Tie = { job: Job; type: "cc" | "note"; ch: number; n: number; /** Stays down after a press, and comes up with the next. */ stays?: boolean };
-export type Said = { type: "pc" | "cc" | "note"; ch: number; n: number; v: number } | { type: "clock" | "start" | "stop" };
+export type Said = { type: "pc" | "cc" | "note"; ch: number; n: number; v: number } | { type: "clock" } | { type: "start" } | { type: "stop" };
 export const JOBS: readonly (readonly [Job, string])[] = [["next", k("Next patch")], ["prev", k("Previous patch")], ["a", k("Patch A of the bank")], ["b", k("Patch B of the bank")], ["c", k("Patch C of the bank")], ["d", k("Patch D of the bank")], ["up", k("Next bank")], ["down", k("Previous bank")], ["tap", k("Tap the tempo")], ["tuner", k("Tuner")], ["mute", k("Mute")], ["volume", k("Volume pedal")]];
 /** Those that follow the pedal the whole way, and don't only go on and off. */
 export const slides = (job: Job) => job === "volume" || /^[a-z0-9]+:\d+$/.test(job);

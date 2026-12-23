@@ -16,6 +16,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as DeskRouteImport } from './routes/desk'
+import { Route as GuitarRouteImport } from './routes/guitar'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
 import { Route as OrdersRouteImport } from './routes/orders'
@@ -94,6 +95,11 @@ const CheckoutRoute = CheckoutRouteImport.update({
 const DeskRoute = DeskRouteImport.update({
   id: '/desk',
   path: '/desk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuitarRoute = GuitarRouteImport.update({
+  id: '/guitar',
+  path: '/guitar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HelpRoute = HelpRouteImport.update({
@@ -325,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/checkout': typeof CheckoutRoute
   '/desk': typeof DeskRoute
+  '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
   '/orders': typeof OrdersRoute
@@ -378,6 +385,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/checkout': typeof CheckoutRoute
   '/desk': typeof DeskRoute
+  '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
   '/orders': typeof OrdersRoute
@@ -432,6 +440,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/checkout': typeof CheckoutRoute
   '/desk': typeof DeskRoute
+  '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
   '/orders': typeof OrdersRoute
@@ -487,6 +496,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/checkout'
     | '/desk'
+    | '/guitar'
     | '/help'
     | '/how-it-works'
     | '/orders'
@@ -540,6 +550,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/checkout'
     | '/desk'
+    | '/guitar'
     | '/help'
     | '/how-it-works'
     | '/orders'
@@ -593,6 +604,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/checkout'
     | '/desk'
+    | '/guitar'
     | '/help'
     | '/how-it-works'
     | '/orders'
@@ -647,6 +659,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   CheckoutRoute: typeof CheckoutRoute
   DeskRoute: typeof DeskRoute
+  GuitarRoute: typeof GuitarRoute
   HelpRoute: typeof HelpRoute
   HowItWorksRoute: typeof HowItWorksRoute
   OrdersRoute: typeof OrdersRoute
@@ -742,6 +755,13 @@ declare module '@tanstack/react-router' {
       path: '/desk'
       fullPath: '/desk'
       preLoaderRoute: typeof DeskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guitar': {
+      id: '/guitar'
+      path: '/guitar'
+      fullPath: '/guitar'
+      preLoaderRoute: typeof GuitarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/help': {
@@ -1063,6 +1083,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   CheckoutRoute: CheckoutRoute,
   DeskRoute: DeskRoute,
+  GuitarRoute: GuitarRoute,
   HelpRoute: HelpRoute,
   HowItWorksRoute: HowItWorksRoute,
   OrdersRoute: OrdersRoute,

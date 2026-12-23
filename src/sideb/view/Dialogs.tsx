@@ -19,7 +19,7 @@ import { keyText } from "./acts";
 import { Raga } from "./Raga";
 import { Lib } from "./Lib";
 import { Groups } from "./Sound";
-import { Btn, CMD, Check, FileButton, MIDI_FILES, PIECE_FILES, SOUND_FILES, Seg, Sheet, saveFile, usePhone } from "./ui";
+import { Btn, CMD, Check, FileButton, Icon, MIDI_FILES, PIECE_FILES, SOUND_FILES, Seg, Sheet, saveFile, usePhone } from "./ui";
 import { k, w } from "@/content/say";
 
 /* Things that need a decision open on their own, over everything else, and close when it is made. */
@@ -146,6 +146,7 @@ function PieceSheet({ open, close }: { open: (p: Panel | null) => void; close: (
   const s = useStudio(), phone = usePhone(), { keep, text, said } = useKeep();
   return (
     <Sheet title={w("This piece")} close={close}>
+      {phone && <a className="sh-big" href="/guitar"><span>{w("Play your guitar through amps and pedals")}</span><Icon name="play" /></a>}
       {phone && <label className="sh-name"><span>{w("Name")}</span><input value={s.piece.name} maxLength={40} spellCheck={false} onChange={(e) => studio.setName(e.target.value)} /></label>}
       <div className="sh-facts">
         <div><span>{w("Tempo")}</span><button type="button" className="sh-tap" data-tip={w("Press along with the beat")} onClick={() => studio.tap()}>{w("Tap")}</button><Tempo /></div>

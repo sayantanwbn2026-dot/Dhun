@@ -12,6 +12,7 @@ const AREAS: [name: string, tip: string, fits: RegExp][] = [
   ["Order page", "What buyers see after paying.", /^shop\/Order|^routes\/order|^shop\/money/],
   ["Emails", "Sent to buyers about their order.", /^server\/mail/],
   ["Sign in and account", "Signing in, and the visitor's own page.", /^account\/|^routes\/(sign-in|account|welcome)/],
+  ["Guitar", "The guitar processor beside Side B.", /^rig\/|^routes\/guitar/],
   ["Side B", "The music maker.", /^sideb\/|^routes\/side-b/],
   ["Menus and small labels", "Buttons and labels used around the site.", /./],
 ];

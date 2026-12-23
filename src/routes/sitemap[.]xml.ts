@@ -8,6 +8,7 @@ export const Route = createFileRoute("/sitemap.xml")({
     await (await import("@/server/content.server")).fresh();
     const { siteUrl } = await import("@/server/env.server"), at = siteUrl(request);
     const names = [...Object.keys(content.pages), ...Object.keys(content.cards)].filter((n, i, all) => all.indexOf(n) === i && (content.pages[n] ?? content.cards[n]).find);
+    if (!names.includes("guitar")) names.push("guitar");
     const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
     return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${names.map((n) => `<url><loc>${esc(at + pathOf(n))}</loc></url>`).join("\n")}\n</urlset>\n`, { headers: { "content-type": "application/xml; charset=utf-8", ...KEEP } });
   } } },

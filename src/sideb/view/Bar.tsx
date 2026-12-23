@@ -11,6 +11,7 @@ import { LONGEST, encode } from "../recipe";
 import type { Cmd } from "../keys";
 import { seen, store, studio, useStudio, type Hand } from "../studio";
 import { keyFor, menus } from "./acts";
+import { Switch } from "./Switch";
 import { Btn, CMD, Icon, Menu, PIECE_FILES, Pick, under, useFrame, usePhone, type IconName } from "./ui";
 import { k, w } from "@/content/say";
 
@@ -59,6 +60,7 @@ export function Head({ open }: { open: (p: Panel) => void }) {
     <header className="st-head">
       <div className="st-left">
         <Link className="bar-logo" to="/" search={(prev) => prev} aria-label={w("{brand}, front page", { brand: CONFIG.brand })}><Name /></Link>
+        <Switch here="studio" />
         <div className="mb" role="menubar" aria-label={w("Menus")} ref={bar} onKeyDown={(e) => { const at = [...bar.current!.children].indexOf(document.activeElement!), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d && at >= 0) { e.preventDefault(); e.stopPropagation(); (bar.current!.children[(at + d + list.length) % list.length] as HTMLElement).focus(); } if (e.key === "ArrowDown" && at >= 0) { e.preventDefault(); e.stopPropagation(); show(at); } }}>
           {list.map((m, i) => <button key={m.id} type="button" role="menuitem" aria-haspopup="menu" aria-expanded={menu?.i === i} data-menu={m.id} tabIndex={i ? -1 : 0} onPointerDown={(e) => { if (e.button) return; e.preventDefault(); if (menu?.i === i) setMenu(null); else show(i); }} onClick={(e) => { if (!e.detail) show(i); }} onPointerEnter={() => { if (menu && menu.i !== i) show(i); }}>{m.name}</button>)}
         </div>
