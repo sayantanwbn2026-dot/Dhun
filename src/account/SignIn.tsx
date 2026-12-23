@@ -31,8 +31,8 @@ function Split({ corner, children }: { corner: ReactNode; children: ReactNode })
           <p className="si-line">{w("Your orders and your beats, *kept in* one place.").split("*").map((t, i) => (i % 2 ? <span key={i}>{t}</span> : t))}</p>
         </div>
         <div className="si-more">
-          <div><h2>{w("Only buying?")}</h2><p>{w("You don't need an account.")} <a className="link" href="/#plans">{w("See the plans")}</a></p></div>
-          <div><h2>{w("Questions?")}</h2><p>{w("How it works, refunds and more.")} <a className="link" href="/#questions">{w("Read the answers")}</a></p></div>
+          <div><h2>{w("Only buying?")}</h2><p>{w("You don't need an account.")} <a className="link" href="/plans">{w("See the plans")}</a></p></div>
+          <div><h2>{w("Questions?")}</h2><p>{w("How it works, refunds and more.")} <a className="link" href="/questions">{w("Read the answers")}</a></p></div>
         </div>
       </aside>
     </div>

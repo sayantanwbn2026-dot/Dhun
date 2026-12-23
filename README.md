@@ -10,7 +10,10 @@ A shop for 1, 3 and 12 months of Spotify Premium at India's price. "Dhun" is a w
 | `/order/ID?t=KEY` | A buyer's order: status, code, refund request |
 | `/sign-in`, `/account` | An account with orders, saved music and settings. Buying never needs one |
 | `/side-b` | The music maker: layers, instruments, your own songs, and WAV, M4A or MIDI to keep |
-| `/privacy` | What is kept and why |
+| `/plans`, `/how-it-works`, `/refunds`, `/questions` | One page for each link in the menu |
+| `/orders` | A lost order link, sent again to the buyer's own address |
+| `/help` | Ways to get help, and a form that writes to the desk |
+| `/about`, `/terms`, `/privacy` | Who runs the shop, the rules, and what is kept and why |
 | `/admin` | For the owner: change anything on the site |
 | `/desk` | For staff: waiting orders, deliver, refund |
 

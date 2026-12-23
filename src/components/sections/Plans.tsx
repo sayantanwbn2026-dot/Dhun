@@ -1,5 +1,6 @@
 import { CONFIG, PLAN_IDS } from "@/config";
 import { Go } from "@/content/Go";
+import { useHeading } from "@/content/look";
 import { useSay, w } from "@/content/say";
 import type { Values } from "@/content/types";
 import { BuyLink } from "@/components/ui/BuyButton";
@@ -11,11 +12,12 @@ import { useShop } from "@/lib/shop";
 
 /** Three terms side by side, each with its own button. Nothing to work out first. */
 export function Plans({ v }: { v: Values }) {
+  const H = useHeading();
   const { region, setRegion } = useShop(), say = useSay();
   return (
     <Frame label={w("Plans and pricing")} rules="" className="plans">
       <div className="cols plans-top">
-        <h2 className="head abc">{say(v.title)}</h2>
+        <H className="head abc">{say(v.title)}</H>
         {v.compare && <div className="d plans-pick">
           <span id="country" className="quiet">{say(v.pick)}</span>
           <CountryPick className="select" labelledBy="country" value={region.code} onChange={setRegion} />

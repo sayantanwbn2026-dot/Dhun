@@ -31,7 +31,7 @@
 .head[data-size="small"] { font-size: calc(var(--t-head) * 0.78); }
 .gb-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s6); margin-top: var(--s8) !important; }
 .gb-btns .btn { padding-inline: var(--s6); min-width: 11rem; } .gb-btns .link { line-height: 2.75rem; }
-.gb-rich > * { margin: 0; } .gb-rich > * + * { margin-top: 1em; } .gb-rich > .title { margin-top: 1.6em; } .gb-rich > .title:first-child { margin-top: 0; }
+.gb-rich > * { margin: 0; } .gb :is(.gb-rich, .lead) > * + * { margin-top: 1em; } .gb-rich > .title { margin-top: 1.6em; } .gb-rich > .title:first-child { margin-top: 0; }
 .gb-rich { max-width: 40rem; color: var(--muted); line-height: 1.55; } .gb-rich :is(strong, .title) { color: var(--paper); font-weight: 500; } .gb-rich[data-size="large"] { font-size: var(--t-lead); line-height: 1.45; letter-spacing: -0.015em; max-width: 44rem; }
 .gb-rich :is(ul, ol), .doc :is(ul, ol), .lead :is(ul, ol) { padding: 0; list-style: none; counter-reset: n; } .gb-rich li, .doc li, .lead li { position: relative; padding: 0.3em 0 0.3em 1.6em; counter-increment: n; }
 .gb-rich li::before, .doc li::before, .lead li::before { content: ""; position: absolute; left: 0; top: 0.95em; width: 7px; height: 7px; background: var(--signal); } :is(.gb-rich, .doc, .lead) ol > li::before { content: counter(n) "."; top: 0.3em; width: auto; height: auto; background: none; color: var(--paper); }
@@ -75,6 +75,16 @@
 .gb-line blockquote { margin: 0; padding-inline: var(--margin); display: grid; gap: var(--s6); } .gb-line .head { max-width: 17em; font-size: calc(var(--t-head) * 1.2); } .gb-line.is-middle blockquote { justify-items: center; text-align: center; }
 .gb-action-in { padding-inline: var(--margin); display: grid; gap: var(--s6); justify-items: start; } .gb-action-in .head { max-width: 16em; } .gb-action-in .gb-btns { margin-top: var(--s2) !important; } .gb-action.is-middle .gb-action-in { justify-items: center; text-align: center; } .gb-action.is-middle .gb-btns { justify-content: center; }
 .gb-gap { height: var(--block); display: grid; align-items: center; } .gb-gap[data-size="medium"] { height: var(--section); } .gb-gap[data-size="large"] { height: calc(2 * var(--section)); } .gb-gap i { height: 1px; background: var(--rule); }
+
+/* ---------- forms: find an order, write to us ---------- */
+.gb-form-say { display: grid; align-content: start; gap: var(--s6); } .gb-form-say .lead { max-width: 24em; }
+.gb-fields { display: grid; gap: var(--s3); max-width: 36rem; } .gb-fields .co-field { margin: 0; } .gb-fields .co-area { height: 10rem; } .gb-fields .btn { min-height: 3.5rem; } .gb-fields .co-err:empty { display: none; } .gb-fields .quiet { padding-top: var(--s2); }
+.gb-topics { min-width: 0; margin: 0 0 var(--s2); padding: 0; border: 0; } .gb-topics legend { padding: 0 0 var(--s3); color: var(--muted); } .gb-topics > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gb-topics label { position: relative; display: grid; place-items: center; min-height: 3rem; margin: 0 0 -1px -1px; padding: var(--s2) var(--s3); border: 1px solid var(--rule); text-align: center; line-height: 1.2; cursor: pointer; } .gb-topics label:first-child { margin-left: 0; }
+.gb-topics input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .gb-topics label:hover { color: var(--signal); } .gb-topics label:has(:checked) { z-index: 1; border-color: var(--signal); background: var(--signal); color: var(--ink); } .gb-topics label:has(:focus-visible) { z-index: 2; outline: 2px solid var(--signal); outline-offset: 3px; }
+.gb-sent { display: grid; justify-items: start; gap: var(--s4); max-width: 36rem; } .gb-sent .btn { padding-inline: var(--s6); }
+/* Under the menu a page starts sooner than one section starts after another. */
+.bar + main > .bk[data-top]:not([data-above]) > :not(.gb-cover, .doc, .is-full) { padding-top: var(--block); }
 
 /* ---------- the order box, with the owner's own pictures or switched round ---------- */
 .cover-pic { display: block; width: 100%; height: 100%; object-fit: cover; }

@@ -7,7 +7,8 @@ import { change, useAdmin } from "./state";
 
 /** Where on the site the words are, by the folder they are written in. The first that fits wins. */
 const AREAS: [name: string, tip: string, fits: RegExp][] = [
-  ["Checkout", "Buying a plan, step by step.", /^shop\/(?!Order|money)/],
+  ["Checkout", "Buying a plan, step by step.", /^shop\/(?!Order|money|Forms)/],
+  ["Help and find an order", "The two forms on those pages.", /^shop\/Forms/],
   ["Order page", "What buyers see after paying.", /^shop\/Order|^routes\/order|^shop\/money/],
   ["Emails", "Sent to buyers about their order.", /^server\/mail/],
   ["Sign in and account", "Signing in, and the visitor's own page.", /^account\/|^routes\/(sign-in|account|welcome)/],

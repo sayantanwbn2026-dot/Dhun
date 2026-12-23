@@ -6,6 +6,7 @@ import { planOf } from "@/shop/money";
 import type { deskList } from "@/server/orders.server";
 import type { five } from "@/server/measure.server";
 import type { Person } from "@/routes/api/desk/people";
+import type { Message } from "@/server/messages.server";
 import { countryOf } from "@/lib/countries";
 
 export const Route = createFileRoute("/desk")({
@@ -15,14 +16,14 @@ export const Route = createFileRoute("/desk")({
 type Data = { who: string; owner: boolean; method: string | null; orders: Awaited<ReturnType<typeof deskList>>; five: Awaited<ReturnType<typeof five>> };
 
 function Desk() {
-  const [data, setData] = useState<Data | null>(null), [state, setState] = useState<"look" | "login" | "sent" | "enter" | "in">("look"), [find, setFind] = useState(""), [said, setSaid] = useState(""), [tab, setTab] = useState<"orders" | "people">("orders");
+  const [data, setData] = useState<Data | null>(null), [state, setState] = useState<"look" | "login" | "sent" | "enter" | "in">("look"), [find, setFind] = useState(""), [said, setSaid] = useState(""), [tab, setTab] = useState<"orders" | "messages" | "people">("orders");
   const load = useCallback(async (term: string) => {
     const r = await fetch(`/api/desk?find=${encodeURIComponent(term)}`).catch(() => null);
     if (!r) return setSaid("We couldn't reach the shop. Try again.");
     if (r.status === 401) return setState((s) => (s === "enter" || s === "sent" ? s : "login"));
     setData(await r.json()); setState("in");
   }, []);
-  useEffect(() => { if (location.hash.startsWith("#enter=")) setState("enter"); else void load(""); }, [load]);
+  useEffect(() => { if (location.hash === "#messages") setTab("messages"); if (location.hash.startsWith("#enter=")) setState("enter"); else void load(""); }, [load]);
   useEffect(() => { if (state !== "in") return; const id = setInterval(() => { if (!document.hidden && !(document.activeElement instanceof HTMLInputElement && document.activeElement.value)) void load(find); }, 20_000); return () => clearInterval(id); }, [state, find, load]);
 
   const login = async (body: object, next: "sent" | "in") => {
@@ -43,8 +44,12 @@ function Desk() {
   return (
     <main className="desk">
       <header><h1 className="title">{SHOP.brand} desk</h1><p className="quiet">{data.who}</p></header>
-      {data.owner && <nav className="desk-tabs" aria-label="Desk"><button type="button" aria-pressed={tab === "orders"} onClick={() => setTab("orders")}>Orders</button><button type="button" aria-pressed={tab === "people"} onClick={() => setTab("people")}>Customers</button></nav>}
-      {data.owner && tab === "people" ? <People /> : <>
+      <nav className="desk-tabs" aria-label="Desk">
+        <button type="button" aria-pressed={tab === "orders"} onClick={() => setTab("orders")}>Orders</button>
+        <button type="button" aria-pressed={tab === "messages"} onClick={() => setTab("messages")}>Messages</button>
+        {data.owner && <button type="button" aria-pressed={tab === "people"} onClick={() => setTab("people")}>Customers</button>}
+      </nav>
+      {data.owner && tab === "people" ? <People /> : tab === "messages" ? <Messages open={(id) => { setFind(id); setTab("orders"); void load(id); }} /> : <>
       <dl className="desk-five" aria-label="Last 30 days">
         <div><dt>Opened checkout</dt><dd>{f.opened}</dd></div><div><dt>Of those, paid</dt><dd>{share(f.paid, f.opened)}</dd></div>
         <div><dt>Typical time to pay</dt><dd>{f.seconds === null ? "None yet" : `${f.seconds} s`}</dd></div><div><dt>Paid by wallet</dt><dd>{share(f.wallet, f.paid)}</dd></div>
@@ -88,14 +93,57 @@ function People() {
     </>
   );
 }
+/** What people wrote on the Help page. An answer goes to them by email. */
+function Messages({ open }: { open: (order: string) => void }) {
+  const [list, setList] = useState<Message[] | null>(null), [said, setSaid] = useState(""), [find, setFind] = useState("");
+  const load = useCallback(async (term: string) => {
+    const r = await fetch(`/api/desk/messages?find=${encodeURIComponent(term)}`).catch(() => null);
+    if (r?.ok) { setList((await r.json()).messages); setSaid(""); } else setSaid("The messages didn't load. Try again.");
+  }, []);
+  useEffect(() => { void load(""); }, [load]);
+  return (
+    <>
+      <form className="desk-acts" onSubmit={(e) => { e.preventDefault(); void load(find); }}>
+        <div className="co-field"><label htmlFor="from">Email or order number</label><input id="from" value={find} onChange={(e) => setFind(e.target.value)} /></div><button className="btn btn-line">Find</button></form>
+      <h2 className="title" style={{ padding: "2rem 0 1rem" }}>{find ? "Found" : "Waiting"}: {list?.length ?? 0}</h2>
+      <p className="co-err" role="alert">{said}</p>
+      {list && !list.length && <p className="quiet">{find ? "Nobody has written from that address or about that order." : "Nobody is waiting for an answer."}</p>}
+      {list?.map((m) => <Letter key={m.id} m={m} open={open} done={() => load(find)} />)}
+    </>
+  );
+}
+function Letter({ m, open, done }: { m: Message; open: (order: string) => void; done: () => Promise<void> }) {
+  const [said, setSaid] = useState(""), [busy, setBusy] = useState(false);
+  const act = async (text: string) => {
+    if (busy) return;
+    setBusy(true); setSaid("");
+    const r = await send("/api/desk/messages", { id: m.id, text }).catch(() => null);
+    setBusy(false);
+    if (r?.status === 200) await done(); else setSaid(r?.body?.error ?? "We couldn't reach the shop. Try again.");
+  };
+  return (
+    <article className="desk-order">
+      <div className="desk-top"><b>{m.topic || "Message"}</b><span>{m.email}</span><span>{new Date(m.at).toLocaleString("en", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span></div>
+      {m.order ? <p><button type="button" className="link" onClick={() => open(m.order!)}>Order {m.order}</button></p> : m.said && <p className="quiet">They wrote order number {m.said}. It isn't an order from this address.</p>}
+      <p className="desk-letter">{m.text}</p>
+      {m.done ? <p className="desk-log">{m.answer ? `Answered by ${m.by}: ${m.answer}` : `Closed by ${m.by}`}</p> : (
+        <form className="desk-write" onSubmit={(e) => { e.preventDefault(); const t = String(new FormData(e.currentTarget).get("text") ?? "").trim(); if (t) void act(t); else setSaid("Write the answer first."); }}>
+          <div className="co-field co-area"><label htmlFor={`a-${m.id}`}>Your answer</label><textarea id={`a-${m.id}`} name="text" maxLength={4000} /></div>
+          <div className="desk-more"><button className="btn" disabled={busy}>Send answer</button><button type="button" className="link" disabled={busy} onClick={() => void act("")}>Close without answering</button></div>
+        </form>
+      )}
+      <p className="co-err" role="alert">{said}</p>
+    </article>
+  );
+}
 function Order({ o, method, done }: { o: Data["orders"][number]; method: string | null; done: () => Promise<void> }) {
-  const [said, setSaid] = useState(""), [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
+  const [said, setSaid] = useState(""), [busy, setBusy] = useState(false), [sure, setSure] = useState<"" | "refund" | "part" | "no">("");
   const act = async (name: string, text = "") => {
     if (busy) return;
     setBusy(true); setSaid("");
     const r = await send("/api/desk", { id: o.id, act: name, text }).catch(() => null);
-    setBusy(false); setSure(false);
-    if (r?.status === 200) await done(); else setSaid(r?.body?.error ?? "We couldn't reach the shop. Check the order before you try again.");
+    setBusy(false);
+    if (r?.status === 200) { setSure(""); await done(); } else setSaid(r?.body?.error ?? "We couldn't reach the shop. Check the order before you try again.");
   };
   const left = o.promiseAt ? Math.round((new Date(o.promiseAt).getTime() - Date.now()) / 60_000) : null;
   const span = (m: number) => (Math.abs(m) >= 90 ? `${Math.round(Math.abs(m) / 60)} hours` : `${Math.abs(m)} minutes`);
@@ -116,8 +164,16 @@ function Order({ o, method, done }: { o: Data["orders"][number]; method: string 
       <div className="desk-more">
         {o.hold && o.status === "paid" && <button className="link" onClick={() => void act("release")}>Release from hold</button>}
         {paid && <button className="link" onClick={() => void act("resend")}>Resend email</button>}
-        {paid && o.status !== "refunded" && (sure ? <button className="link desk-late" disabled={busy} onClick={() => void act("refund")}>Yes, send {o.total} back</button> : <button className="link" onClick={() => setSure(true)}>Refund</button>)}
+        {paid && o.status !== "refunded" && o.part && (sure === "part" ? <button className="link desk-late" disabled={busy} onClick={() => void act("part")}>Yes, send {o.part} back</button> : <button className="link" onClick={() => setSure("part")}>Refund unused time, {o.part}</button>)}
+        {paid && o.status !== "refunded" && (sure === "refund" ? <button className="link desk-late" disabled={busy} onClick={() => void act("refund")}>Yes, send {o.total} back</button> : <button className="link" onClick={() => setSure("refund")}>{o.part ? "Refund everything" : "Refund"}</button>)}
+        {o.refund && sure !== "no" && <button className="link" onClick={() => setSure("no")}>Say no</button>}
       </div>
+      {o.refund && sure === "no" && (
+        <form className="desk-write" onSubmit={(e) => { e.preventDefault(); void act("decline", String(new FormData(e.currentTarget).get("text") ?? "").trim()); }}>
+          <div className="co-field co-area"><label htmlFor={`n-${o.id}`}>Why not? The buyer gets this by email</label><textarea id={`n-${o.id}`} name="text" maxLength={2000} /></div>
+          <div className="desk-more"><button className="btn" disabled={busy}>Send</button><button type="button" className="link" onClick={() => setSure("")}>Cancel</button></div>
+        </form>
+      )}
       <p className="co-err" role="alert">{said}</p>
       {o.log.length > 0 && <p className="desk-log">{o.log.map((l) => `${l.action}, ${l.who}, ${new Date(l.at).toLocaleString()}`).join(". ")}</p>}
     </article>

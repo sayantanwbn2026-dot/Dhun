@@ -1,5 +1,6 @@
 import { SHOP, type CurrencyCode, type PlanId } from "@/config";
 import { fill, planOf, price } from "@/shop/money";
+import { unusedPart } from "@/shop/unused";
 import { known as pricesKnown } from "./content.server";
 import { q, tx, type Q, type Row } from "./db.server";
 import { APART, hash, open, random, same, seal, sign, unseal } from "./env.server";
@@ -154,17 +155,18 @@ export async function work(paymentId?: string) {
     else if (e.type === "failed") await gotFailed(q, o, e.reason);
     else {
       if (!isPaid(o.status)) return void (await later("Waiting for the payment itself"));
-      if (e.type === "refunded") await gotRefund(q, o);
+      if (e.type === "refunded") await gotRefund(q, o, e.amount > 0 && e.amount < o.amount ? e.amount : o.amount);
       else if (o.status !== "refunded" && o.status !== "disputed") await move(q, o.id, "disputed", { hold_reason: "The buyer disputed this with their bank" });
     }
     await q("update events set processed_at = now(), order_id = $2, error = null where id = $1", [id, o.id]);
   }).catch((e) => console.error("[events]", e.message));
 }
-async function gotRefund(q: Q, o: Row) {
+/** `amount` is what went back: all of it, or the part for the time that wasn't used. */
+async function gotRefund(q: Q, o: Row, amount: number = o.amount) {
   if (o.status === "refunded") return;
   await move(q, o.id, "refunded", { refunded_at: new Date(), hold_reason: null });
-  const open = await q("update refunds set status = 'sent' where order_id = $1 and status = 'requested' returning id", [o.id]);
-  if (!open.length) await q("insert into refunds (order_id, amount, reason, status) values ($1,$2,'Sent by us','sent')", [o.id, o.amount]);
+  const open = await q("update refunds set status = 'sent', amount = $2 where order_id = $1 and status = 'requested' returning id", [o.id, amount]);
+  if (!open.length) await q("insert into refunds (order_id, amount, reason, status) values ($1,$2,'Sent by us','sent')", [o.id, amount]);
   await enqueue(q, "refunded", o.id, {}, `refunded:${o.id}`);
 }
 
@@ -198,7 +200,7 @@ export async function fresh(o: Row) {
   return (await q("select * from orders where id = $1", [o.id]))[0];
 }
 export async function view(o: Row) {
-  const [d] = await q("select * from deliveries where order_id = $1", [o.id]), [r] = await q("select status, reason from refunds where order_id = $1 order by id desc limit 1", [o.id]);
+  const [d] = await q("select * from deliveries where order_id = $1", [o.id]), [r] = await q("select status, reason, amount from refunds where order_id = $1 order by id desc limit 1", [o.id]);
   return {
     id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, months: o.months as number,
     total: price(o.amount, o.currency), email: o.email as string, label: o.pay_label as string | null, reason: o.fail_reason as string | null,
@@ -207,7 +209,7 @@ export async function view(o: Row) {
     needsAccount: SHOP.delivery.method === "manual" && isPaid(o.status) && !o.account_email && o.status !== "refunded",
     canFixEmail: isPaid(o.status) && !o.email_fixed && !!o.pay_label && !o.delivered_at,
     secret: o.status === "delivered" && d?.secret_encrypted ? unseal(d.secret_encrypted) : null, deliveredBy: d?.method ?? null,
-    refund: (r?.status ?? null) as "requested" | "sent" | "declined" | null, reminders: o.reminders as boolean,
+    refund: (r?.status ?? null) as "requested" | "sent" | "declined" | null, back: r?.status === "sent" ? price(r.amount, o.currency) : null, reminders: o.reminders as boolean,
   };
 }
 export type OrderView = Awaited<ReturnType<typeof view>>;
@@ -242,12 +244,19 @@ export async function ordersOf(userId: string, email: string) {
   return rows.map((o) => ({ id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, total: price(o.amount, o.currency), paidAt: o.paid_at as Date, startsAt: o.delivered_at as Date | null, endsAt: o.ends_at as Date | null, reminders: o.reminders as boolean, href: `/order/${o.public_id}?t=${tokenOf(o.public_id)}` }));
 }
 export type MyOrder = Awaited<ReturnType<typeof ordersOf>>[number];
+/** Emails someone the links to their paid orders. Nobody on the page learns whether there were any. */
+export async function sendLinks(email: string) {
+  const rows = await q("select public_id from orders where lower(email) = lower($1) and paid_at is not null order by id desc limit 10", [email]);
+  if (rows.length) await enqueue(q, "links", null, { to: email, orders: rows.map((o) => o.public_id) });
+}
 /** The shop keeps its record of the sale, without saying whose account it was. */
 export const unlink = (userId: string) => q("update orders set user_id = null where user_id = $1", [userId]);
 
 /* ---------- the desk ---------- */
 
-const log = (q: Q, who: string, action: string, id: number | null) => q("insert into desk_log (who, action, order_id) values ($1,$2,$3)", [who, action, id]);
+const unused = (o: Row) => (o.status === "delivered" && o.delivered_at && o.ends_at ? unusedPart(o.amount, +new Date(o.delivered_at), +new Date(o.ends_at), Date.now()) : null);
+
+export const log = (q: Q, who: string, action: string, id: number | null) => q("insert into desk_log (who, action, order_id) values ($1,$2,$3)", [who, action, id]);
 export const deskLog = (who: string, action: string) => log(q, who, action, null);
 
 export async function deskList(find: string) {
@@ -261,11 +270,12 @@ export async function deskList(find: string) {
   return rows.map((o) => ({
     id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, total: price(o.amount, o.currency), email: o.email as string, account: o.account_email as string | null, country: o.country as string | null,
     paidAt: o.paid_at as Date | null, promiseAt: o.promise_at as Date | null, hold: o.hold_reason as string | null,
+    part: ((n) => (n === null ? null : price(n, o.currency)))(unused(o)),
     refund: asks.find((a) => a.order_id === o.id) as { reason: string; note: string | null } | undefined,
     log: logs.filter((l) => l.order_id === o.id).slice(0, 6).map((l) => ({ who: l.who as string, action: l.action as string, at: l.at as Date })),
   }));
 }
-export async function deskAct(who: string, publicId: string, act: "deliver" | "refund" | "resend" | "release", text: string): Promise<string | null> {
+export async function deskAct(who: string, publicId: string, act: "deliver" | "refund" | "part" | "decline" | "resend" | "release", text: string): Promise<string | null> {
   const [o] = await q("select * from orders where public_id = $1", [publicId]);
   if (!o) return "No order has this number.";
   if (act === "deliver") {
@@ -281,10 +291,21 @@ export async function deskAct(who: string, publicId: string, act: "deliver" | "r
       await enqueue(q, "delivered", o.id, {}, `delivered:${o.id}`);
       await log(q, who, "Delivered", o.id);
     });
-  } else if (act === "refund") {
+  } else if (act === "refund" || act === "part") {
     if (!isPaid(o.status) || o.status === "refunded" || !o.provider_payment_id) return `An order that is ${o.status} can't be refunded here.`;
-    try { await pay.refund(o.provider_payment_id, o.amount, `refund-${o.public_id}`); } catch { return "The payment company didn't confirm the refund. Pressing again is safe."; }
-    await tx(async (q) => { const [n] = await q("select * from orders where id = $1 for update", [o.id]); await gotRefund(q, n); await log(q, who, "Refunded", o.id); });
+    const amount = act === "part" ? unused(o) : (o.amount as number);
+    if (amount === null) return "This order has no unused time to refund.";
+    try { await pay.refund(o.provider_payment_id, amount, `refund-${o.public_id}`); } catch { return "The payment company didn't confirm the refund. Pressing again is safe."; }
+    await tx(async (q) => { const [n] = await q("select * from orders where id = $1 for update", [o.id]); await gotRefund(q, n, amount); await log(q, who, `Refunded ${price(amount, o.currency)}`, o.id); });
+  } else if (act === "decline") {
+    if (!text) return "Say why first. The buyer gets your words by email.";
+    const done = await tx(async (q) => {
+      const [r] = await q("update refunds set status = 'declined' where order_id = $1 and status = 'requested' returning id", [o.id]);
+      if (!r) return false;
+      await enqueue(q, "refund_no", o.id, { text }, `refund_no:${r.id}`); await log(q, who, "Said no to a refund", o.id);
+      return true;
+    });
+    if (!done) return "Nobody is asking for a refund on this order.";
   } else if (act === "resend") {
     const kind = o.status === "delivered" ? "delivered" : o.status === "refunded" ? "refunded" : isPaid(o.status) ? "receipt" : null;
     if (!kind) return "There is no email to send yet.";

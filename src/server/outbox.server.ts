@@ -13,7 +13,7 @@ export async function drain() {
      where id in (select id from outbox where sent_at is null and next_try_at <= now() order by id limit 20 for update skip locked) returning *`);
   await Promise.all(rows.map(async (m) => {
     const payload = typeof m.payload === "string" ? JSON.parse(m.payload) : m.payload;
-    const o = m.order_id ? (await q("select * from orders where id = $1", [m.order_id]))[0] : null;
+    const o = m.order_id ? (await q("select o.*, (select amount from refunds where order_id = o.id and status = 'sent' order by id desc limit 1) as sent_back from orders o where id = $1", [m.order_id]))[0] : null;
     try {
       await deliver(m.id, payload.to ?? o?.email, compose(m.kind, o, payload));
       await q("update outbox set sent_at = now(), error = null where id = $1", [m.id]);

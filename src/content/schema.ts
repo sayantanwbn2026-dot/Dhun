@@ -125,7 +125,7 @@ export const KINDS: Record<string, Kind> = {
   steps: {
     name: "How it works", tip: "Steps that scroll past a picture made of dots.", group: "From the shop",
     fields: { title, steps: rows("Steps", "step", 8, { title: { t: "line", label: "Heading" }, text: { t: "area", label: "Text" }, art: { t: "pick", label: "Dot picture", of: [["months", "Number of months"], ["card", "Bank card"], ["letter", "Letter"], ["sound", "Sound bars"], ["tick", "Tick"], ["phone", "Phone"], ["clock", "Clock"], ["world", "Globe"]] } }) },
-    make: shopStart("home", "steps"),
+    make: shopStart("how-it-works", "steps"),
   },
   grooves: {
     name: "Price by country", tip: "The record with a groove for each country.", group: "From the shop",
@@ -135,17 +135,17 @@ export const KINDS: Record<string, Kind> = {
   refunds: {
     name: "Refund slider", tip: "Drag to any point in the plan and see what comes back.", group: "From the shop",
     fields: { title, text: { ...intro, t: "area" }, start: { t: "line", label: "Label: start" }, hint: { t: "line", label: "Label: what to do" }, stops: { t: "line", label: "Line under it", fill: ["when"] }, back: { t: "line", label: "Label: refund" }, left: { t: "line", label: "Line under the refund", fill: ["left", "all"] } },
-    make: shopStart("home", "refunds"),
+    make: shopStart("refunds", "refunds"),
   },
   compare: {
     name: "Comparison", tip: "Two ways side by side, line by line.", group: "From the shop",
     fields: { title, text: { ...intro, t: "area" }, them: { t: "line", label: "Left column" }, us: { t: "line", label: "Right column" }, rows: rows("Rows", "row", 16, { q: { t: "line", label: "About" }, them: { t: "area", label: "Left" }, us: { t: "area", label: "Right" } }, "q") },
-    make: shopStart("home", "compare"),
+    make: shopStart("about", "compare"),
   },
   questions: {
     name: "Questions", tip: "Questions that open to show the answer.", group: "From the shop",
     fields: { title, first: { t: "switch", label: "Start with the first one open" }, items: rows("Questions", "question", 40, { q: { t: "line", label: "Question" }, a: { t: "rich", label: "Answer", max: 4000 } }, "q") },
-    make: shopStart("home", "questions"),
+    make: shopStart("questions", "questions"),
   },
   buy: {
     name: "Order box", tip: "Choose a length, see the price, buy.", group: "From the shop", whole: true,
@@ -172,6 +172,19 @@ export const KINDS: Record<string, Kind> = {
     name: "Rules and terms", tip: "Headings on the left, plain text on the right. For policies.", group: "From the shop",
     fields: { title, parts: rows("Parts", "part", 40, { title: { t: "line", label: "Heading" }, text: { t: "rich", label: "Text" } }) },
     make: () => ({ title: "Terms", parts: [{ title: "First part", text: "Write here." }] }),
+  },
+  lookup: {
+    name: "Find an order", tip: "Buyers type their email and get the links to their orders again.", group: "From the shop",
+    fields: { title, text: { ...intro, t: "area" }, label: { t: "line", label: "Label: email" }, button: { t: "line", label: "Button", max: 60 }, done: { t: "area", label: "What it says after", tip: "The same whether or not there is an order, so nobody can find out who bought here.", fill: ["email"] }, account: { t: "line", label: "Line under it" } },
+    make: shopStart("orders", "lookup"),
+  },
+  contact: {
+    name: "Write to us", tip: "A form for messages. You read and answer them at /desk.", group: "From the shop",
+    fields: {
+      title, text: { ...intro, t: "area" }, about: { t: "line", label: "Question above the choices" }, topics: rows("Choices", "choice", 8, { text: { t: "line", label: "Words", max: 60 } }, "text"),
+      email: { t: "line", label: "Label: email" }, order: { t: "line", label: "Label: order number", tip: "Leave empty to hide it." }, message: { t: "line", label: "Label: message" }, button: { t: "line", label: "Button", max: 60 }, done: { t: "area", label: "What it says after", fill: ["email"] },
+    },
+    make: shopStart("help", "contact"),
   },
   studio: { name: "The music maker", tip: "Side B itself. It fills the page.", group: "From the shop", fields: {}, make: () => ({}), whole: true, built: true },
 };

@@ -153,4 +153,5 @@ html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel woul
 .desk-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s6); } .desk-top b { font-weight: 600; } .desk-late { color: var(--peach); }
 .desk-acts { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); } .desk-acts .co-field { margin: 0; } .desk-acts .btn { min-height: 58px; padding: 0 var(--s6); }
 .desk-more { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); } .desk-more .link { min-height: 44px; padding: 0; border: 0; background: none; } .desk-log { font-size: 0.875rem; color: var(--muted); }
+.desk-letter { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 44rem; } .desk-write { display: grid; gap: var(--s3); max-width: 44rem; } .desk-write .co-area { height: 8rem; } .desk-write .btn { min-height: 44px; padding: 0 var(--s6); }
 @media (max-width: 539px) { .desk-acts { grid-template-columns: 1fr; } }

@@ -167,9 +167,10 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
   const facts: [string, ReactNode][] = [
     [w("Delivery"), SHOP.delivery.promise && w("{delivery}, by email.", { delivery: SHOP.delivery.promise })],
     [w("If it stops early"), SHOP.earlyEndLine ?? w("Spotify can end plans used outside their country. If yours stops early, we refund the time you didn't get.")],
-    [w("Refunds"), (SHOP.refundLine || SHOP.links.refunds) && <>{SHOP.refundLine} {SHOP.links.refunds && <a className="link" href={SHOP.links.refunds}>{w("Refund policy")}</a>}</>],
+    [w("Refunds"), (SHOP.refundLine || SHOP.links.refunds) && <>{SHOP.refundLine} {SHOP.links.refunds && <a className="link" href={SHOP.links.refunds}>{w("How refunds work")}</a>}</>],
     [w("Your password"), w("We never ask for your Spotify password.")],
-    [w("Help"), SHOP.support.channel && <>{SHOP.support.href ? <a className="link" href={SHOP.support.href}>{SHOP.support.channel}</a> : SHOP.support.channel}{SHOP.support.replyTime && `, ${SHOP.support.replyTime}`}.</>],
+    [w("Help"), !SHOP.support.channel ? <a className="link" href="/help">{w("Write to us")}</a> : <>{SHOP.support.href ? <a className="link" href={SHOP.support.href}>{SHOP.support.channel}</a> : SHOP.support.channel}{SHOP.support.replyTime && `, ${SHOP.support.replyTime}`}.</>],
+    [w("Terms"), SHOP.links.terms && <a className="link" href={SHOP.links.terms}>{w("Read the terms")}</a>],
     [w("Who you're buying from"), w("{name}, an independent reseller. Not affiliated with Spotify.", { name: SHOP.legalName ?? SHOP.brand })],
   ];
 

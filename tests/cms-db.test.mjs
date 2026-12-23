@@ -4,6 +4,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { AUTH } from "./fake-supabase.mjs";
+import { schema } from "../scripts/schema.mjs";
+
+const { FIXED, cleanDoc, same, startOf } = await schema();
 
 test("content rules in the database", async (t) => {
   const db = new PGlite(), dir = new URL("../supabase/migrations/", import.meta.url);
@@ -29,6 +32,11 @@ test("content rules in the database", async (t) => {
   const all = async () => JSON.stringify((await db.query("select * from public.cms_live order by id")).rows);
   const later = (s) => new Date(Date.now() + s * 1000);
 
+  await t.test("the database holds what the site says now, page for page", async () => {
+    const rows = (await db.query("select id, body from public.cms_live")).rows;
+    for (const id of ["site", "shop", ...FIXED.map((n) => `page:${n}`)]) { const r = rows.find((x) => x.id === id); assert.ok(r, id); assert.ok(same(cleanDoc(id, r.body), startOf(id)), `${id} is behind. Run scripts/seed.mjs again (see its first lines)`); }
+  });
+
   await t.test("an account made on the website never becomes the editor", async () => {
     for (const [why, over] of Object.entries({
       "signed up with a code by email": { confirmation_sent_at: new Date() }, "confirmed later": { email_confirmed_at: later(60) }, "not confirmed": { email_confirmed_at: null },
@@ -48,7 +56,7 @@ test("content rules in the database", async (t) => {
 
   await t.test("everyone reads what is live, only the editor reads the rest", async () => {
     await save(owner, "shop", { brand: "Secret" });
-    for (const who of [null, buyer]) assert.equal((await as(who, "select id from public.cms_live")).length, 9);
+    for (const who of [null, buyer]) assert.equal((await as(who, "select id from public.cms_live")).length, 5 + FIXED.length);
     await refused(as(null, "select * from public.cms_drafts")); await refused(as(null, "select * from public.cms_history"));
     for (const who of [buyer, second]) for (const from of ["cms_drafts", "cms_history"]) assert.deepEqual(await as(who, `select * from public.${from}`), []);
     assert.equal((await as(owner, "select id from public.cms_drafts")).length, 1);
@@ -88,11 +96,11 @@ test("content rules in the database", async (t) => {
     assert.equal(kept.length, 40); assert.deepEqual(kept[0].body, { said: { n: "42" } }); assert.deepEqual(kept.at(-1).body, { said: { n: "3" } }); assert.deepEqual(was, { said: {} });
   });
 
-  await t.test("a new page can go and come back, the four main ones can't go", async () => {
+  await t.test("a new page can go and come back, the site's own can't go", async () => {
     await publish(owner, { "page:night-drive": await save(owner, "page:night-drive", { name: "Night Drive" }) }); assert.deepEqual(await live("page:night-drive"), { name: "Night Drive" });
     await as(owner, "select public.cms_remove('page:night-drive')"); assert.equal(await live("page:night-drive"), undefined);
     assert.deepEqual((await as(owner, "select body from public.cms_history where id = 'page:night-drive'")).map((r) => r.body), [{ name: "Night Drive" }]);
-    for (const doc of ["page:home", "page:premium", "page:side-b", "page:privacy", "shop", "design"]) await assert.rejects(as(owner, "select public.cms_remove($1)", [doc]), /cms_fixed/, doc);
+    for (const doc of [...FIXED.map((n) => `page:${n}`), "shop", "design"]) await assert.rejects(as(owner, "select public.cms_remove($1)", [doc]), /cms_fixed/, doc);
   });
 
   await t.test("odd names and oversized content are refused", async () => {

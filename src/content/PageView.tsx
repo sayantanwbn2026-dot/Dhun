@@ -15,13 +15,14 @@ import { SmoothScroll } from "@/components/ui/SmoothScroll";
 import { Buy } from "./blocks/Buy";
 import { Clauses } from "./blocks/Clauses";
 import { Action, Cards, Cover, Details, Facts, Gallery, Gap, Line, Numbered, Pages, Picture, Split, Text } from "./blocks/General";
+import { Contact, Lookup } from "@/shop/Forms";
 import { Looks } from "./look";
 import { w } from "./say";
 import { useContent } from "./store";
 import type { Block, PageDoc, Values } from "./types";
 
 const VIEWS: Record<string, ComponentType<{ v: Values }>> = {
-  plans: Plans, steps: Steps, grooves: Grooves, refunds: Refunds, compare: Crossfade, questions: Questions, term: Term, insert: Insert, clauses: Clauses,
+  plans: Plans, steps: Steps, grooves: Grooves, refunds: Refunds, compare: Crossfade, questions: Questions, term: Term, insert: Insert, clauses: Clauses, lookup: Lookup, contact: Contact,
   cover: Cover, text: Text, picture: Picture, split: Split, gallery: Gallery, cards: Cards, pages: Pages, facts: Facts, details: Details, line: Line, numbered: Numbered, action: Action, gap: Gap,
 };
 
@@ -40,7 +41,7 @@ export function PageView({ page: p }: { page: PageDoc }) {
       <a className="skip" href={plans ? "#plans" : buys ? "#order" : "#main"}>{plans ? w("Skip to plans and pricing") : buys ? w("Skip to the order") : w("Skip to the page")}</a>
       <SmoothScroll />
       {hero ? <Looks b={hero}><Hero v={hero.v} /></Looks> : p.bar && blocks[0]?.type !== "buy" && <SiteBar />}
-      <main id="main">{rest.map((b, i) => <Looks key={b.id} b={b}>{draw(b, i)}</Looks>)}</main>
+      <main id="main">{rest.map((b, i) => <Looks key={b.id} b={b} top={!i && !hero}>{draw(b, i)}</Looks>)}</main>
       {p.end && <End />}
       {p.buy && !buys && <NowPlaying />}
     </>

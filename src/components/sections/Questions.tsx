@@ -2,16 +2,18 @@ import { useId, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Frame } from "@/components/ui/Frame";
 import { Rich } from "@/content/rich";
+import { useHeading } from "@/content/look";
 import { useSay, w } from "@/content/say";
 import type { Values } from "@/content/types";
 
 export function Questions({ v }: { v: Values }) {
+  const H = useHeading();
   const [open, setOpen] = useState(v.first ? 0 : -1), say = useSay(), id = useId();
   const reduced = useReducedMotion();
   return (
     <Frame label={w("Questions")} rules="2" className="questions">
       <div className="cols">
-        <div className="ab questions-side"><h2 className="head">{say(v.title)}</h2></div>
+        <div className="ab questions-side"><H className="head">{say(v.title)}</H></div>
         <div className="cd">
           {v.items.map((it: { q: string; a: string }, i: number) => (
             <div key={i} className="track" data-open={open === i || undefined}>

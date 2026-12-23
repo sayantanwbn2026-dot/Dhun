@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 const DIGITS = "0123456789".split("");
@@ -30,10 +31,12 @@ export function Odometer({ value, className = "" }: { value: string; className?:
 
 /** Small values that swap by sliding up, used in the order ticket. */
 export function Swap({ children }: { children: string }) {
-  const reduced = useReducedMotion();
+  // The first value is simply there. It only slides when it changes.
+  const reduced = useReducedMotion(), changed = useRef(false);
+  useEffect(() => { changed.current = true; }, []);
   return (
     <span className="swap">
-      <motion.span key={children} initial={reduced ? false : { y: "100%" }} animate={{ y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
+      <motion.span key={children} initial={reduced || !changed.current ? false : { y: "100%" }} animate={{ y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
         {children}
       </motion.span>
     </span>

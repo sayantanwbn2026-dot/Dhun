@@ -17,21 +17,26 @@ export const COUNTRIES_START: CountriesDoc = structuredClone(COUNTRY_START);
 export const SITE_START: SiteDoc = {
   logo: "", icon: "", share: "",
   links: [
-    { label: "Plans and pricing", to: "/#plans", where: "menu" },
-    { label: "How it works", to: "/#how", where: "all" },
-    { label: "Refunds", to: "/#refunds", where: "all" },
-    { label: "Questions", to: "/#questions", where: "all" },
+    { label: "Plans and pricing", to: "/plans", where: "all" },
+    { label: "How it works", to: "/how-it-works", where: "all" },
     { label: "What you get", to: "/premium", where: "all" },
+    { label: "Refunds", to: "/refunds", where: "all" },
+    { label: "Questions", to: "/questions", where: "all" },
     { label: "Side B", to: "/side-b", where: "all" },
+    { label: "Find your order", to: "/orders", where: "menu" },
+    { label: "Help", to: "/help", where: "menu" },
   ],
   signin: true,
   foot: {
     line: "Dhun is Hindi for a tune. Keep yours playing for {monthly} a month.", button: "Get {plan}",
     one: [
-      { label: "Plans and pricing", to: "/#plans" }, { label: "How it works", to: "/#how" }, { label: "Refunds", to: "/#refunds" },
-      { label: "Questions", to: "/#questions" }, { label: "What you get", to: "/premium" },
+      { label: "Plans and pricing", to: "/plans" }, { label: "How it works", to: "/how-it-works" }, { label: "What you get", to: "/premium" },
+      { label: "Refunds", to: "/refunds" }, { label: "Questions", to: "/questions" }, { label: "Side B", to: "/side-b" },
     ],
-    two: [{ label: "Side B", to: "/side-b" }, { label: "Privacy", to: "/privacy" }],
+    two: [
+      { label: "Find your order", to: "/orders" }, { label: "Help", to: "/help" }, { label: "About", to: "/about" },
+      { label: "Terms", to: "/terms" }, { label: "Privacy", to: "/privacy" },
+    ],
     account: true, sounds: true, word: true,
     legal: "{brand} is an independent reseller. It is not affiliated with, endorsed by or sponsored by Spotify AB. Spotify is a trademark of Spotify AB. Other names belong to their owners.",
   },
@@ -47,6 +52,15 @@ export const WORDS_START: WordsDoc = { said: {} };
 
 const page = (p: Partial<PageDoc> & Pick<PageDoc, "name" | "title" | "text" | "blocks">): PageDoc => ({ kind: "page", image: "", find: true, card: { title: "", text: "", image: "", note: "" }, bar: true, end: true, buy: true, ...p });
 
+/** The same three plans on the front page and on their own page. /admin changes each on its own. */
+const PLANS: Values = {
+    title: "Pick how long", pick: "Compare with Spotify in", compare: true,
+    listTitle: "In every plan", list: ["Premium Standard for one account", "No ads, and downloads for offline", "One payment. It doesn't renew", "A refund for the rest if it stops early"].map((text) => ({ text })),
+    link: "See everything in it", to: "/premium", best: "yearly",
+    month: "Each month", home: "Spotify at home", save: "You save", button: "Get {plan}",
+    note: "We're not Spotify, and Spotify can end plans used outside their country. Home prices are Spotify's one-person plan in {country}, from its own website on {checked}, times the number of months. You're charged in US dollars.",
+};
+
 const home = page({
   name: "Front page",
   title: "{brand}: Spotify Premium from India, for less than you pay at home",
@@ -57,51 +71,20 @@ const home = page({
       line: "Spotify Premium at India's price, wherever you live.", small: "Independent reseller. Not affiliated with Spotify.",
       art: "record", picture: "", alt: "", glow: true, prices: true, button: "Get {plan}",
     }),
-    block("plans", "plans", {
-      title: "Pick how long", pick: "Compare with Spotify in", compare: true,
-      listTitle: "In every plan", list: ["Premium Standard for one account", "No ads, and downloads for offline", "One payment. It doesn't renew", "A refund for the rest if it stops early"].map((text) => ({ text })),
-      link: "See everything in it", to: "/premium", best: "yearly",
-      month: "Each month", home: "Spotify at home", save: "You save", button: "Get {plan}",
-      note: "We're not Spotify, and Spotify can end plans used outside their country. Home prices are Spotify's one-person plan in {country}, from its own website on {checked}, times the number of months. You're charged in US dollars.",
-    }, { anchor: "plans" }),
-    block("how", "steps", {
-      title: "From here to your headphones",
-      steps: [
-        { title: "Choose how long", text: "1, 3 or 12 months. The longer the term, the less each month costs.", art: "months" },
-        { title: "Pay once", text: "The full price is on screen before you pay. When your term ends it simply ends. It doesn't renew by itself.", art: "card" },
-        { title: "Check your email", text: "We send you the steps to switch Premium on.", art: "letter" },
-        { title: "Press play", text: "Music without ads, downloads for offline, and audio up to about 320 kbps.", art: "sound" },
-      ],
-    }, { anchor: "how" }),
+    block("plans", "plans", PLANS, { anchor: "plans" }),
     block("why", "grooves", {
       title: "Same Spotify. Your country sets the price.", text: "Each groove is a country. The closer the needle gets to the label, the less people there pay each month.",
       tour: ["DK", "GB", "DE", "US", "AU", "SG", "AE"].map((code) => ({ code })), yours: "your country", month: "a month", about: "about {usd} a month",
-      end: "We buy here, add our margin, and you still pay less than at home.", link: "See your price", to: "/#plans",
+      end: "We buy here, add our margin, and you still pay less than at home.", link: "See your price", to: "/plans",
     }, { anchor: "why" }),
-    block("refunds", "refunds", {
-      title: "If it stops early, the rest is yours.", text: "Buying across borders carries one real risk: Spotify can end the plan. So we carry it. You pay only for the time you got.",
-      start: "Start", hint: "Drag to when it stops", stops: "Your {plan_word} plan stops {when}.", back: "We send back", left: "{left} of {all} unused, out of {price}",
-    }, { anchor: "refunds" }),
-    block("shop", "compare", {
-      title: "A shop, not a marketplace", text: "Eldorado, G2G and PlayerAuctions connect you with sellers. That works for many things. Here is what changes when you buy from the shop itself.",
-      them: "Marketplace", us: "{brand}",
-      rows: [
-        { q: "Who sells it", them: "One of many independent sellers. You pick from a list.", us: "We do. One shop, and the same name on every order." },
-        { q: "The price", them: "Each seller sets their own, so it depends on the listing.", us: "One price per plan, the same for everyone." },
-        { q: "What's in it", them: "Whatever the listing says. Check it closely.", us: "Premium Standard from India: one account, no ads in music, offline downloads." },
-        { q: "If something breaks", them: "You open a dispute and the site reviews both sides.", us: "You tell us. We sold it, so we refund the unused time." },
-      ],
-    }),
-    block("questions", "questions", {
-      title: "Straight answers", first: true,
+    block("more", "cards", {
+      title: "Before you buy", text: "", columns: 3, ratio: "own", lined: true,
       items: [
-        { q: "Is this allowed by Spotify?", a: "No, not under its terms. Spotify says a plan is for the country you live in, and that plans can't be resold. It can end a plan bought this way. We're an independent reseller and we'd rather you know that before you pay. If it happens to you, we refund the time you didn't get." },
-        { q: "What exactly am I buying?", a: "Spotify's one-person plan from India, called Premium Standard there. You get music without ads, downloads for offline listening and audio up to about 320 kbps, on one account. It isn't Duo, Family or Platinum." },
-        { q: "Why does it cost less?", a: "Spotify sets a different price in each country. In India the plan is {india} a month, about {india_usd}. We buy at that level and add our margin. In most countries the total is still well under the local price." },
-        { q: "Will I be charged again?", a: "No. You pay once for 1, 3 or 12 months. When the term ends, it ends. To carry on, you buy another." },
-        { q: "Which currency do you charge in?", a: "US dollars. The amounts in your own currency are estimates using the exchange rate on {checked}, and your bank may use a slightly different one." },
-      ],
-    }, { anchor: "questions" }),
+        { title: "How it works", text: "Four steps from here to your headphones.", to: "/how-it-works" },
+        { title: "Refunds", text: "If it stops early, the rest of your money comes back.", to: "/refunds" },
+        { title: "Questions", text: "What Spotify allows, what you get, and why it costs less.", to: "/questions" },
+      ].map((c) => ({ picture: "", alt: "", label: "", ...c })),
+    }),
   ],
 });
 
@@ -135,7 +118,7 @@ const premium = page({
         { title: "A renewal", text: "When the time is up, it stops. Buy again only if you want to." },
         { title: "Spotify's approval", text: "Its terms say a plan is for the country you live in and can't be resold, so it can end the plan early." },
       ],
-      end: "If Spotify ends it early, we refund the time you didn't get.", link: "See how much", to: "/#refunds",
+      end: "If Spotify ends it early, we refund the time you didn't get.", link: "See how much", to: "/refunds",
     }),
   ],
 });
@@ -156,13 +139,202 @@ const privacy = page({
     parts: [
       { title: "When you buy", text: "Your email address, the plan, the price and the country your connection comes from. We need these to deliver the plan, answer you and send money back.\n\nIf your plan is switched on by hand, the email of your Spotify account. We never ask for your Spotify password.\n\nYour card number goes straight to the payment company. It never reaches us." },
       { title: "When you make an account", text: "With Google: your name and email address. We don't get your Google password, contacts or files.\n\nWith an email address: that address and a password. The password is stored scrambled, so nobody here can read it.\n\nYour country, city and phone number, which you type yourself. We use the phone number only when something about an order needs a call or a message.\n\nPieces you choose to save on Side B. Songs you open there stay on your device and are never sent to us." },
+      { title: "When you write to us", text: "Your email address, your message and the order number if you give one. We use them to answer you, and delete them a year after we've answered." },
       { title: "Who can see it", text: "You, and the people who run this shop. Only the shop's owner can see phone numbers.\n\nAccounts are stored with Supabase, in Mumbai, India. Google handles signing in if you choose it. A payment company handles paying.\n\nWe don't sell your details or show adverts." },
       { title: "Cookies", text: "Cookies that keep you signed in, and nothing else. There are no advertising or tracking cookies.\n\nWe count visits to checkout without cookies or anything that points to you." },
       { title: "How long, and how to remove it", text: "Your account stays until you delete it. You can do that under Settings on your account page, and it works at once. You can download a copy of everything first.\n\nWe keep records of paid orders after that. Orders that were never paid are removed after 30 days." },
-      { title: "Ask us", text: "{legal} runs this shop. Write to {support} to see, correct or remove what we hold about you." },
+      { title: "Ask us", text: "{legal} runs this shop. [Write to us](/help) to see, correct or remove what we hold about you." },
     ],
   })],
 });
 
-export const PAGES_START: Record<string, PageDoc> = { home, premium, "side-b": sideB, privacy };
+/* ---------- a page for every link in the menu ---------- */
+const plansPage = page({
+  name: "Plans and pricing",
+  title: "Plans and pricing | {brand}",
+  text: "Spotify Premium for 1, 3 or 12 months, next to what it costs in your country. One payment, no renewal.",
+  blocks: [
+    block("plans", "plans", structuredClone(PLANS), { anchor: "plans" }),
+    block("covers", "details", {
+      title: "What the price covers",
+      items: [
+        { label: "Payment", text: "One payment for the whole term. Nothing is charged when it ends." },
+        { label: "Currency", text: "US dollars. Your bank may turn it into your own currency at its own rate." },
+        { label: "Delivery", text: "By email, to the address you give at checkout." },
+        { label: "If it stops early", text: "We refund the time you didn't get. [See how much](/refunds)" },
+        { label: "What's in the plan", text: "The one-person plan from India. [See what you get](/premium)" },
+      ],
+    }),
+  ],
+});
+
+const how = page({
+  name: "How it works",
+  title: "How it works | {brand}",
+  text: "Choose how long, pay once, check your email, press play. What happens after you pay, step by step.",
+  blocks: [
+    block("how", "steps", {
+      title: "From here to your headphones",
+      steps: [
+        { title: "Choose how long", text: "1, 3 or 12 months. The longer the term, the less each month costs.", art: "months" },
+        { title: "Pay once", text: "The full price is on screen before you pay. When your term ends it simply ends. It doesn't renew by itself.", art: "card" },
+        { title: "Check your email", text: "We send you the steps to switch Premium on.", art: "letter" },
+        { title: "Press play", text: "Music without ads, downloads for offline, and audio up to about 320 kbps.", art: "sound" },
+      ],
+    }, { anchor: "how" }),
+    block("after", "details", {
+      title: "After you pay",
+      items: [
+        { label: "Your order page", text: "It shows where your order is and how to switch Premium on. The link is in your receipt. [Lost it?](/orders)" },
+        { label: "What we ask for", text: "An email address. Never your Spotify password." },
+        { label: "When it ends", text: "We email you a week before. It stops by itself, and you buy again only if you want to." },
+        { label: "If something is wrong", text: "Ask for your money back on the order page, or [write to us](/help)." },
+      ],
+    }),
+    block("next", "action", { title: "Three lengths, one price each.", text: "", buttons: [{ label: "See the plans", to: "/plans", style: "solid" }], align: "left" }),
+  ],
+});
+
+const refundsPage = page({
+  name: "Refunds",
+  title: "Refunds | {brand}",
+  text: "If your plan stops early, we refund the time you didn't get. See how much, and how to ask.",
+  blocks: [
+    block("refunds", "refunds", {
+      title: "If it stops early, the rest is yours.", text: "Buying across borders carries one real risk: Spotify can end the plan. So we carry it. You pay only for the time you got.",
+      start: "Start", hint: "Drag to when it stops", stops: "Your {plan_word} plan stops {when}.", back: "We send back", left: "{left} of {all} unused, out of {price}",
+    }, { anchor: "refunds" }),
+    block("policy", "clauses", {
+      title: "How refunds work",
+      parts: [
+        { title: "It stopped early", text: "If Spotify ends your plan before its last day, we send back the part you didn't get. A 12-month plan that stops after 5 months returns 7 months' worth." },
+        { title: "It never arrived", text: "If we can't deliver your plan, you get everything back." },
+        { title: "It doesn't work", text: "Tell us first. If we can't fix it, we refund the time you couldn't use." },
+        { title: "You changed your mind", text: "Before your plan is switched on, you get everything back. After that, ask, and a person will answer you.\n\nYou may have more rights where you live. Nothing here takes them away." },
+        { title: "How to ask", text: "1. Open your order page from the link in your receipt. [Lost the link?](/orders)\n2. Press Request a refund and say what went wrong.\n3. A person reads it and answers by email." },
+        { title: "How it comes back", text: "To the card or wallet you paid with. Your bank decides how quickly it shows." },
+      ],
+    }),
+    block("ask", "action", { title: "Want your money back?", text: "Open your order and ask from there.", buttons: [{ label: "Find your order", to: "/orders", style: "solid" }], align: "left" }),
+  ],
+});
+
+const questions = page({
+  name: "Questions",
+  title: "Questions and straight answers | {brand}",
+  text: "What Spotify allows, what you're buying, why it costs less, and what happens if something goes wrong.",
+  blocks: [
+    block("questions", "questions", {
+      title: "Straight answers", first: true,
+      items: [
+        { q: "Is this allowed by Spotify?", a: "No, not under its terms. Spotify says a plan is for the country you live in, and that plans can't be resold. It can end a plan bought this way. We're an independent reseller and we'd rather you know that before you pay. If it happens to you, we refund the time you didn't get." },
+        { q: "What exactly am I buying?", a: "Spotify's one-person plan from India, called Premium Standard there. You get music without ads, downloads for offline listening and audio up to about 320 kbps, on one account. It isn't Duo, Family or Platinum." },
+        { q: "Why does it cost less?", a: "Spotify sets a different price in each country. In India the plan is {india} a month, about {india_usd}. We buy at that level and add our margin. In most countries the total is still well under the local price." },
+        { q: "Will I be charged again?", a: "No. You pay once for 1, 3 or 12 months. When the term ends, it ends. To carry on, you buy another." },
+        { q: "Which currency do you charge in?", a: "US dollars. The amounts in your own currency are estimates using the exchange rate on {checked}, and your bank may use a slightly different one." },
+      ],
+    }, { anchor: "questions" }),
+    block("buying", "questions", {
+      title: "Buying", first: false,
+      items: [
+        { q: "Do I need an account here?", a: "No. An email address is enough. With an [account](/sign-in) you see all your orders in one place and can save what you make on Side B." },
+        { q: "Do you need my Spotify password?", a: "No, never. If someone asks for it in our name, it isn't us." },
+        { q: "Can I buy it for someone else?", a: "Yes. Pay with your own email address, then pass on the steps we send you. The plan works on one account." },
+        { q: "Can I buy more than one?", a: "Yes, one order at a time. Each is for one account." },
+      ],
+    }),
+    block("having", "questions", {
+      title: "Once you have it", first: false,
+      items: [
+        { q: "Where is my order?", a: "On your order page. The link is in your receipt. If you can't find that email, [we'll send the link again](/orders)." },
+        { q: "What happens when it ends?", a: "Your Spotify account stays, with your playlists and likes. It goes back to the free version, with ads. We email you a week before." },
+        { q: "Can I add more time before it ends?", a: "Yes. Open your order and press the button to get more. Your plan and email are already filled in." },
+        { q: "It stopped working. What now?", a: "Open your order and press Request a refund, or [write to us](/help). If Spotify ended it, we [refund the rest](/refunds)." },
+      ],
+    }),
+    block("ask", "action", { title: "Not answered here?", text: "", buttons: [{ label: "Write to us", to: "/help", style: "solid" }], align: "left" }),
+  ],
+});
+
+const orders = page({
+  name: "Find your order", buy: false,
+  title: "Find your order | {brand}",
+  text: "Lost the link to your order? Type the email address you paid with and we'll send it again.",
+  blocks: [block("lookup", "lookup", {
+    title: "Find your order", text: "Type the email address you used. We'll send you a link to each order.",
+    label: "Your email", button: "Send me the links",
+    done: "If {email} has an order with us, the links are on their way. Look in your spam folder too.",
+    account: "Have an account? [Your orders are there too](/account).",
+  })],
+});
+
+const help = page({
+  name: "Help", buy: false,
+  title: "Help | {brand}",
+  text: "Find your order, ask for a refund, or write to a person.",
+  blocks: [
+    block("quick", "cards", {
+      title: "How can we help?", text: "", columns: 3, ratio: "own", lined: true,
+      items: [
+        { title: "Find your order", text: "We'll send the link to your order page again.", to: "/orders" },
+        { title: "Get your money back", text: "When we refund, how much, and how to ask.", to: "/refunds" },
+        { title: "Read the answers", text: "The things people ask most.", to: "/questions" },
+      ].map((c) => ({ picture: "", alt: "", label: "", ...c })),
+    }),
+    block("write", "contact", {
+      title: "Write to us", text: "A person reads every message and answers by email.",
+      about: "What is it about?", topics: ["My order", "A refund", "Something else"].map((text) => ({ text })),
+      email: "Your email", order: "Order number, if you have one", message: "Your message", button: "Send",
+      done: "We have your message. The answer goes to {email}.",
+    }, { anchor: "write" }),
+  ],
+});
+
+const about = page({
+  name: "About",
+  title: "About {brand}",
+  text: "One small shop that sells one thing: Spotify Premium from India, for people who live elsewhere.",
+  blocks: [
+    block("who", "text", {
+      title: "One shop.\nOne thing to buy.", layout: "halves", size: "large",
+      text: "Spotify charges a different price in every country, and India's is one of the lowest. {brand} buys there and sells to people who live elsewhere.\n\nThat's the whole business. We're independent, we aren't Spotify, and we tell you what can go wrong before you pay.\n\nDhun is Hindi for a tune.", buttons: [],
+    }),
+    block("shop", "compare", {
+      title: "A shop, not a marketplace", text: "Eldorado, G2G and PlayerAuctions connect you with sellers. That works for many things. Here is what changes when you buy from the shop itself.",
+      them: "Marketplace", us: "{brand}",
+      rows: [
+        { q: "Who sells it", them: "One of many independent sellers. You pick from a list.", us: "We do. One shop, and the same name on every order." },
+        { q: "The price", them: "Each seller sets their own, so it depends on the listing.", us: "One price per plan, the same for everyone." },
+        { q: "What's in it", them: "Whatever the listing says. Check it closely.", us: "Premium Standard from India: one account, no ads in music, offline downloads." },
+        { q: "If something breaks", them: "You open a dispute and the site reviews both sides.", us: "You tell us. We sold it, so we refund the unused time." },
+      ],
+    }),
+    block("next", "action", { title: "See if it's worth it where you live.", text: "", buttons: [{ label: "Compare prices", to: "/plans", style: "solid" }], align: "left" }),
+  ],
+});
+
+const terms = page({
+  name: "Terms", buy: false,
+  title: "Terms | {brand}", text: "The rules for buying from {brand} and using Side B.",
+  blocks: [block("clauses", "clauses", {
+    title: "Terms",
+    parts: [
+      { title: "Who you buy from", text: "{legal} runs {brand}. We're an independent reseller. We aren't Spotify, and Spotify doesn't endorse us." },
+      { title: "What you buy", text: "Spotify's one-person plan from India for 1, 3 or 12 months, on one account. [What's in it](/premium)" },
+      { title: "What Spotify says", text: "Spotify's terms say a plan is for the country you live in, and that plans can't be resold. It can end a plan bought this way. If that happens, we refund the time you didn't get." },
+      { title: "Paying", text: "The price on screen when you pay is the whole price, in US dollars. You pay once. Nothing renews.\n\nThe payment company handles your card. We never see the number." },
+      { title: "Delivery", text: "We send your plan by email. You can follow it on your order page. Check that your email address is right, because that's where it goes." },
+      { title: "Refunds", text: "They're explained on the [refunds page](/refunds), which is part of these terms." },
+      { title: "Your side", text: "Use the plan on one account. Don't sell it on. Don't pay with a card that isn't yours." },
+      { title: "Side B", text: "What you make on Side B is yours. If you bring in a song, make sure you're allowed to use it. It stays on your device." },
+      { title: "Your rights", text: "You may have rights as a buyer where you live. Nothing here takes them away." },
+      { title: "Changes", text: "If these terms change, the ones shown when you paid still apply to that order." },
+      { title: "Ask us", text: "[Write to us](/help) if anything here isn't clear." },
+    ],
+  })],
+});
+
+export const PAGES_START: Record<string, PageDoc> = {
+  home, plans: plansPage, "how-it-works": how, premium, refunds: refundsPage, questions, "side-b": sideB, orders, help, about, terms, privacy,
+};
 export const FIXED = Object.keys(PAGES_START);

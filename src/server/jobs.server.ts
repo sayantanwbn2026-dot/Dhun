@@ -16,6 +16,8 @@ export async function sweep() {
     for (const o of await q("select id from orders where status = 'delivered' and reminders and ends_at between now() and now() + interval '7 days'")) await enqueue(q, "reminder", o.id, {}, `reminder:${o.id}`);
     if (!down()) for (const w of await q("delete from waiting returning email")) await enqueue(q, "open_again", null, { to: w.email });
     await q("delete from orders where status in ('pending','failed','expired') and hold_reason is null and created_at < now() - interval '30 days'");
+    await q("delete from messages where status = 'done' and done_at < now() - interval '365 days'");
+    await q("delete from outbox where order_id is null and sent_at < now() - interval '30 days'");
     await q("delete from limits where until < now()");
     await q("delete from measures where at < now() - interval '180 days'");
   });

@@ -4,6 +4,7 @@ import { Frame } from "@/components/ui/Frame";
 import { useActiveStep } from "@/components/ui/useActiveStep";
 import { INDIA, REGIONS, money, usd } from "@/lib/pricing";
 import { Go } from "@/content/Go";
+import { useHeading } from "@/content/look";
 import { useSay, w } from "@/content/say";
 import type { Values } from "@/content/types";
 import { useShop } from "@/lib/shop";
@@ -26,6 +27,7 @@ function Tight({ children }: { children: string }) {
 }
 
 export function Grooves({ v }: { v: Values }) {
+  const H = useHeading();
   const { region } = useShop(), say = useSay(), tour = v.tour.map((t: { code: string }) => t.code).join();
   const reduced = useReducedMotion();
   const stops = useMemo(
@@ -80,7 +82,7 @@ export function Grooves({ v }: { v: Values }) {
         </div>
         <div className="grooves-text">
           <div className="grooves-intro">
-            <h2 className="head">{say(v.title)}</h2>
+            <H className="head">{say(v.title)}</H>
             <p className="lead">{say(v.text)}</p>
           </div>
           <ol ref={listRef} className="stops">

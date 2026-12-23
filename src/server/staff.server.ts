@@ -3,17 +3,17 @@ import { q } from "./db.server";
 import { TEST, env, hash, same, sign, siteUrl } from "./env.server";
 import { enqueue } from "./outbox.server";
 
-const staff = () => (env("DESK_STAFF") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+export const staffList = () => (env("DESK_STAFF") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
 const pack = (kind: string, who: string, minutes: number) => { const body = Buffer.from(JSON.stringify([who, Date.now() + minutes * 60_000])).toString("base64url"); return `${body}.${sign(kind, body)}`; };
 function unpack(kind: string, t: string | null | undefined) {
   const [body, mac] = (t ?? "").split(".");
   if (!body || !mac || !same(mac, sign(kind, body))) return null;
   const [who, until] = JSON.parse(Buffer.from(body, "base64url").toString()) as [string, number];
   // Taking someone off the list locks them out at once.
-  return until > Date.now() && staff().includes(who) ? who : null;
+  return until > Date.now() && staffList().includes(who) ? who : null;
 }
 export async function sendLogin(who: string) {
-  if (staff().includes(who.toLowerCase())) await enqueue(q, "login", null, { to: who.toLowerCase(), href: `${siteUrl()}/desk#enter=${pack("desk-link", who.toLowerCase(), 15)}` });
+  if (staffList().includes(who.toLowerCase())) await enqueue(q, "login", null, { to: who.toLowerCase(), href: `${siteUrl()}/desk#enter=${pack("desk-link", who.toLowerCase(), 15)}` });
 }
 export async function enter(link: string) {
   const who = unpack("desk-link", link);

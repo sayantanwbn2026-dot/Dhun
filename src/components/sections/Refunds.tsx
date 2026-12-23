@@ -3,6 +3,7 @@ import type { PlanId } from "@/config";
 import { Frame } from "@/components/ui/Frame";
 import { Odometer } from "@/components/ui/Odometer";
 import { usd } from "@/lib/pricing";
+import { useHeading } from "@/content/look";
 import { k, useSay, w } from "@/content/say";
 import type { Values } from "@/content/types";
 import { useShop } from "@/lib/shop";
@@ -17,6 +18,7 @@ const UNITS: Record<PlanId, { n: number; after: string; one: string; all: string
 
 /** Refund policy you can try: drag to when it stops, see what comes back. */
 export function Refunds({ v }: { v: Values }) {
+  const H = useHeading();
   const { plan, quote } = useShop(), say = useSay();
   const { n, one, after, all } = UNITS[plan];
   const [at, setAt] = useState(0.42);
@@ -35,7 +37,7 @@ export function Refunds({ v }: { v: Values }) {
   return (
     <Frame label={w("Refunds")} rules="" dots className="refunds">
       <div className="cols refunds-top">
-        <h2 className="head ab">{say(v.title)}</h2>
+        <H className="head ab">{say(v.title)}</H>
         <p className="lead cd">{say(v.text)}</p>
       </div>
       <div className="tape-wrap">

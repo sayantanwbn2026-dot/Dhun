@@ -55,8 +55,8 @@ export const SHOP: Shop = {
   refundShort: null, // up to 24 characters, for phones
   refundLine: null, // one plain sentence, for desktop
   earlyEndLine: null, // what the buyer gets if Spotify ends the plan early
-  support: { channel: null, href: null, replyTime: null },
-  links: { terms: null, refunds: null, privacy: null },
+  support: { channel: null, href: null, replyTime: null }, // the Help page always works. These are for an address or a chat of your own
+  links: { terms: "/terms", refunds: "/refunds", privacy: "/privacy" },
 };
 
 /** Accounts. Both values are public by design: the database rules decide who sees what. */

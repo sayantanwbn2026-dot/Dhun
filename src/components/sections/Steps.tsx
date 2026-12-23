@@ -1,6 +1,7 @@
 import { useReducedMotion } from "framer-motion";
 import { Frame } from "@/components/ui/Frame";
 import { useActiveStep } from "@/components/ui/useActiveStep";
+import { useHeading } from "@/content/look";
 import { useSay, w } from "@/content/say";
 import type { Values } from "@/content/types";
 import { useShop } from "@/lib/shop";
@@ -8,6 +9,7 @@ import { DotScreen } from "./DotScreen";
 
 type Step = { title: string; text: string; art: string };
 export function Steps({ v }: { v: Values }) {
+  const H = useHeading();
   const { quote } = useShop(), say = useSay(), STEPS: Step[] = v.steps;
   const reduced = !!useReducedMotion();
   const [ref, active] = useActiveStep<HTMLOListElement>(56);
@@ -21,7 +23,7 @@ export function Steps({ v }: { v: Values }) {
           </div>
         </div>
         <div className="steps-text">
-          <h2 className="head">{say(v.title)}</h2>
+          <H className="head">{say(v.title)}</H>
           <ol ref={ref}>
             {STEPS.map((s, i) => (
               <li key={i} data-step data-on={i === active || undefined}>

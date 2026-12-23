@@ -7,7 +7,7 @@ import { deskAct, deskList } from "@/server/orders.server";
 import { withCookies } from "@/server/auth.server";
 import { staffOf } from "@/server/staff.server";
 
-const Shape = z.object({ id: z.string().max(20), act: z.enum(["deliver", "refund", "resend", "release"]), text: z.string().trim().max(2000).default("") });
+const Shape = z.object({ id: z.string().max(20), act: z.enum(["deliver", "refund", "part", "decline", "resend", "release"]), text: z.string().trim().max(2000).default("") });
 export const Route = createFileRoute("/api/desk/")({
   server: { handlers: {
     GET: ({ request }) => safely("desk", async () => {

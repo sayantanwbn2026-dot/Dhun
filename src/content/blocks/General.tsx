@@ -6,6 +6,7 @@ import { useShop } from "@/lib/shop";
 import { Go } from "../Go";
 import { Pic } from "../Pic";
 import { Rich, inline } from "../rich";
+import { useHeading } from "../look";
 import { useSay } from "../say";
 import { cardOf, content, pathOf } from "../store";
 import type { Values } from "../types";
@@ -32,7 +33,10 @@ function Buy({ plan, className, children }: { plan?: string; className: string; 
 }
 const lines = (t: string) => t.split("\n").map((l, i) => <Fragment key={i}>{i > 0 && <br />}{inline(l)}</Fragment>);
 const ratio = (r: string) => ({ "--ratio": r === "own" ? undefined : r.replace(":", " / ") }) as CSSProperties;
-const Head = ({ v, say }: { v: Values; say: Say }) => (v.title || v.text ? <div className="cols gb-top">{v.title && <h2 className="head ab">{lines(say(v.title))}</h2>}{v.text && <div className={v.title ? "cd lead" : "ab lead"}><Rich text={say(v.text)} /></div>}</div> : null);
+function Head({ v, say }: { v: Values; say: Say }) {
+  const H = useHeading();
+  return v.title || v.text ? <div className="cols gb-top">{v.title && <H className="head ab">{lines(say(v.title))}</H>}{v.text && <div className={v.title ? "cd lead" : "ab lead"}><Rich text={say(v.text)} /></div>}</div> : null;
+}
 
 export function Cover({ v }: { v: Values }) {
   const say = useSay();
@@ -51,11 +55,11 @@ export function Cover({ v }: { v: Values }) {
   );
 }
 export function Text({ v }: { v: Values }) {
-  const say = useSay(), body = <><div className="gb-rich" data-size={v.size}><Rich text={say(v.text)} /></div><Buttons list={v.buttons} say={say} /></>;
+  const H = useHeading(), say = useSay(), body = <><div className="gb-rich" data-size={v.size}><Rich text={say(v.text)} /></div><Buttons list={v.buttons} say={say} /></>;
   return (
     <Frame label={say(v.title) || "Text"} rules="" className={`gb gb-text is-${v.layout}`}>
-      {v.layout === "halves" ? <div className="cols">{v.title && <h2 className="head ab">{lines(say(v.title))}</h2>}<div className="cd">{body}</div></div>
-        : <div className="gb-one">{v.title && <h2 className="head">{lines(say(v.title))}</h2>}{body}</div>}
+      {v.layout === "halves" ? <div className="cols">{v.title && <H className="head ab">{lines(say(v.title))}</H>}<div className="cd">{body}</div></div>
+        : <div className="gb-one">{v.title && <H className="head">{lines(say(v.title))}</H>}{body}</div>}
     </Frame>
   );
 }
@@ -69,12 +73,12 @@ export function Picture({ v }: { v: Values }) {
   );
 }
 export function Split({ v }: { v: Values }) {
-  const say = useSay();
+  const H = useHeading(), say = useSay();
   return (
     <Frame label={say(v.title) || "Picture and text"} rules="" className="gb gb-split">
       <div className="gb-split-in" data-side={v.side} data-edge={v.edge || undefined} data-top={v.align === "top" || undefined}>
         <div className="gb-split-pic" style={ratio(v.ratio)} data-cut={v.ratio !== "own" || undefined}><Pic src={v.picture} alt={v.alt} sizes="(max-width: 767px) 100vw, 50vw" /></div>
-        <div className="gb-split-say">{v.title && <h2 className="head" data-size="small">{lines(say(v.title))}</h2>}<div className="gb-rich"><Rich text={say(v.text)} /></div><Buttons list={v.buttons} say={say} /></div>
+        <div className="gb-split-say">{v.title && <H className="head" data-size="small">{lines(say(v.title))}</H>}<div className="gb-rich"><Rich text={say(v.text)} /></div><Buttons list={v.buttons} say={say} /></div>
       </div>
     </Frame>
   );
@@ -125,10 +129,10 @@ export function Facts({ v }: { v: Values }) {
   );
 }
 export function Details({ v }: { v: Values }) {
-  const say = useSay();
+  const H = useHeading(), say = useSay();
   return (
     <Frame label={say(v.title) || "Details"} rules="" className="gb">
-      <div className="cols">{v.title && <h2 className="head ab" data-size="small">{lines(say(v.title))}</h2>}
+      <div className="cols">{v.title && <H className="head ab" data-size="small">{lines(say(v.title))}</H>}
         <dl className="cd gb-details">{v.items.map((d: { label: string; text: string }, i: number) => <div key={i}><dt>{say(d.label)}</dt><dd>{inline(say(d.text))}</dd></div>)}</dl></div>
     </Frame>
   );
@@ -138,19 +142,19 @@ export function Line({ v }: { v: Values }) {
   return <Frame label="Statement" rules="" className={`gb gb-line is-${v.align}`}><blockquote><p className="head">{lines(say(v.text))}</p>{v.by && <footer className="lead">{say(v.by)}</footer>}</blockquote></Frame>;
 }
 export function Numbered({ v }: { v: Values }) {
-  const say = useSay();
+  const H = useHeading(), say = useSay();
   return (
     <Frame label={say(v.title) || "Steps"} rules="" className="gb">
-      <div className="cols">{v.title && <h2 className="head ab">{lines(say(v.title))}</h2>}
+      <div className="cols">{v.title && <H className="head ab">{lines(say(v.title))}</H>}
         <ol className="cd gb-num" data-plain={!v.numbers || undefined}>{v.items.map((s: { title: string; text: string }, i: number) => <li key={i}>{v.numbers && <span aria-hidden="true">{i + 1}</span>}<div><h3 className="title">{say(s.title)}</h3>{s.text && <p>{inline(say(s.text))}</p>}</div></li>)}</ol></div>
     </Frame>
   );
 }
 export function Action({ v }: { v: Values }) {
-  const say = useSay();
+  const H = useHeading(), say = useSay();
   return (
     <Frame label={say(v.title) || "Next"} rules="" className={`gb gb-action is-${v.align}`}>
-      <div className="gb-action-in"><h2 className="head">{lines(say(v.title))}</h2>{v.text && <div className="lead"><Rich text={say(v.text)} /></div>}<Buttons list={v.buttons} say={say} /></div>
+      <div className="gb-action-in"><H className="head">{lines(say(v.title))}</H>{v.text && <div className="lead"><Rich text={say(v.text)} /></div>}<Buttons list={v.buttons} say={say} /></div>
     </Frame>
   );
 }

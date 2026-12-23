@@ -54,6 +54,7 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
       <h3 className="title" ref={head} tabIndex={-1}>{title}</h3>
       <p className="os-id">{w("Order")} <b>{order.id}</b>{o && <>, {planOf(o.plan).label}, {o.total}</>}</p>
       {st !== "failed" && st !== "expired" && <ol className="os-steps">{rows.map(([name, on, at, wait]) => <li key={name} data-on={on || undefined}><i aria-hidden="true" /><span>{name}<span className="sr-only">{on ? w(", done") : w(", not yet")}</span></span><span>{on ? time(at ?? null) : wait}</span></li>)}</ol>}
+      {back && o?.back && <p className="os-say">{w("We sent {total} back to the card or wallet you paid with. Your bank decides how quickly it shows.", { total: o.back })}</p>}
       {o?.held && <p className="os-say">{w("A person is looking at this order. We'll email you.")}</p>}
 
       {o?.needsAccount && (
@@ -74,7 +75,7 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
       {st === "delivered" && o?.deliveredBy === "manual" && <p className="os-say">{w("Premium is on. Close Spotify and open it again to see it.")}</p>}
       {o?.endsAt && !back && <p className="os-say">{w("Your plan ends on {date}.", { date: day(o.endsAt) })} {!SHOP.renews && w("It won't renew by itself.")}</p>}
 
-      {o?.paidAt && <p className="os-say">{TEST ? parts(w("This was a preview. Nothing was charged, and no email was sent to {email}."), { email: <b>{o.email}</b> }) : parts(w("Receipt sent to {email}. Your bank statement will say {name}."), { email: <b>{o.email}</b>, name: o.statement })} {o.canFixEmail && <button type="button" className="link" aria-expanded={open === "email"} onClick={() => { setSaid(""); setOpen(open === "email" ? null : "email"); }}>{w("Wrong address?")}</button>}</p>}
+      {o?.paidAt && <p className="os-say">{TEST ? parts(w("This was a preview. Nothing was charged, and no email was sent to {email}."), { email: <b>{o.email}</b> }) : parts(w("Receipt sent to {email}. Your bank statement will say {name}."), { email: <b>{o.email}</b>, name: o.statement })} {o.canFixEmail && !back && <button type="button" className="link" aria-expanded={open === "email"} onClick={() => { setSaid(""); setOpen(open === "email" ? null : "email"); }}>{w("Wrong address?")}</button>}</p>}
       {open === "email" && o?.canFixEmail && (
         <form className="os-form" onSubmit={form(async (f) => { const v = asEmail(f); if (v && (await post("email", { email: v, proof: String(f.get("proof") ?? "") }))) setOpen(null); })} noValidate>
           <div className="co-field"><label htmlFor="os-email">{w("Right email address")}</label><input id="os-email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} /></div>
@@ -89,11 +90,12 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
         {fresh && <a className="btn" href={orderHref(order)}>{w("Track order")}</a>}
         {!fresh && (st === "failed" || st === "expired") && <a className="btn" href={o ? `/checkout?plan=${o.plan}` : "/checkout"}>{w("Try again")}</a>}
         {!fresh && st === "delivered" && !SHOP.renews && <a className="btn btn-line" href={`/checkout?plan=${o!.plan}#renew=${order.id}.${order.token}`}>{w("Get {plan} more", { plan: planOf(o!.plan).label })}</a>}
-        {SHOP.support.href ? <a className="link" href={SHOP.support.href}>{w("Get help")}</a> : SHOP.support.channel && <span className="os-none">{w("Get help: {contact}", { contact: SHOP.support.channel })}</span>}
-        {!fresh && o?.paidAt && !back && !o.refund && <button type="button" className="link" aria-expanded={open === "refund"} onClick={() => setOpen(open === "refund" ? null : "refund")}>{w("Request a refund")}</button>}
+        <a className="link" href={SHOP.support.href ?? "/help"}>{w("Get help")}</a>
+        {!fresh && o?.paidAt && !back && (!o.refund || o.refund === "declined") && <button type="button" className="link" aria-expanded={open === "refund"} onClick={() => setOpen(open === "refund" ? null : "refund")}>{w("Request a refund")}</button>}
       </div>
       {o?.refund === "requested" && <p className="os-say">{w(SHOP.support.replyTime ? "We have your refund request. A person will reply {time}." : "We have your refund request. A person will reply.", { time: SHOP.support.replyTime ?? "" })}</p>}
-      {open === "refund" && o?.paidAt && !o.refund && !back && (
+      {o?.refund === "declined" && !open && <p className="os-say">{w("We answered your refund request by email.")}</p>}
+      {open === "refund" && o?.paidAt && (!o.refund || o.refund === "declined") && !back && (
         <form className="os-form" onSubmit={form(async (f) => { if (await post("refund", { reason: f.get("reason"), note: String(f.get("note") ?? "") })) setOpen(null); })}>
           <fieldset className="os-pick"><legend>{w("What went wrong?")}</legend>{REASONS.map((r, i) => <label key={r}><input type="radio" name="reason" value={r} defaultChecked={!i} />{w(r)}</label>)}</fieldset>
           <div className="co-field co-area"><label htmlFor="os-note">{w("Anything we should know")}</label><textarea id="os-note" name="note" rows={3} maxLength={1000} /></div>

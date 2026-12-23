@@ -4,6 +4,7 @@ export type ProviderEvent = {
   id: string;
   type: "succeeded" | "failed" | "refunded" | "disputed";
   paymentId: string;
+  /** For a refund: how much went back. */
   amount: number;
   currency: string;
   /** funds, bank_failed, bank_closed, expired, declined */

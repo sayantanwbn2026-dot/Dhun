@@ -23,6 +23,9 @@ const put = (q: Q, table: "orders" | "mock_payments", row: Row) => { const names
 /** This copy only has the orders that tabs bring along, and this one brought none. */
 export const none = (r: Request) => APART && !r.headers.has(BAG);
 
+/** The order in this tab's own bag, and no one else's. */
+export const brought = (r: Request): Row | null => { const b = carried(r); return b ? (JSON.parse(b.text) as { order: Row }).order : null; };
+
 /** Unpacks the order a tab brought, unless this copy already knows a later state of it. */
 export async function take(r: Request) {
   const bag = carried(r);

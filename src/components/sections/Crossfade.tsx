@@ -1,14 +1,16 @@
 import { Frame } from "@/components/ui/Frame";
+import { useHeading } from "@/content/look";
 import { useSay, w } from "@/content/say";
 import type { Values } from "@/content/types";
 
 /** The two ways to buy, side by side. */
 export function Crossfade({ v }: { v: Values }) {
+  const H = useHeading();
   const say = useSay();
   return (
     <Frame label={say(v.title)} rules="" className="fade">
       <div className="cols fade-top">
-        <h2 className="head ab">{say(v.title)}</h2>
+        <H className="head ab">{say(v.title)}</H>
         <p className="lead cd">{say(v.text)}</p>
       </div>
       <div className="fade-table ruled" role="table" aria-label={`${say(v.them)}, ${say(v.us)}`}>
