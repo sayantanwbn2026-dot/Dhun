@@ -1,0 +1,7 @@
+{
+  "name": "dhun-reel",
+  "private": true,
+  "type": "module",
+  "description": "A 20-second film for Dhun, drawn in code and cut to 100 BPM. See README.md.",
+  "dependencies": { "@napi-rs/canvas": "^0.1.80" }
+}

@@ -1,0 +1,80 @@
+{
+ "checked": "22 December 2026",
+ "rows": [
+  {
+   "code": "DK",
+   "name": "Denmark",
+   "usd": 18.47
+  },
+  {
+   "code": "CH",
+   "name": "Switzerland",
+   "usd": 18.41
+  },
+  {
+   "code": "GB",
+   "name": "United Kingdom",
+   "usd": 16.6
+  },
+  {
+   "code": "NL",
+   "name": "Netherlands",
+   "usd": 14.97
+  },
+  {
+   "code": "SE",
+   "name": "Sweden",
+   "usd": 14.18
+  },
+  {
+   "code": "DE",
+   "name": "Germany",
+   "usd": 13.9
+  },
+  {
+   "code": "US",
+   "name": "United States",
+   "usd": 12.99
+  },
+  {
+   "code": "AU",
+   "name": "Australia",
+   "usd": 10.37
+  },
+  {
+   "code": "CA",
+   "name": "Canada",
+   "usd": 9.72
+  },
+  {
+   "code": "JP",
+   "name": "Japan",
+   "usd": 6.68
+  },
+  {
+   "code": "IN",
+   "name": "India",
+   "usd": 1.5
+  }
+ ],
+ "month": 12.99,
+ "months": 12,
+ "home": 155.88,
+ "here": 24.99,
+ "saved": 130.89,
+ "percent": 84,
+ "plans": [
+  {
+   "label": "1 month",
+   "usd": 3.49
+  },
+  {
+   "label": "3 months",
+   "usd": 8.99
+  },
+  {
+   "label": "12 months",
+   "usd": 24.99
+  }
+ ]
+}
