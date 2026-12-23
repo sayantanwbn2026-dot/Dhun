@@ -82,11 +82,14 @@ export function run(id: Cmd, open: (p: Panel) => void): void {
 const picked = new Set<Cmd>(["copy", "cut", "duplicate", "remove", "split", "join", "mute", "loopPicked", "left", "right"]), again = new Set<Cmd>(["undo", "redo", "left", "right", "trackUp", "trackDown", "zoomIn", "zoomOut"]);
 const NOTES = new Set<Cmd>(["all", "copy", "cut", "paste", "duplicate", "remove", "quantize"]);
 /** What a key press means right here, or nothing. Someone who is typing, or playing, is left alone. */
+/** Whether the last move over the page was made with the Tab key. */
+export const walk = { on: false };
 export function press(e: KeyboardEvent, open: (p: Panel) => void) {
   const { s } = studio, on = document.activeElement as HTMLElement | null, id = meaning(e, s.keys); if (!id) return;
   if (hands(s) && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && TYPED.has(e.code)) return;
   // Someone who moves by keyboard presses the button they are on, and moves through lists and sliders with the arrows.
-  if ((e.code === "Space" || e.code === "Enter") && !e.ctrlKey && !e.metaKey && on?.matches("button:focus-visible, a:focus-visible, summary:focus-visible, [role=slider]:focus-visible")) return;
+  // Someone with a mouse pressed it a moment ago, and for them the space bar plays, as it does everywhere.
+  if ((e.code === "Space" || e.code === "Enter") && !e.ctrlKey && !e.metaKey && walk.on && on?.matches("button, a, summary, [role=slider]") && !(e.code === "Space" && on.matches(".blk"))) return;
   if (/^(Arrow|Home|Page)/.test(e.code) && on && on !== document.body && !on.matches(".blk, .tl-name")) { if (on.matches("input, [role=slider], [role=tab], [role=radio], [role=menuitem], [role=separator]") || on.closest(".gr-notes, .ln-area")) return; }
   if (e.repeat && !again.has(id)) { e.preventDefault(); return; }
   // In the piano roll these are about the notes. The keyboard goes back to it first, wherever it was.

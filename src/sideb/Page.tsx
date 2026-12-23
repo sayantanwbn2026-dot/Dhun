@@ -4,7 +4,7 @@ import { Foot, Head, Rail, Transport, type Panel } from "./view/Bar";
 import { Dialogs } from "./view/Dialogs";
 import { Dock, Drawer, Grip, Windows } from "./view/Desk";
 import { BlockActs, Editor } from "./view/Editor";
-import { press } from "./view/acts";
+import { press, walk } from "./view/acts";
 import { Tour } from "./view/Guide";
 import { Song } from "./view/Layers";
 import { Btn, PHONE, Tips, typing, usePhone } from "./view/ui";
@@ -75,6 +75,10 @@ function useKeys(open: (p: Panel) => void) {
       press(e, open);
     };
     const area = (e: Event) => { const el = e.target as Element, to = el.closest?.(".song") ? "song" : el.closest?.(".dock, .win") ? "pane" : null; if (to && to !== studio.s.area) studio.set({ area: to }); };
-    addEventListener("keydown", down); addEventListener("pointerdown", area, true); addEventListener("focusin", area); return () => { removeEventListener("keydown", down); removeEventListener("pointerdown", area, true); removeEventListener("focusin", area); };
+    const tab = (e: KeyboardEvent) => { if (e.key === "Tab") walk.on = true; }, point = () => { walk.on = false; };
+    // Some browsers press a button when the space bar comes up again, even if it already did something else.
+    const up = (e: KeyboardEvent) => { if (e.code === "Space" && !walk.on && !typing() && !document.querySelector("dialog[open], .pop") && (e.target as Element).matches?.("button, a")) e.preventDefault(); };
+    addEventListener("keydown", tab, true); addEventListener("pointerdown", point, true); addEventListener("keyup", up);
+    addEventListener("keydown", down); addEventListener("pointerdown", area, true); addEventListener("focusin", area); return () => { removeEventListener("keydown", tab, true); removeEventListener("pointerdown", point, true); removeEventListener("keyup", up); removeEventListener("keydown", down); removeEventListener("pointerdown", area, true); removeEventListener("focusin", area); };
   }, [open]);
 }
