@@ -26,6 +26,8 @@ export type Way = "keys" | "waves" | "strings";
 export type Strum = "once" | "beat" | "folk" | "off";
 /** What the water does with a finger. */
 export type Surf = { /** Ticks between notes while the finger stays down. Nothing means they follow the finger. */ every: number; side: "tone" | "loud" | "room" | "echo"; follow: boolean; keep: boolean; /** The chord on the strings: 1 to 7, 0 for whatever the other layers play, -1 for the whole scale. */ chord: number; strum: Strum };
+/** What the drawer beside the layers holds. */
+export type Shelf = "sounds" | "loops" | "fx" | "own";
 /** A layer, or the master. */
 export type Strip = number | null;
 export { store };
@@ -33,7 +35,7 @@ export type State = {
   piece: Piece; layer: number | null; part: number | null; /** Several blocks picked at once. */ many: number[]; open: boolean; tab: Tab; mix: Mix | null;
   status: Status; playing: boolean; rec: "off" | "count" | "on"; /** Sound is being recorded, not notes. */ tape: boolean; /** The layer the last recording became, and whether it was too loud. */ took: { id: number; burst: boolean } | null;
   loop: boolean; range: [number, number] | null; click: boolean;
-  snap: number; pen: Pen; tools: boolean; ghosts: boolean; /** The pad whose row or sound is open. */ pad: number; /** The notes that are picked. */ sel: ReadonlySet<Note>; keyOnly: boolean; loud: boolean; tidy: boolean; octave: number; chords: boolean; way: Way; surf: Surf; lib: boolean;
+  snap: number; pen: Pen; tools: boolean; ghosts: boolean; /** The pad whose row or sound is open. */ pad: number; /** The notes that are picked. */ sel: ReadonlySet<Note>; keyOnly: boolean; loud: boolean; tidy: boolean; octave: number; chords: boolean; way: Way; surf: Surf; lib: boolean; rack: Shelf; /** The effect whose dials are open. */ fx: number | null;
   busy: string | null; error: string | null; say: string; gone: string[]; undo: number; redo: number; changed: number; /** Goes up when another piece is opened. */ opened: number;
 };
 export const nameOf = (l: Layer) => l.name || (l.own ? l.own.name : l.kind === "drums" ? w(kitOf(l.sound).name) : l.kind === "tone" ? w(toneOf(l.sound).name) : l.song!.name);
@@ -45,7 +47,7 @@ export const padsOf = (l: Layer) => Array.from({ length: MOST_PADS }, (_, p) => 
 class Studio {
   s: State = {
     piece: starter(0), layer: null, part: null, many: [], open: false, tab: "notes", mix: null, status: "off", playing: false, rec: "off", tape: false, took: null, loop: false, range: null, click: false,
-    snap: STEP, pen: "draw", tools: false, ghosts: false, pad: 0, sel: new Set(), keyOnly: true, loud: false, tidy: true, octave: 0, chords: false, way: "keys", surf: { every: 48, side: "tone", follow: true, keep: true, chord: 0, strum: "once" }, lib: false, busy: null, error: null, say: "", gone: [], undo: 0, redo: 0, changed: 0, opened: 0,
+    snap: STEP, pen: "draw", tools: false, ghosts: false, pad: 0, sel: new Set(), keyOnly: true, loud: false, tidy: true, octave: 0, chords: false, way: "keys", surf: { every: 48, side: "tone", follow: true, keep: true, chord: 0, strum: "once" }, lib: false, rack: "sounds", fx: null, busy: null, error: null, say: "", gone: [], undo: 0, redo: 0, changed: 0, opened: 0,
   };
   private subs = new Set<() => void>(); private past: Piece[] = []; private future: Piece[] = []; private last = { tag: "", at: 0 };
   player = new Player({
@@ -278,7 +280,7 @@ class Studio {
   setMaster(patch: Partial<Master>) { this.edit((p) => ({ ...p, master: { ...(p.master ?? REST), ...patch } }), "master"); }
   addFx(id: Strip, list: Effect[], name: string) {
     if (this.stripOf(id).fx.length + list.length > MOST_FX) { this.set({ error: w("A chain holds {most} effects. Delete one first.", { most: MOST_FX }) }); return; }
-    this.strip(id, ({ fx }) => ({ fx: [...fx, ...list] }), "", { say: w("{name} added", { name }) });
+    this.strip(id, ({ fx }) => ({ fx: [...fx, ...list] }), "", { fx: list[0]?.id ?? null, say: w("{name} added", { name }) });
   }
   setFx(id: Strip, fx: number, patch: Partial<Effect>, tag = "") { this.strip(id, (x) => ({ fx: x.fx.map((e) => (e.id === fx ? { ...e, ...patch } : e)) }), tag && `${tag}${fx}`); }
   /** The effect as it came. */
@@ -462,8 +464,8 @@ class Studio {
     if (side && moved.length && x) { const line = autos?.find((a) => a.to === side), rest = side === "tone" ? (l.tone + 1) / 2 : l[side]; if (line || moved.some((d) => Math.abs(d.v - rest) > 0.03)) { const dots = weave(line?.dots ?? [], rest, moved, x); if (dots) autos = line ? autos!.map((a) => (a === line ? { ...a, dots, on: true } : a)) : [...(autos ?? []), { id: uid(), to: side, on: true, dots }]; else this.set({ error: w("This line is full. Take some dots away first.") }); } }
     this.edit(this.on(id, (q) => ({ ...q, parts, autos })), "", { ...(x && { part: x.id }), say: w(got.length === 1 ? "{n} note written" : "{n} notes written", { n: got.length }) });
   }
-  /** The list of sounds beside the layers. */
-  shelf(lib = !this.s.lib) { this.set({ lib }); store.set("lib", lib ? "1" : "0"); }
+  /** The drawer beside the layers. Asking for the shelf that is already out puts it away. */
+  shelf(show: Shelf | boolean = !this.s.lib) { const rack = typeof show === "string" ? show : this.s.rack, lib = typeof show === "string" ? !(this.s.lib && this.s.rack === show) : show; this.set({ lib, rack }); store.set("lib", lib ? "1" : "0"); }
   /** Opens the water, or the strings, on a layer that can be played. */
   surface(way: Way) {
     const now = this.layer; if (this.s.open && !this.s.mix && this.s.tab === "play" && this.s.way === way && now) { this.set({ way: "keys", tab: "notes" }); return; }

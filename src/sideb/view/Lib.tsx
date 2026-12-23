@@ -4,7 +4,7 @@ import { loops, taste, type Loop } from "../starters";
 import { KITS } from "../sound/drums";
 import { CHAINS, EFFECTS, effect } from "../sound/fx";
 import { TONES } from "../sound/tones";
-import { nameOf, studio, useStudio } from "../studio";
+import { nameOf, studio, useStudio, type Shelf } from "../studio";
 import { Btn, FileButton, Icon, MIDI_FILES, PIECE_FILES, SOUND_FILES, Seg, Shape, iconOf, usePhone, type IconName } from "./ui";
 import { w } from "@/content/say";
 
@@ -14,7 +14,6 @@ import { w } from "@/content/say";
   hear it, in time and in key with the piece. The plus adds it, and so does
   dragging it to where it should go.
 */
-type Shelf = "sounds" | "loops" | "fx" | "own";
 type Row = { id: string; name: string; about?: string; group: string; icon?: IconName; hear?: () => number; add: () => void; drop: (at: Place | null) => void; loop?: Loop; onlyRow?: boolean };
 /** Where something was let go: over which layer, at which bar, on its name or on its lane. */
 type Place = { id: number | null; bar: number; head: boolean };
@@ -46,9 +45,9 @@ function sound(kind: "drums" | "tone", id: string, name: string, group: string, 
   };
 }
 export function Lib({ done }: { /** On a phone it fills a sheet, and closes once something is added. */ done?: () => void }) {
-  const s = useStudio(), phone = usePhone(), [shelf, setShelf] = useState<Shelf>("sounds"), [text, setText] = useState(""), [heard, setHeard] = useState(""), [ghost, setGhost] = useState<{ name: string; x: number; y: number } | null>(null), timer = useRef(0), l = studio.layer, dragged = useRef(false);
+  const s = useStudio(), phone = usePhone(), shelf = s.rack, setShelf = (rack: Shelf) => studio.set({ rack }), [text, setText] = useState(""), [heard, setHeard] = useState(""), [ghost, setGhost] = useState<{ name: string; x: number; y: number } | null>(null), timer = useRef(0), l = studio.layer, dragged = useRef(false);
   const all = useMemo(() => rows(shelf, l), [shelf, l?.id, s.piece.root, s.piece.minor, s.piece.scale]), q = text.trim().toLowerCase(), list = q ? all.filter((x) => `${x.name} ${x.group} ${x.about ?? ""}`.toLowerCase().includes(q)) : all, groups = [...new Set(list.map((x) => x.group))];
-  useEffect(() => () => { clearTimeout(timer.current); studio.player.quiet(); }, []);
+  useEffect(() => () => { clearTimeout(timer.current); studio.player.quiet(); setHeard(""); setText(""); }, [shelf]);
   const stop = () => { clearTimeout(timer.current); studio.player.quiet(); setHeard(""); };
   const hear = (x: Row) => { if (!x.hear) return; if (heard === x.id) return stop(); const long = x.hear(); setHeard(x.id); clearTimeout(timer.current); timer.current = window.setTimeout(() => setHeard(""), long * 1000 + 120); };
   const add = (x: Row) => { stop(); x.add(); done?.(); };
@@ -60,14 +59,15 @@ export function Lib({ done }: { /** On a phone it fills a sheet, and closes once
     addEventListener("pointermove", go); addEventListener("pointerup", end); addEventListener("pointercancel", end);
   };
   const OWN: [string, string, string, IconName, (f: File) => unknown][] = [[w("Your own song"), w("MP3, WAV, M4A or MP4. It stays on your device."), SOUND_FILES, "song", (f) => studio.bringSong(f)], [w("One sound"), w("A voice, a bottle, a door. Play it from the keys."), SOUND_FILES, "keys", (f) => studio.bringOwn(f, null)], [w("Notes"), w("A MIDI file from any other music software."), MIDI_FILES, "keyed", (f) => studio.bringMidi(f)], [w("A project"), w("A Side B file you saved with Export."), PIECE_FILES, "files", (f) => studio.bringProject(f)]];
+  const FIND: Record<Shelf, string> = { sounds: w("Find a sound"), loops: w("Find a loop"), fx: w("Find an effect"), own: w("Find a sound") };
   const mic = <button type="button" className="lib-card" onClick={() => { done?.(); studio.set({ mix: "tape", open: true }); }}><span><Icon name="mic" /><span><b>{w("Your voice or instrument")}</b><small>{w("Recorded through a microphone or a sound card.")}</small></span></span></button>;
   return (
-    <aside className="lib" aria-label={w("Sounds")} data-sheet={!!done || undefined}>
+    <aside className="lib" aria-label={{ sounds: w("Sounds"), loops: w("Loops"), fx: w("Effects"), own: w("Files") }[shelf]} data-sheet={!!done || undefined}>
       <div className="lib-top">
-        <label className="lib-find"><Icon name="search" /><input type="search" value={text} placeholder={w("Find a sound")} aria-label={w("Find a sound")} spellCheck={false} onChange={(e) => { setText(e.target.value); if (shelf === "own") setShelf("sounds"); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); if (text) setText(""); else e.currentTarget.blur(); } }} /></label>
-        {!done && <Btn icon="close" label={w("Close the sounds")} keys="B" onClick={() => studio.shelf(false)} />}
+        {!done && shelf === "own" ? <h2>{w("Files")}</h2> : <label className="lib-find"><Icon name="search" /><input type="search" value={text} placeholder={FIND[shelf]} aria-label={FIND[shelf]} spellCheck={false} onChange={(e) => { setText(e.target.value); if (shelf === "own") setShelf("sounds"); }} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); if (text) setText(""); else e.currentTarget.blur(); } }} /></label>}
+        {!done && <Btn icon="close" label={w("Close the drawer")} keys="B" onClick={() => studio.shelf(false)} />}
       </div>
-      <Seg<Shelf> label={w("What to look through")} className="lib-tabs" value={shelf} options={[["sounds", w("Sounds")], ["loops", w("Loops")], ["fx", w("Effects")], ["own", w("Yours")]]} onPick={(v) => { stop(); setShelf(v); }} />
+      {done && <Seg<Shelf> label={w("What to look through")} className="lib-tabs" value={shelf} options={[["sounds", w("Sounds")], ["loops", w("Loops")], ["fx", w("Effects")], ["own", w("Files")]]} onPick={(v) => { stop(); setShelf(v); }} />}
       <div className="lib-list" data-lenis-prevent="">
         {shelf === "own" ? <ul className="lib-own"><li>{mic}</li>{OWN.map(([name, about, accept, icon, bring]) => <li key={name}><FileButton className="lib-card" accept={accept} words={<><Icon name={icon} /><span><b>{name}</b><small>{about}</small></span></>} pick={(f) => { done?.(); void bring(f); }} /></li>)}</ul>
           : !list.length && !(done && shelf === "sounds" && !q) ? <p className="lib-none">{w("Nothing here has that name.")}</p>

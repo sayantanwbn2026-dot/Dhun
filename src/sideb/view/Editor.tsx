@@ -2,20 +2,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BAR, BEAT, LOOPS, STEP, barOf, free, isTake, keyName, roundAt, roundsOf, type Layer } from "../model";
 import { ideasFor, type Idea } from "../starters";
 import { nameOf, studio, useStudio, type Pen, type Tab } from "../studio";
-import { blockActs } from "./acts";
+import { blockActs, cycling, layerActs } from "./acts";
 import { Beats, Roll, Wave } from "./Grids";
 import { Hands } from "./Hands";
 import { Lines } from "./Lines";
 import { Maker } from "./Make";
 import { Mixer } from "./Mixer";
-import { Rack } from "./Rack";
-import { Sound } from "./Sound";
+import { Device } from "./Device";
 import { Tape } from "./Tape";
 import { ToolList } from "./Tools";
-import { Btn, FileButton, Icon, Menu, Pick, Shape, Sheet, barAt, hue, iconOf, under, usePhone, type IconName } from "./ui";
+import { Btn, FileButton, Icon, Menu, Pick, Shape, Sheet, hue, iconOf, under, usePhone, type IconName } from "./ui";
 import { k, w } from "@/content/say";
 
-/* One layer, one thing at a time: write it, start from an idea, play it, shape its sound, add effects, or draw how it moves. */
+/* One layer, one thing at a time: write it, start from an idea, play it, shape its sound, or draw how it moves. */
 const SNAPS = [[STEP * 4, "1/4"], [STEP * 2, "1/8"], [STEP, "1/16"], [STEP / 2, "1/32"], [32, k("1/8 triplet")], [16, k("1/16 triplet")]] as const;
 const PENS: readonly [Pen, IconName, string][] = [["draw", "draw", k("Draw: press to add a note, press it again to take it away")], ["pick", "pick", k("Select: drag around notes to pick several")], ["cut", "cut", k("Cut: press a note to split it there")], ["rub", "rub", k("Erase: drag over notes to delete them")]];
 
@@ -32,44 +31,41 @@ export function Editor() {
   if (s.mix === "tape") return <Tape />;
   if (s.mix) return <Mixer />;
   if (!l) return null;
-  const song = l.kind === "song", drums = l.kind === "drums", B = barOf(s.piece), last = [["sound", w("Sound")], ["fx", w("Effects")], ["lines", w("Automation")]] as const, TABS: (readonly [Tab, string])[] = song ? [["notes", isTake(l) ? w("Recording") : w("Song")], ...last] : [["notes", drums ? w("Beat") : w("Notes")], ["ideas", w("Ideas")], ["play", w("Play")], ...last];
-  const tab = TABS.some(([t]) => t === s.tab) ? s.tab : "notes", block = tab === "notes" && x, cycling = !!x && s.loop && s.range?.[0] === x.at, given = x ? x.loop / B : 1, rounds = l.song ? roundsOf(l.song) : null;
+  const song = l.kind === "song", drums = l.kind === "drums", B = barOf(s.piece), last = [["sound", phone ? w("Sound") : w("Sound and effects")], ["lines", w("Automation")]] as const, TABS: (readonly [Tab, string])[] = song ? [["notes", isTake(l) ? w("Recording") : w("Song")], ...last] : [["notes", drums ? w("Beat") : w("Notes")], ["ideas", w("Ideas")], ["play", w("Play")], ...last];
+  const device = s.tab === "sound" || s.tab === "fx", tab = device ? "sound" : TABS.some(([t]) => t === s.tab) ? s.tab : "notes", block = tab === "notes" && x, given = x ? x.loop / B : 1, rounds = l.song ? roundsOf(l.song) : null;
   const repeats = [...new Set([...LOOPS, given])].sort((a, b) => a - b).map((n) => [n, n === 1 ? w("1 bar") : w("{n} bars", { n: Math.round(n * 100) / 100 })] as const);
   const fade = (side: "in" | "out") => <Pick label={side === "in" ? w("Fade in") : w("Fade out")} value={x?.[side] ?? 0} options={[...new Set([0, BEAT, B, B * 2, B * 4, x?.[side] ?? 0])].sort((a, b) => a - b).map((t) => [t, !t ? w("None") : t === BEAT ? w("1 beat") : t === B ? w("1 bar") : w("{n} bars", { n: Math.round((t / B) * 100) / 100 })] as const)} onPick={(t) => { if (x) studio.setPart(x.id, { [side]: t ? Math.min(t, x.len) : undefined }); }} />;
   return (
     <section className="ed" style={hue(l)} aria-label={w("{name} editor", { name: nameOf(l) })} data-tab={tab}>
       <div className="ed-top">
         <h2>{phone && <Btn icon="back" label={w("Back to all layers")} onClick={() => studio.close()} />}<Icon name={iconOf(l)} />
-          <input aria-label={w("Name of this layer")} data-tip={w("Press to rename")} value={l.name ?? ""} placeholder={nameOf({ ...l, name: undefined })} maxLength={24} spellCheck={false} onChange={(e) => studio.setLayer(l.id, { name: e.target.value || undefined }, "name")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.stopPropagation(); e.currentTarget.blur(); } }} />
-          {x && (tab === "notes" || tab === "ideas") && <small>{w("Bar {n}", { n: barAt(x) })}</small>}</h2>
+          <input aria-label={w("Name of this layer")} data-tip={w("Press to rename")} value={l.name ?? ""} placeholder={nameOf({ ...l, name: undefined })} maxLength={24} spellCheck={false} onChange={(e) => studio.setLayer(l.id, { name: e.target.value || undefined }, "name")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.stopPropagation(); e.currentTarget.blur(); } }} /></h2>
         <Tabs list={TABS} now={tab} pick={(t) => studio.set({ tab: t })} />
-        {block && <div className="ed-acts">
-          <Btn icon="loop" className="ed-cycle" label={cycling ? w("Stop repeating this block") : w("Play only this block, again and again")} words={w("Loop")} on={cycling} onClick={() => studio.cycle()} />
-          <Btn icon="copy" label={w("Put a copy straight after this block")} words={w("Duplicate")} onClick={() => studio.copyPart()} />
-          <Btn icon="bin" label={w("Delete this block")} words={w("Delete")} onClick={() => studio.dropPart()} />
-          <Btn icon="more" label={w("More for this block")} aria-haspopup="menu" onClick={(e) => setMenu(under(e.currentTarget))} />
+        {phone && <div className="ed-acts">
+          {block && <Btn icon="cycle" className="ed-cycle" label={cycling(s) ? w("Stop repeating this block") : w("Play only this block, again and again")} on={cycling(s)} onClick={() => studio.cycle()} />}
+          <Btn icon="more" label={w("More for {name}", { name: nameOf(l) })} aria-haspopup="menu" onClick={(e) => setMenu(under(e.currentTarget))} />
         </div>}
         {!phone && <Btn icon="close" label={w("Close the editor")} className="ed-close" onClick={() => studio.close()} />}
       </div>
       {block && <div className="ed-tools" data-lenis-prevent="">
         {l.kind === "tone" && <div className="ed-pens" role="radiogroup" aria-label={w("What a press does")}>{PENS.map(([id, icon, label]) => <Btn key={id} icon={icon} label={w(label)} role="radio" aria-checked={s.pen === id} data-on={s.pen === id || undefined} onClick={() => studio.set({ pen: id })} />)}</div>}
-        {!song && <Pick label={w("Repeats every")} value={given} options={repeats} onPick={(n) => studio.setLoop(x.id, n)} />}
-        {!song && <Pick label={w("Grid")} value={s.snap} options={SNAPS.map(([v, t]) => [v, w(t)] as const)} onPick={(snap) => studio.set({ snap })} />}
-        {l.kind === "tone" && <Btn icon="keyed" label={s.keyOnly ? w("Only notes in {key}", { key: keyName(s.piece) }) : w("Every note")} words={w("In key")} on={s.keyOnly} onClick={() => studio.set({ keyOnly: !s.keyOnly })} />}
-        {l.kind === "tone" && <Btn icon="chord" label={w("Write whole chords")} words={w("Chords")} on={s.chords} onClick={() => studio.set({ chords: !s.chords })} />}
-        {l.kind === "tone" && <Btn icon="ghost" label={w("Show the notes of the other layers behind these")} words={w("Other layers")} on={s.ghosts} onClick={() => studio.set({ ghosts: !s.ghosts })} />}
-        {!song && <Btn icon="loud" label={w("Loudness of each note")} words={w("Loudness")} on={s.loud} onClick={() => studio.set({ loud: !s.loud })} />}
+        {!song && <div className="ed-set"><Pick label={w("Grid")} value={s.snap} options={SNAPS.map(([v, t]) => [v, w(t)] as const)} onPick={(snap) => studio.set({ snap })} /><Pick label={w("Repeats every")} value={given} options={repeats} onPick={(n) => studio.setLoop(x.id, n)} /></div>}
+        {l.kind === "tone" && <div className="ed-set"><Btn icon="keyed" label={s.keyOnly ? w("Only notes in {key}", { key: keyName(s.piece) }) : w("Every note")} words={w("In key")} on={s.keyOnly} onClick={() => studio.set({ keyOnly: !s.keyOnly })} /><Btn icon="chord" label={w("Write whole chords")} words={w("Chords")} on={s.chords} onClick={() => studio.set({ chords: !s.chords })} /></div>}
         {rounds && <Pick label={w("Take")} value={roundAt(l.song!, rounds, x.from)} options={Array.from({ length: rounds.n }, (_, i) => [i, w("{n} of {all}", { n: i + 1, all: rounds.n })] as const)} onPick={(i) => studio.round(x.id, i)} />}
-        {song && <>{fade("in")}{fade("out")}</>}
+        {song && <div className="ed-set">{fade("in")}{fade("out")}</div>}
         <span className="ed-gap" />
-        <Btn icon="less" label={w("See more at once")} disabled={!zoom} onClick={() => setZoom(zoom - 1)} /><Btn icon="add" label={w("Look closer")} disabled={zoom > 6} onClick={() => setZoom(zoom + 1)} />
-        {song ? <Btn icon="cut" label={w("Cut the block in two at the line")} words={w("Split")} onClick={() => studio.split()} /> : <Btn icon="tools" className="ed-more" label={w("Change many notes at once")} words={w("Tools")} on={s.tools} onClick={() => studio.set({ tools: !s.tools })} />}
+        <div className="ed-set ed-look" role="group" aria-label={w("What is shown")}>
+          {l.kind === "tone" && <Btn icon="ghost" label={w("Show the notes of the other layers behind these")} words={w("Other layers")} on={s.ghosts} onClick={() => studio.set({ ghosts: !s.ghosts })} />}
+          {!song && <Btn icon="loud" label={w("Loudness of each note")} words={w("Loudness")} on={s.loud} onClick={() => studio.set({ loud: !s.loud })} />}
+          <Btn icon="less" label={w("See more at once")} disabled={!zoom} onClick={() => setZoom(zoom - 1)} /><Btn icon="add" label={w("Look closer")} disabled={zoom > 6} onClick={() => setZoom(zoom + 1)} />
+        </div>
+        {!song && <Btn icon="tools" className="ed-more" label={w("Change many notes at once")} words={w("Tools")} on={s.tools} onClick={() => studio.set({ tools: !s.tools })} />}
       </div>}
       <div className="ed-body" id="ed-body" role="tabpanel" aria-labelledby={`tab-${tab}`} data-side={(block && !song && s.tools && !phone) || undefined}>
-        {tab === "sound" ? <Sound l={l} /> : tab === "fx" ? <Rack id={l.id} /> : tab === "lines" ? <Lines id={l.id} /> : tab === "play" ? <Hands l={l} /> : !x ? <NoBlock l={l} /> : tab === "ideas" ? <Ideas l={l} /> : song ? (s.gone.includes(l.song!.file) ? <Gone name={l.song!.name} pick={(f) => void studio.giveBack(l.id, f)} /> : <Wave l={l} x={x} zoom={zoom} />) : drums ? <Beats l={l} x={x} zoom={zoom} /> : <Roll l={l} x={x} zoom={zoom} />}
+        {tab === "sound" ? <Device id={l.id} /> : tab === "lines" ? <Lines id={l.id} /> : tab === "play" ? <Hands l={l} /> : !x ? <NoBlock l={l} /> : tab === "ideas" ? <Ideas l={l} /> : song ? (s.gone.includes(l.song!.file) ? <Gone name={l.song!.name} pick={(f) => void studio.giveBack(l.id, f)} /> : <Wave l={l} x={x} zoom={zoom} />) : drums ? <Beats l={l} x={x} zoom={zoom} /> : <Roll l={l} x={x} zoom={zoom} />}
         {block && !song && s.tools && (phone ? <Sheet title={w("Tools")} close={() => studio.set({ tools: false })}><ToolList l={l} x={x} done={() => studio.set({ tools: false })} /></Sheet> : <aside className="tls" aria-label={w("Tools")} data-lenis-prevent=""><ToolList l={l} x={x} /></aside>)}
       </div>
-      {menu && <Menu at={menu} label={w("Block")} acts={blockActs(s)} close={() => setMenu(null)} />}
+      {menu && <Menu at={menu} label={nameOf(l)} acts={layerActs(s, l)} close={() => setMenu(null)} />}
     </section>
   );
 }

@@ -1,19 +1,21 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { store, studio, useStudio } from "./studio";
-import { Foot, Head, Transport, type Panel } from "./view/Bar";
+import { Foot, Head, Rail, Transport, type Panel } from "./view/Bar";
 import { Dialogs } from "./view/Dialogs";
 import { BlockActs, Editor } from "./view/Editor";
 import { Tour } from "./view/Guide";
-import { Layers } from "./view/Layers";
+import { Song } from "./view/Layers";
 import { Lib } from "./view/Lib";
 import { Btn, PHONE, Tips, typing, usePhone } from "./view/ui";
 import { w } from "@/content/say";
 
 /*
   SIDE B
-  The layout every music app shares: the player on top, the layers under it, and
-  one editor for whatever is picked. Every part has its own ground. Nothing
-  opens over anything else, except a question that needs an answer first.
+  Four grounds, and each has one job. The rail names every part of the studio.
+  The drawer beside it holds what can be added. The song is in the middle, with
+  what can be done to it right above. Under it is one editor for whatever is
+  picked. Nothing opens over anything else, except a question that needs an
+  answer first.
 */
 export default function Studio() {
   const s = useStudio(), phone = usePhone(), [panel, setPanel] = useState<Panel | null>(null), [tour, setTour] = useState(false), [over, setOver] = useState(false), [tall, setTall] = useState<number | null>(null);
@@ -47,17 +49,16 @@ export default function Studio() {
     <div className="st" data-open={editing || undefined} data-lib={lib || undefined} data-over={over || undefined} style={tall ? ({ "--ed": `${tall}px` } as CSSProperties) : undefined}>
       <Head open={setPanel} />
       <Transport open={setPanel} />
+      <Rail open={setPanel} />
       {lib && <Lib />}
-      <Layers add={() => setPanel("add")} marks={() => setPanel("marks")} plan={() => setPanel("plan")} />
+      <Song add={() => setPanel("add")} marks={() => setPanel("marks")} plan={() => setPanel("plan")} />
       {phone && !s.open && <BlockActs />}
       {editing && <>{!phone && <Grip set={setTall} />}<Editor /></>}
-      {!phone && <Foot />}
+      {!phone && <Foot open={setPanel} />}
       <div className="st-note">
         {s.error ? <p role="alert"><span>{s.error}</span><Btn icon="close" label={w("Close this message")} onClick={() => studio.set({ error: null })} /></p>
           : s.busy ? <p role="status"><span>{s.busy}</span><i className="st-wait" aria-hidden="true" /></p>
-          : note ? <p role="alert"><span>{note}</span></p>
-          : s.many.length > 1 && <div className="st-many" role="region" aria-label={w("Picked blocks")}><p>{w("{n} blocks picked", { n: s.many.length })}</p>
-            <Btn icon="copy" label={w("Duplicate")} words={w("Duplicate")} onClick={() => studio.copyPart()} /><Btn icon="hush" label={w("Mute")} words={w("Mute")} onClick={() => studio.mutePart()} /><Btn icon="bin" label={w("Delete")} words={w("Delete")} onClick={() => studio.dropPart()} /><Btn icon="close" label={w("Pick none")} onClick={() => studio.set({ many: [] })} /></div>}
+          : note && <p role="alert"><span>{note}</span></p>}
       </div>
       <Dialogs panel={panel} open={setPanel} />
       {tour && <Tour end={end} help={() => { end(); setPanel("help"); }} />}

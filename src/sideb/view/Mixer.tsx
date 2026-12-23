@@ -4,34 +4,40 @@ import { decibels } from "../sound/desk";
 import { effectOf } from "../sound/fx";
 import { nameOf, studio, useStudio, type Mix } from "../studio";
 import { Tabs } from "./Editor";
+import { Device } from "./Device";
 import { Lines } from "./Lines";
-import { Rack } from "./Rack";
 import { sideText } from "./Sound";
-import { Btn, Fader, Knob, hue, pct, useFrame, usePhone } from "./ui";
+import { Btn, Fader, Icon, Knob, hue, pct, useFrame, usePhone } from "./ui";
 import { w } from "@/content/say";
 
 /* Every level side by side, and what sits on the whole piece. */
 const dB = (v: number) => { const d = decibels(v); return d === -Infinity ? "−∞" : `${d > 0.05 ? "+" : d < -0.05 ? "−" : ""}${Math.abs(d).toFixed(1)}`; };
 export function Mixer() {
-  const s = useStudio(), phone = usePhone(), mix = s.mix && s.mix !== "tape" ? s.mix : "levels", { piece } = s, on = heard(piece), m = piece.master ?? REST;
+  const s = useStudio(), phone = usePhone(), { piece } = s, on = heard(piece), m = piece.master ?? REST, master = s.mix === "fx" || s.mix === "lines";
+  // The master opens the way a layer does, and Mixer is the way back.
+  if (master) return (
+    <section className="ed mx" aria-label={w("Master")}>
+      <div className="ed-top"><h2><Btn icon="back" label={w("Back to the mixer")} onClick={() => studio.set({ mix: "levels" })} /><span>{w("Master")}</span></h2>
+        <Tabs<Mix> list={[["fx", w("Effects")], ["lines", w("Automation")]]} now={s.mix!} pick={(t) => studio.set({ mix: t })} />
+        {!phone && <Btn icon="close" label={w("Close the mixer")} className="ed-close" onClick={() => studio.mixer()} />}</div>
+      <div className="ed-body" id="ed-body" role="tabpanel" aria-labelledby={`tab-${s.mix}`}>{s.mix === "fx" ? <Device id={null} /> : <Lines id={null} />}</div>
+    </section>
+  );
   return (
     <section className="ed mx" aria-label={w("Mixer")}>
-      <div className="ed-top"><h2>{phone && <Btn icon="back" label={w("Back to all layers")} onClick={() => studio.close()} />}<span>{w("Mixer")}</span></h2>
-        <Tabs<Exclude<Mix, "tape">> list={[["levels", w("Levels")], ["fx", w("Master effects")], ["lines", w("Master automation")]]} now={mix} pick={(t) => studio.set({ mix: t })} />
+      <div className="ed-top"><h2>{phone && <Btn icon="back" label={w("Back to all layers")} onClick={() => studio.close()} />}<Icon name="mixer" /><span>{w("Mixer")}</span></h2>
         {!phone && <Btn icon="close" label={w("Close the mixer")} className="ed-close" onClick={() => studio.mixer()} />}</div>
-      <div className="ed-body" id="ed-body" role="tabpanel" aria-labelledby={`tab-${mix}`}>
-        {mix === "fx" ? <Rack id={null} /> : mix === "lines" ? <Lines id={null} /> : <div className="mx-all" data-lenis-prevent="">
-          {piece.layers.map((l) => <One key={l.id} l={l} off={!on(l)} />)}
-          <div className="mx-one mx-master"><b>{w("Master")}</b><Slots id={null} open={() => studio.set({ mix: "fx" })} /><div className="mx-sends" /><div className="mx-pan" /><div className="mx-run"><Scale /><Fader label={w("Volume of the whole piece")} value={m.vol} rest={0.75} text={dB(m.vol)} onChange={(vol) => studio.setMaster({ vol })} /><Meter /></div><output>{dB(m.vol)}</output><div className="tl-ms" /></div>
-        </div>}
-      </div>
+      <div className="ed-body" id="ed-body"><div className="mx-all" data-lenis-prevent="">
+        {piece.layers.map((l) => <One key={l.id} l={l} off={!on(l)} />)}
+        <div className="mx-one mx-master" role="group" aria-label={w("Master")}><button type="button" className="mx-name" data-tip={w("Effects and automation on the whole piece")} onClick={() => studio.set({ mix: "fx" })}>{w("Master")}</button><Slots id={null} open={() => studio.set({ mix: "fx" })} /><div className="mx-sends" /><div className="mx-pan" /><div className="mx-run"><Scale /><Fader label={w("Volume of the whole piece")} value={m.vol} rest={0.75} text={dB(m.vol)} onChange={(vol) => studio.setMaster({ vol })} /><Meter /></div><output>{dB(m.vol)}</output><div className="tl-ms" /></div>
+      </div></div>
     </section>
   );
 }
 /** The first effects of a chain, by name. Press to open it. */
 function Slots({ id, open }: { id: number | null; open: () => void }) {
   const { fx } = studio.stripOf(id);
-  return <button type="button" className="mx-fx" aria-label={fx.length ? w("Effects, {n}", { n: fx.length }) : w("Effects")} data-tip={fx.length ? fx.map((e) => w(effectOf(e.kind)!.name)).join(", ") : w("Add an effect")} onClick={open}>{fx.slice(0, 2).map((e) => <span key={e.id} data-off={!e.on || undefined}>{w(effectOf(e.kind)!.name)}</span>)}{fx.length < 2 && <span data-empty="">+</span>}{fx.length > 2 && <em>+{fx.length - 2}</em>}</button>;
+  return <button type="button" className="mx-fx" aria-label={fx.length ? w("Effects, {n}", { n: fx.length }) : w("Effects")} data-tip={fx.length ? fx.map((e) => w(effectOf(e.kind)!.name)).join(", ") : w("Add an effect")} onClick={open}>{fx.slice(0, 2).map((e) => <span key={e.id} data-off={!e.on || undefined}>{w(effectOf(e.kind)!.name)}</span>)}{!fx.length ? <span data-empty="">{w("Add effect")}</span> : fx.length < 2 && <span data-empty="">+</span>}{fx.length > 2 && <em>+{fx.length - 2}</em>}</button>;
 }
 /** The numbers beside the fader, where the fader has them. */
 const MARKS = [6, 0, -6, -12, -24, -48].map((d) => { let a = 0, b = 1; for (let i = 0; i < 20; i++) { const m = (a + b) / 2; if (decibels(m) < d) a = m; else b = m; } return [d, a] as const; });

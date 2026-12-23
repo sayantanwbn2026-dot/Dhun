@@ -44,7 +44,7 @@ function New({ close }: { close: () => void }) {
 function Plan({ close }: { close: () => void }) {
   const { piece } = useStudio(), some = piece.layers.some((l) => l.kind !== "song" && l.parts.some((x) => x.notes.length)), B = barOf(piece);
   return (
-    <Sheet title={w("Lay it out as a song")} close={close}>
+    <Sheet title={w("Song layout")} close={close}>
       <p className="sh-fact">{some ? w("Your layers come in and drop out the way they do in a song, with a drum fill before each change. Every block can still be moved.") : w("Add some notes first. Then this lays them out along a whole song.")}</p>
       {some && <ul className="pl">{PLANS.map((p) => { const all = planBars(p.id); return <li key={p.id}><button type="button" onClick={() => { close(); studio.arrange(p.id); }}><span><b>{w(p.name)}</b><small>{w(p.about)}</small></span><em>{clock(all * B * tickSeconds(piece.bpm))}</em><i aria-hidden="true">{p.shape.map(([name, n], i) => <s key={i} data-loud={name === "Chorus" || undefined} style={{ flexGrow: n }}>{w(name)}</s>)}</i></button></li>; })}</ul>}
       <p className="sh-note">{w("This takes the place of the blocks that are there. Undo brings them back.")}</p>
@@ -77,7 +77,7 @@ function Marks({ close }: { close: () => void }) {
 }
 
 const KEYS: readonly [string, readonly (readonly [string, string])[]][] = [
-  [k("Playing"), [["Space", k("Play or stop")], ["Home", k("Back to the start")], ["L", k("Loop")], ["R", k("Record")], ["X", k("Mixer")], ["B", k("Sounds")], ["W", k("Waves")], ["I", k("Microphone or sound card")], ["T", k("Tap the tempo")], ["Esc", k("Close the editor")]]],
+  [k("Playing"), [["Space", k("Play or stop")], ["Home", k("Back to the start")], ["L", k("Loop")], ["R", k("Record")], ["X", k("Mixer")], ["B", k("Open or close the list of sounds")], ["W", k("Waves")], ["I", k("Record a microphone or sound card")], ["T", k("Tap the tempo")], ["Esc", k("Close the editor")]]],
   [k("Blocks"), [["Shift", k("Hold and drag to pick several")], ["{cmd}C  {cmd}X  {cmd}V", k("Copy, cut, paste at the line")], ["{cmd}D", k("Duplicate")], ["{cmd}A", k("Pick every block")], ["S", k("Split at the line")], ["M", k("Mute")], ["Del", k("Delete")], [k("Up and down"), k("The layer above or below")]]],
   [k("Notes"), [["Shift", k("Hold and drag to pick several")], [k("Right button"), k("Erase")], ["{cmd}C  {cmd}X  {cmd}V", k("Copy, cut, paste")], ["{cmd}D", k("Repeat what is picked")], [k("Arrows"), k("Move what is picked")], [k("Shift and arrows"), k("Longer, shorter, or an octave")]]],
   [k("Everywhere"), [["{cmd}Z", k("Undo")], ["{cmd}Y", k("Redo")], [k("Double press"), k("A dial goes back to where it was")], ["?", k("This list")]]],
@@ -147,7 +147,7 @@ function PieceSheet({ open, close }: { open: (p: Panel | null) => void; close: (
       </div>
       {phone && <ul className="sh-list">
         {s.redo > 0 && <li><button type="button" onClick={() => studio.redo()}><span>{w("Redo")}</span><small>{w("Do again what was undone")}</small></button></li>}
-        <li><button type="button" onClick={() => open("plan")}><span>{w("Lay it out as a song")}</span><small>{w("Intro, verses and choruses in one press")}</small></button></li>
+        <li><button type="button" onClick={() => open("plan")}><span>{w("Song layout")}</span><small>{w("Intro, verses and choruses in one press")}</small></button></li>
         <li><button type="button" onClick={() => open("marks")}><span>{w("Sections")}</span><small>{w("Verse, chorus and the rest")}</small></button></li>
         <li><button type="button" onClick={() => open("new")}><span>{w("New piece")}</span><small>{w("Empty, in a style, or from a finished one")}</small></button></li>
         <li><button type="button" onClick={keep}><span>{said ? text : w("Save to your account")}</span><small>{w("Open it later on any device")}</small></button></li>

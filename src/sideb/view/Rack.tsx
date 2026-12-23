@@ -1,47 +1,31 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { MOST_FX, type Effect } from "../model";
 import { CHAINS, EFFECTS, EQ_BANDS, chosen, effect, effectOf, eqCut, eqFreq, eqGain, eqQ } from "../sound/fx";
-import { studio, useStudio, type Strip } from "../studio";
-import { Btn, Knob, Pick, Sheet, follow, gesture, useFrame } from "./ui";
+import { studio, type Strip } from "../studio";
+import { Btn, Knob, Pick, follow, gesture, useFrame } from "./ui";
 import { k, w } from "@/content/say";
 
 /*
   EFFECTS
-  A chain, first to last, on one layer or on the whole piece. The list says what
-  is in it and in which order. Beside it are the dials of the one that is picked.
+  The dials of the one that is open, and the shelf to pick another from. Which
+  one is open, and in which order they work, is up to the path in Device.
 */
-const name = (e: Pick<Effect, "kind">) => w(effectOf(e.kind)!.name);
-export function Rack({ id }: { id: Strip }) {
-  useStudio();
-  const { fx } = studio.stripOf(id), [picked, setPicked] = useState<number | null>(null), [adding, setAdding] = useState(false), was = useRef({ id, n: fx.length });
-  // A new effect opens on its own, because the next thing anyone does is turn it.
-  useEffect(() => { if (was.current.id === id && fx.length > was.current.n) setPicked(fx[was.current.n].id); was.current = { id, n: fx.length }; }, [id, fx]);
-  const e = fx.find((x) => x.id === picked) ?? fx[0];
-  const add = (list: Effect[], title: string) => { setAdding(false); studio.addFx(id, list, title); };
-  const sheet = adding && <Sheet title={w("Add an effect")} close={() => setAdding(false)} wide><h3>{w("Ready to use")}</h3><Chains add={add} />
-    {[...new Set(EFFECTS.map((x) => x.group))].map((g) => <div key={g}><h3>{w(g)}</h3><ul className="fx-cards">{EFFECTS.filter((x) => x.group === g).map((x) => <li key={x.id}><button type="button" onClick={() => add([effect(x.id)], w(x.name))}><b>{w(x.name)}</b><small>{w(x.about)}</small></button></li>)}</ul></div>)}</Sheet>;
-  if (!e) return <div className="fx-none" data-lenis-prevent=""><div className="ideas-top"><p>{id === null ? w("Nothing on the whole piece yet. Start with a ready one, or add a single effect.") : w("Nothing on this layer yet. Start with a ready one, or add a single effect.")}</p><button type="button" className="btn-line" aria-haspopup="dialog" onClick={() => setAdding(true)}>{w("Add one effect")}</button></div><Chains add={add} whole={id === null} />{sheet}</div>;
-  return (
-    <div className="fx">
-      <div className="fx-list" data-lenis-prevent="">
-        <ol>{fx.map((x, i) => <li key={x.id} data-on={x === e || undefined} data-off={!x.on || undefined}>
-          <button type="button" className="fx-pow" role="switch" aria-checked={x.on} aria-label={w("{name} on", { name: name(x) })} data-tip={x.on ? w("Turn it off") : w("Turn it on")} onClick={() => studio.setFx(id, x.id, { on: !x.on })} />
-          <button type="button" className="fx-name" aria-pressed={x === e} onClick={() => setPicked(x.id)}>{name(x)}</button>
-          <Btn icon="up" label={w("Earlier in the chain")} disabled={!i} onClick={() => studio.moveFx(id, x.id, -1)} /><Btn icon="down" label={w("Later in the chain")} disabled={i === fx.length - 1} onClick={() => studio.moveFx(id, x.id, 1)} /></li>)}</ol>
-        <Btn icon="add" label={w("Add an effect")} words={w("Add an effect")} disabled={fx.length >= MOST_FX} aria-haspopup="dialog" onClick={() => setAdding(true)} />
-      </div>
-      <One key={e.id} id={id} e={e} />
-      {sheet}
-    </div>
-  );
+export const fxName = (e: Pick<Effect, "kind">) => w(effectOf(e.kind)!.name);
+/** Everything that can go on a layer, or on the whole piece: ready ones first. */
+export function Shelf({ id, empty }: { id: Strip; empty: boolean }) {
+  const add = (list: Effect[], title: string) => studio.addFx(id, list, title), full = studio.stripOf(id).fx.length >= MOST_FX;
+  if (full) return <div className="ed-empty"><p>{w("A chain holds {most} effects. Delete one first.", { most: MOST_FX })}</p></div>;
+  return <div className="fx-none" data-lenis-prevent=""><h3>{empty ? w("Start with a ready one") : w("Ready to use")}</h3><Chains add={add} whole={id === null} />
+    {[...new Set(EFFECTS.map((x) => x.group))].map((g) => <div key={g}><h3>{w(g)}</h3><ul className="fx-cards">{EFFECTS.filter((x) => x.group === g).map((x) => <li key={x.id}><button type="button" onClick={() => add([effect(x.id)], w(x.name))}><b>{w(x.name)}</b><small>{w(x.about)}</small></button></li>)}</ul></div>)}</div>;
 }
 const Chains = ({ add, whole }: { add: (list: Effect[], name: string) => void; whole?: boolean }) => <ul className="fx-cards">{[...CHAINS].sort((a, b) => (whole ? +(b.id === "finish") - +(a.id === "finish") : 0)).map((c) => <li key={c.id}><button type="button" onClick={() => add(c.make(), w(c.name))}><b>{w(c.name)}</b><small>{w(c.about)}</small></button></li>)}</ul>;
 
-function One({ id, e }: { id: Strip; e: Effect }) {
+export function One({ id, e }: { id: Strip; e: Effect }) {
+  const { fx } = studio.stripOf(id), at = fx.indexOf(e);
   const def = effectOf(e.kind)!, put = (i: number, v: number, tag: string) => studio.setFx(id, e.id, { v: def.params.map((p, j) => (j === i ? v : e.v[j] ?? p.def)) }, tag || `turn${i}`);
   return (
     <div className="fx-one" data-off={!e.on || undefined} data-lenis-prevent="">
-      <div className="snd-head"><h3>{name(e)}<small>{w(def.about)}</small></h3>{(e.kind === "comp" || e.kind === "limiter") && <Held id={e.id} layer={id} />}<Btn icon="plain" label={w("Every dial back as it came")} words={w("Reset")} onClick={() => studio.plainFx(id, e)} /><Btn icon="bin" label={w("Delete this effect")} words={w("Delete")} onClick={() => studio.dropFx(id, e.id)} /></div>
+      <div className="snd-head"><h3>{fxName(e)}<small>{w(def.about)}</small></h3>{(e.kind === "comp" || e.kind === "limiter") && <Held id={e.id} layer={id} />}{fx.length > 1 && <><Btn icon="back" label={w("Earlier in the path")} disabled={at <= 0} onClick={() => studio.moveFx(id, e.id, -1)} /><Btn icon="back" className="flip" label={w("Later in the path")} disabled={at >= fx.length - 1} onClick={() => studio.moveFx(id, e.id, 1)} /></>}<Btn icon="plain" label={w("Every dial back as it came")} words={w("Reset")} onClick={() => studio.plainFx(id, e)} /><Btn icon="bin" label={w("Delete this effect")} words={w("Delete")} onClick={() => studio.dropFx(id, e.id)} /></div>
       {e.kind === "eq" && <Curve id={id} e={e} />}
       {e.kind === "eq" ? <div className="eq-bands">{BANDS.map(([title, list]) => <fieldset key={title}><legend>{w(title)}</legend><div>{list.map(([i, what]) => { const p = def.params[i], v = e.v[i] ?? p.def; return <Knob key={i} label={w(what)} value={v} rest={p.def} mid={what === "Level"} text={p.show(v)} lined={studio.lined(id, `fx:${e.id}:${i}`)} onChange={(x, tag) => put(i, x, tag)} />; })}</div></fieldset>)}</div>
       : <div className="dl-row">{def.params.map((p, i) => { const v = e.v[i] ?? p.def, n = p.pick?.length ?? 0; return p.pick ? <Pick key={i} className="dl-pick" label={w(p.name)} value={chosen(v, n)} options={p.pick.map((t, j) => [j, w(t)] as const)} onPick={(j) => put(i, j / (n - 1), "")} /> : <Knob key={i} label={w(p.name)} value={v} rest={p.def} mid={p.def === 0.5 && /level|width/i.test(p.name) && e.kind !== "comp"} text={p.show(v)} lined={studio.lined(id, `fx:${e.id}:${i}`)} onChange={(x, tag) => put(i, x, tag)} />; })}</div>}

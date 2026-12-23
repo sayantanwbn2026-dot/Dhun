@@ -4,9 +4,9 @@ import { loaded } from "../files";
 import { SYNTHS, dialsOf, semiText } from "../sound/dials";
 import { KITS, kitOf } from "../sound/drums";
 import { TONES, toneOf } from "../sound/tones";
-import { nameOf, padName, padsOf, studio, useStudio } from "../studio";
+import { padName, padsOf, studio, useStudio } from "../studio";
 import { Gone } from "./Editor";
-import { Btn, Check, FileButton, Knob, Pick, Sheet, Slider, drawSound, follow, gesture, pct, usePhone } from "./ui";
+import { Btn, Check, FileButton, Icon, Knob, Pick, Sheet, Slider, drawSound, follow, gesture, pct, usePhone } from "./ui";
 import { w } from "@/content/say";
 
 /* What a layer sounds like: which instrument it is, how that is made, and how it sits among the others. */
@@ -20,41 +20,51 @@ export function Groups({ kind, now, pick }: { kind: "drums" | "tone" | "all"; no
 const signed = (v: number) => (Math.abs(v) < 0.03 ? 0 : v);
 export const sideText = (v: number) => (v ? w(v < 0 ? "{n} left" : "{n} right", { n: pct(Math.abs(v)) }) : w("Middle")), toneText = (v: number) => (v ? w(v < 0 ? "{n} darker" : "{n} thinner", { n: pct(Math.abs(v)) }) : w("As it is"));
 
-export function Sound({ l }: { l: Layer }) {
-  const s = useStudio(), phone = usePhone(), [all, setAll] = useState(false), i = s.piece.layers.findIndex((x) => x.id === l.id), set = (key: "vol" | "pan" | "tone" | "room" | "echo") => (v: number) => studio.setLayer(l.id, { [key]: key === "pan" || key === "tone" ? signed(v) : v }, key);
+/** What makes the sound: an instrument, a set of drums, or a song. */
+export function Maker({ l }: { l: Layer }) {
+  const phone = usePhone(), [all, setAll] = useState(false);
   const choose = (_: "drums" | "tone", id: string) => { studio.setSound(l.id, id); setAll(false); const now = studio.layer; if (now) studio.player.sample(now, now.kind === "drums" ? 1 : toneOf(id).home, 104); };
+  const which = l.kind === "drums" ? KITS.map((x) => [x.id, w(x.name)] as const) : TONES.map((t) => [t.id, w(t.name), w(t.group)] as const);
   return (
-    <div className="snd" data-kind={l.kind} data-lenis-prevent="">
-      {l.kind !== "song" && (phone ? <div className="snd-now"><p><small>{l.kind === "drums" ? w("Drum kit") : w("Instrument")}</small><b>{nameOf({ ...l, name: undefined })}</b></p><button type="button" className="btn-line" onClick={() => setAll(true)}>{w("Change")}</button>{all && <Sheet title={l.kind === "drums" ? w("Drum kits") : w("Instruments")} close={() => setAll(false)}><div className="sh-groups"><Groups kind={l.kind} now={l.sound} pick={choose} /></div></Sheet>}</div>
-        : <div className="snd-pick" data-lenis-prevent=""><Groups kind={l.kind} now={l.sound} pick={choose} /></div>)}
-      <div className="snd-make" data-lenis-prevent="">{l.kind === "song" ? <SongSound l={l} /> : l.kind === "drums" ? <Pads l={l} /> : <Dials l={l} />}</div>
-      <div className="snd-mix" data-lenis-prevent="">
-        <Slider label={w("Volume")} value={l.vol} text={pct(l.vol)} rest={0.75} onChange={set("vol")} />
-        <Slider label={w("Left and right")} min={-1} value={l.pan} text={sideText(l.pan)} rest={0} onChange={set("pan")} />
-        <Slider label={w("Tone")} min={-1} value={l.tone} text={toneText(l.tone)} rest={0} onChange={set("tone")} />
-        <Slider label={w("Room")} value={l.room} text={pct(l.room)} rest={0} onChange={set("room")} />
-        <Slider label={w("Echo")} value={l.echo} text={pct(l.echo)} rest={0} onChange={set("echo")} />
-        <div className="snd-acts">
-          <Btn icon="up" label={w("Move this layer up")} disabled={i <= 0} onClick={() => studio.shiftLayer(l.id, -1)} />
-          <Btn icon="down" label={w("Move this layer down")} disabled={i >= s.piece.layers.length - 1} onClick={() => studio.shiftLayer(l.id, 1)} />
-          <Btn icon="copy" label={w("Copy this layer")} words={w("Copy layer")} onClick={() => studio.copyLayer(l.id)} />
-          <Btn icon="bin" label={w("Delete this layer")} words={w("Delete layer")} onClick={() => studio.dropLayer(l.id)} />
-        </div>
-      </div>
+    <div className="snd-make" data-kind={l.kind} data-lenis-prevent="">
+      {l.kind !== "song" && <div className="snd-now">
+        {phone ? <button type="button" className="snd-which" aria-haspopup="dialog" onClick={() => setAll(true)}><span>{which.find(([id]) => id === l.sound)?.[1]}</span><Icon name="down" /></button>
+          : <Pick className="snd-which" label={l.kind === "drums" ? w("Drum kit") : w("Instrument")} value={l.sound} options={which} onPick={(id) => choose(l.kind as "tone", id)} />}
+        {l.kind === "tone" && <DialActs l={l} />}
+        {all && <Sheet title={l.kind === "drums" ? w("Drum kits") : w("Instruments")} close={() => setAll(false)}><div className="sh-groups"><Groups kind={l.kind} now={l.sound} pick={choose} /></div></Sheet>}</div>}
+      {l.kind === "song" ? <SongSound l={l} /> : l.kind === "drums" ? <div className="snd-pads"><Pads l={l} /></div> : <Dials l={l} />}
     </div>
   );
 }
+/** How the layer sits among the others. */
+export function Place({ l }: { l: Layer }) {
+  const set = (key: "vol" | "pan" | "tone" | "room" | "echo") => (v: number) => studio.setLayer(l.id, { [key]: key === "pan" || key === "tone" ? signed(v) : v }, key);
+  return <>
+    <Slider label={w("Volume")} value={l.vol} text={pct(l.vol)} rest={0.75} onChange={set("vol")} />
+    <Slider label={w("Left and right")} min={-1} value={l.pan} text={sideText(l.pan)} rest={0} onChange={set("pan")} />
+    <Slider label={w("Tone")} min={-1} value={l.tone} text={toneText(l.tone)} rest={0} onChange={set("tone")} />
+    <Slider label={w("Room")} value={l.room} text={pct(l.room)} rest={0} onChange={set("room")} />
+    <Slider label={w("Echo")} value={l.echo} text={pct(l.echo)} rest={0} onChange={set("echo")} />
+  </>;
+}
 
 /* ---------- an instrument ---------- */
+/** Beside the name of the instrument: where to start from, and the way back. */
+function DialActs({ l }: { l: Layer }) {
+  const tone = toneOf(l.sound), patch = l.patch ?? {}, preset = SYNTHS.find((x) => JSON.stringify(x.patch) === JSON.stringify(patch))?.id ?? "";
+  if (l.sound === "own" && !l.own) return null;
+  return <>
+    <Btn icon="play" label={w("Play one note")} words={w("Hear it")} onClick={() => { const now = studio.layer; if (now) studio.player.sample(now, tone.home, 104); }} />
+    {l.sound === "synth" && <Pick label={w("Start from")} value={preset} options={[...(preset ? [] : [["", w("My own")] as const]), ...SYNTHS.map((x) => [x.id, w(x.name)] as const)]} onPick={(id) => { const x = SYNTHS.find((q) => q.id === id); if (x) { studio.setLayer(l.id, { patch: Object.keys(x.patch).length ? { ...x.patch } : undefined }); const now = studio.layer; if (now) studio.player.sample(now, tone.home, 104); } }} />}
+    {l.own && <FileButton className="tb" words={w("Another file")} pick={(f) => void studio.bringOwn(f, l.id)} />}
+    <Btn icon="plain" label={w("Every dial back as it came")} words={w("Reset")} disabled={!l.patch} onClick={() => studio.setLayer(l.id, { patch: undefined })} />
+  </>;
+}
 function Dials({ l }: { l: Layer }) {
-  const tone = toneOf(l.sound), list = dialsOf(tone), groups = [...new Set(list.map((d) => d.group))], patch = l.patch ?? {}, preset = SYNTHS.find((x) => JSON.stringify(x.patch) === JSON.stringify(patch))?.id ?? "";
+  const tone = toneOf(l.sound), list = dialsOf(tone), groups = [...new Set(list.map((d) => d.group))], patch = l.patch ?? {};
   if (l.sound === "own" && !l.own) return <div className="ed-empty"><p>{w("Any sound can be an instrument: a voice, a bottle, a door. Pick one short sound, and the keys play it at every pitch.")}</p><FileButton words={w("Choose a sound")} pick={(f) => void studio.bringOwn(f, l.id)} /></div>;
   if (l.own && studio.s.gone.includes(l.own.file)) return <Gone name={l.own.name} pick={(f) => void studio.returnSound(l.own!.file, f)} />;
   return <>
-    <div className="snd-head"><h3>{l.own ? w("Your sound") : w("Shape the sound")}</h3>
-      {l.sound === "synth" && <Pick label={w("Start from")} value={preset} options={[...(preset ? [] : [["", w("My own")] as const]), ...SYNTHS.map((x) => [x.id, w(x.name)] as const)]} onPick={(id) => { const x = SYNTHS.find((q) => q.id === id); if (x) { studio.setLayer(l.id, { patch: Object.keys(x.patch).length ? { ...x.patch } : undefined }); const now = studio.layer; if (now) studio.player.sample(now, tone.home, 104); } }} />}
-      {l.own && <FileButton className="tb" words={w("Another file")} pick={(f) => void studio.bringOwn(f, l.id)} />}
-      <Btn icon="plain" label={w("Every dial back as it came")} words={w("Reset")} disabled={!l.patch} onClick={() => studio.setLayer(l.id, { patch: undefined })} /></div>
     {l.own && <>
       <Trim own={l.own} set={(o, tag) => studio.setLayer(l.id, { own: { ...l.own!, ...o } }, tag)} />
       <div className="snd-own"><Pick label={w("It was recorded at")} value={l.own.key} options={Array.from({ length: 61 }, (_, i) => [84 - i, noteName(84 - i)] as const)} onPick={(key) => studio.setLayer(l.id, { own: { ...l.own!, key } })} /><Btn icon="loop" label={w("Goes round for as long as a key is held")} words={w("Goes round")} on={l.own.loop} onClick={() => studio.setLayer(l.id, { own: { ...l.own!, loop: !l.own!.loop } })} /></div>

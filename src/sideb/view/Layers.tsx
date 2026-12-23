@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { BEAT, END, barOf, barsOf, clamp, free, heard, type Layer, type Part } from "../model";
 import { nameOf, studio, useStudio } from "../studio";
-import { blockActs } from "./acts";
-import { Btn, HUES, Icon, Menu, Shape, iconOf, drawWave, follow, gesture, hue, point, secondsOf, sideOf, useFrame, usePhone } from "./ui";
+import { blockActs, cycling, layerActs } from "./acts";
+import { Btn, CMD, Icon, Menu, Shape, iconOf, drawWave, follow, gesture, hue, point, secondsOf, sideOf, under, useFrame, usePhone } from "./ui";
 import { w } from "@/content/say";
 
 /*
@@ -11,12 +11,42 @@ import { w } from "@/content/say";
   moves it, and dragging its end makes it go on for longer.
 */
 type Rect = [x0: number, y0: number, x1: number, y1: number];
-export function Layers({ add, marks, plan }: { add: () => void; marks: () => void; plan: () => void }) {
+type Opens = { add: () => void; marks: () => void; plan: () => void };
+/** The song: what can be done to it on top, and the layers themselves under that. */
+export function Song(opens: Opens) {
+  const phone = usePhone();
+  return <section className="song" aria-label={w("The song")}>{!phone && <SongBar {...opens} />}<Layers /></section>;
+}
+/** Everything here works on the block that is picked, or on all of them if several are. */
+function SongBar({ add, marks, plan }: Opens) {
+  const s = useStudio(), x = studio.part, B = barOf(s.piece), n = s.many.length, off = !studio.chosen.length, [menu, setMenu] = useState<ReturnType<typeof under> | null>(null), ids = new Set(studio.chosen), quiet = !off && s.piece.layers.every((l) => l.parts.every((q) => !ids.has(q.id) || q.mute));
+  const from = x ? Math.floor(x.at / B) + 1 : 0, to = x ? Math.ceil((x.at + x.len) / B) : 0;
+  return (
+    <div className="song-bar">
+      <Btn icon="add" label={w("Add a layer")} words={w("Add a layer")} className="tl-add" aria-haspopup="dialog" onClick={add} />
+      <div className="song-acts" role="group" aria-label={n > 1 ? w("Picked blocks") : w("This block")}>
+        <p>{n > 1 ? w("{n} blocks", { n }) : !x ? w("No block picked") : to > from ? w("Bars {a} to {b}", { a: from, b: to }) : w("Bar {n}", { n: from })}</p>
+        <Btn icon="copy" label={w("Put a copy straight after")} words={w("Duplicate")} keys={`${CMD}D`} disabled={off} onClick={() => studio.copyPart()} />
+        <Btn icon="cut" label={w("Cut it in two at the line")} words={w("Split")} keys="S" disabled={off || n > 1} onClick={() => studio.split()} />
+        <Btn icon="hush" label={quiet ? w("Let it sound again") : w("Silence it")} words={w("Mute")} keys="M" on={quiet} disabled={off} onClick={() => studio.mutePart()} />
+        <Btn icon="cycle" className="ed-cycle" label={cycling(s) ? w("Stop repeating this block") : w("Play only this block, again and again")} words={w("Loop")} on={cycling(s)} disabled={off || n > 1} onClick={() => studio.cycle()} />
+        <Btn icon="bin" label={w("Delete it")} words={w("Delete")} keys="Del" disabled={off} onClick={() => studio.dropPart()} />
+        <Btn icon="more" className="song-more" label={w("More for this block")} aria-haspopup="menu" disabled={off} onClick={(e) => setMenu(under(e.currentTarget))} />
+      </div>
+      <div className="song-plan">
+        <Btn icon="flag" label={w("Names over the bars, such as verse and chorus")} words={w("Sections")} aria-haspopup="dialog" onClick={marks} />
+        <Btn icon="song_plan" className="tl-plan" label={w("Lay it out as a song: intro, verses and choruses")} words={w("Song layout")} aria-haspopup="dialog" onClick={plan} />
+      </div>
+      {menu && <Menu at={menu} label={w("Block")} acts={blockActs(s)} close={() => setMenu(null)} />}
+    </div>
+  );
+}
+function Layers() {
   const s = useStudio(), phone = usePhone(), { piece } = s, on = heard(piece), all = barsOf(piece), B = barOf(piece), most = Math.floor(END / B);
   const box = useRef<HTMLDivElement>(null), line = useRef<HTMLElement>(null), take = useRef<HTMLElement>(null), meters = useRef(new Map<number, HTMLElement>()), levels = useRef(new Map<number, number>()), hands = useRef(0);
-  const [view, setView] = useState(0), [zoom, setZoom] = useState(0), [fit, setFit] = useState(16), [rect, setRect] = useState<Rect | null>(null), [menu, setMenu] = useState<ReturnType<typeof point> | null>(null);
+  const [view, setView] = useState(0), [zoom, setZoom] = useState(0), [fit, setFit] = useState(16), [rect, setRect] = useState<Rect | null>(null), [menu, setMenu] = useState<ReturnType<typeof point> | null>(null), [head, setHead] = useState<{ id: number; at: ReturnType<typeof point> } | null>(null), [high, setHigh] = useState(0);
   useLayoutEffect(() => {
-    const el = box.current!, size = () => setView(Math.max(0, el.clientWidth - sideOf(el)));
+    const el = box.current!, size = () => { setView(Math.max(0, el.clientWidth - sideOf(el))); setHigh(el.clientHeight); };
     size(); const o = new ResizeObserver(size); o.observe(el); return () => o.disconnect();
   }, [phone]);
   // A piece opens with all of it in view. After that the size only changes when asked.
@@ -51,13 +81,15 @@ export function Layers({ add, marks, plan }: { add: () => void; marks: () => voi
     }, (moved) => { setRect(null); swallow.current = moved; if (moved) { studio.choose(got); setTimeout(() => { swallow.current = false; }); } });
   };
   const swallow = useRef(false), secs = piece.marks ?? [], end = Math.max(all, 1) * B;
+  // The rows share the height there is, so a short piece is easy to hit and a long one still fits.
+  const rows = Math.max(4, piece.layers.length + (s.tape ? 1 : 0)), row = phone && innerHeight <= 540 ? undefined : clamp(Math.floor((high - (secs.length ? 52 : 30) - (phone ? 12 : 0)) / rows), phone ? 64 : 44, 80), led = head && piece.layers.find((l) => l.id === head.id);
 
   return (
-    <section className="tl" aria-label={w("Layers")} ref={box} data-lenis-prevent="" data-marks={secs.length > 0 || undefined} style={{ "--w": `${bw}px`, "--bars": bars, "--four": B === BEAT * 4 ? 4 : 2 } as CSSProperties} onWheel={() => { hands.current = performance.now(); }} onPointerDown={frame} onClickCapture={(e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); } }}>
+    <div className="tl" role="group" aria-label={w("Layers")} ref={box} data-lenis-prevent="" data-marks={secs.length > 0 || undefined} style={{ "--w": `${bw}px`, "--bars": bars, "--four": B === BEAT * 4 ? 4 : 2, ...(row && { "--row": `${row}px` }) } as CSSProperties} onWheel={() => { hands.current = performance.now(); }} onPointerDown={frame} onClickCapture={(e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); } }}>
       <div className="tl-row tl-top">
         <div className="tl-head" data-side="">
-          <Btn icon="add" label={w("Add a layer")} words={phone ? w("Layer") : w("Add")} className="tl-add" aria-haspopup="dialog" onClick={add} />
-          {!phone && <><Btn icon="song_plan" className="tl-plan" label={w("Lay it out as a song")} aria-haspopup="dialog" onClick={plan} /><Btn icon="flag" label={w("Sections, such as verse and chorus")} aria-haspopup="dialog" onClick={marks} /><Btn icon="less" label={w("Show more bars")} disabled={bw <= 16} onClick={() => setZoom(zoom - 1)} /><Btn icon="add" label={w("Show fewer bars")} disabled={bw >= 220} onClick={() => setZoom(zoom + 1)} /></>}
+          {!phone && <span>{w(piece.layers.length === 1 ? "{n} layer" : "{n} layers", { n: piece.layers.length })}</span>}
+          <Btn icon="less" label={w("Show more bars")} disabled={bw <= (phone ? 34 : 16)} onClick={() => setZoom(zoom - 1)} /><Btn icon="add" label={w("Show fewer bars")} disabled={bw >= 220} onClick={() => setZoom(zoom + 1)} />
         </div>
         <div className="tl-ruler" role="slider" tabIndex={0} aria-label={w("Place in the piece, in bars")} aria-valuemin={1} aria-valuemax={bars} aria-valuenow={Math.floor(studio.player.spot / B) + 1} onPointerDown={seek}
           onKeyDown={(e) => { const d = { ArrowRight: B, ArrowLeft: -B, Home: -1e9 }[e.key]; if (d) { e.preventDefault(); studio.seek(clamp(Math.floor(studio.player.tick() / B) * B + d, 0, bars * B)); } }}>
@@ -68,7 +100,7 @@ export function Layers({ add, marks, plan }: { add: () => void; marks: () => voi
       </div>
       {piece.layers.map((l) => (
         <div className="tl-row" key={l.id} data-layer={l.id} style={hue(l)} data-off={!on(l) || undefined} data-on={(l.id === s.layer && s.open && !s.mix) || undefined}>
-          <div className="tl-head">
+          <div className="tl-head" onClick={(e) => { if (e.target === e.currentTarget) studio.pick(l.id); }} onContextMenu={(e) => { if (phone) return; e.preventDefault(); setHead({ id: l.id, at: point(e) }); }}>
             <button type="button" className="tl-name" aria-label={w("{name}, open", { name: nameOf(l) })} onClick={() => studio.pick(l.id)}><Icon name={iconOf(l)} /><span>{nameOf(l)}</span></button>
             <div className="tl-ms">
               <button type="button" aria-pressed={l.mute} aria-label={w("Mute {name}", { name: nameOf(l) })} data-tip={w("Mute")} onClick={() => studio.setLayer(l.id, { mute: !l.mute })}>M</button>
@@ -76,6 +108,7 @@ export function Layers({ add, marks, plan }: { add: () => void; marks: () => voi
             </div>
             {!phone && <label className="tl-vol" data-tip={w("Volume")}><i ref={(el) => { if (el) meters.current.set(l.id, el); else meters.current.delete(l.id); }} />
               <input type="range" min={0} max={1} step={0.01} value={l.vol} aria-label={w("Volume of {name}", { name: nameOf(l) })} style={{ "--p": l.vol } as CSSProperties} onChange={(e) => studio.setLayer(l.id, { vol: +e.target.value }, "vol")} onDoubleClick={() => studio.setLayer(l.id, { vol: 0.75 })} /></label>}
+            {!phone && <Btn icon="more" className="tl-more" label={w("More for {name}", { name: nameOf(l) })} aria-haspopup="menu" onClick={(e) => setHead({ id: l.id, at: under(e.currentTarget) })} />}
           </div>
           <Lane l={l} bw={bw} B={B} bars={bars} box={box} phone={phone} rec={s.rec === "on" && !s.tape && l.id === s.layer ? take : null} menu={(e) => setMenu(point(e))} />
         </div>
@@ -84,7 +117,8 @@ export function Layers({ add, marks, plan }: { add: () => void; marks: () => voi
       {rect && <i className="tl-rect" style={{ left: rect[0], top: rect[1], width: rect[2] - rect[0], height: rect[3] - rect[1] }} />}
       <i className="tl-line" ref={line} data-rec={s.rec === "on" || undefined} />
       {menu && <Menu at={menu} label={w("Block")} acts={blockActs(s)} close={() => setMenu(null)} />}
-    </section>
+      {head && led && <Menu at={head.at} label={nameOf(led)} acts={layerActs(s, led)} close={() => setHead(null)} />}
+    </div>
   );
 }
 
@@ -114,7 +148,7 @@ function Lane({ l, bw, B, bars, box, phone, rec, menu }: { l: Layer; bw: number;
 
 function Block({ l, x, bw, B, box, phone, on, missing, menu }: { l: Layer; x: Part; bw: number; B: number; box: React.RefObject<HTMLDivElement | null>; phone: boolean; on: boolean; missing: boolean; menu: (e: React.MouseEvent) => void }) {
   const moved = useRef(false), wave = useRef<HTMLCanvasElement>(null), k = bw / B, song = l.kind === "song", grid = song ? BEAT : B, { changed, piece: { bpm }, many } = useStudio();
-  useEffect(() => { if (song && wave.current) drawWave(wave.current, l, x.from, secondsOf(l, x.len), HUES[l.hue]); }, [song, l, x.from, x.len, bw, changed, bpm]);
+  useEffect(() => { if (song && wave.current) drawWave(wave.current, l, x.from, secondsOf(l, x.len), "#0d0d0f"); }, [song, l, x.from, x.len, bw, changed, bpm]);
   const down = (e: React.PointerEvent) => {
     moved.current = false;
     // A finger scrolls the bars. Only the block that is picked follows it.
