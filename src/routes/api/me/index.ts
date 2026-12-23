@@ -4,6 +4,7 @@ import { signedIn, type Me, type Session } from "@/server/auth.server";
 import { supa } from "@/server/supa.server";
 import { json, read, safely, z } from "@/server/http.server";
 import { ordersOf, under } from "@/server/orders.server";
+import { none, take } from "@/server/practice.server";
 
 /** What the page may know. Order links are only made for the person they belong to. */
 const show = ({ me, suggested, ways }: Pick<Session, "me" | "suggested" | "ways">) => ({ email: me.email, name: me.name, country: me.country, city: me.city, phone: me.phone, complete: !!me.completed_at, owner: me.owner, since: me.created_at, suggested, ways });
@@ -15,7 +16,7 @@ const Details = z.object({ name: words(2), city: words(1), country: z.string().r
 export const Route = createFileRoute("/api/me/")({
   server: { handlers: {
     GET: ({ request }) => safely("me", () => signedIn(request, async (s) =>
-      json({ me: show(s), ...(new URL(request.url).searchParams.has("orders") ? { orders: await ordersOf(s.me.id, s.me.email).catch((e: Error) => { console.error("[me] orders", e.message.slice(0, 80)); return null; }) } : {}) }))),
+      json({ me: show(s), ...(new URL(request.url).searchParams.has("orders") ? { orders: none(request) ? [] : await take(request).then(() => ordersOf(s.me.id, s.me.email)).catch((e: Error) => { console.error("[me] orders", e.message.slice(0, 80)); return null; }) } : {}) }))),
     POST: ({ request }) => safely("me", async () => {
       const input = await read(request, Details);
       if (input instanceof Response) return input;

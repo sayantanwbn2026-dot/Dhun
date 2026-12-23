@@ -17,6 +17,9 @@ if (VERCEL) {
   process.env.DATA_DIR ||= "/tmp/dhun"; // the only folder that can be written to, and it is emptied often
   process.env.IP_HEADER ||= "x-real-ip"; // Vercel writes this itself
   process.env.DATABASE_POOL ||= "3";
+  // Packed along by scripts/vercel.mjs for a practice shop. A real one never uses them.
+  const kit = (name) => fileURLToPath(new URL(`./practice/${name}`, import.meta.url));
+  if (existsSync(kit("key"))) { process.env.TEST_SECRET ||= readFileSync(kit("key"), "utf8"); process.env.BLANK_DB ||= kit("blank.tar.gz"); }
 }
 
 const root = process.env.DIST_DIR ?? fileURLToPath(new URL("./dist", import.meta.url));

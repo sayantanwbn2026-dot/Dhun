@@ -1,5 +1,5 @@
 import { json } from "./http.server";
-import { nudge } from "./jobs.server";
+import { after, nudge } from "./jobs.server";
 import { receive, work } from "./orders.server";
 import { pay } from "./pay/index.server";
 
@@ -8,6 +8,6 @@ export async function hook(request: Request) {
   let event;
   try { event = await pay.verifyWebhook(request); } catch { return json({ error: "signature" }, 400); }
   await receive(event);
-  setImmediate(() => void work(event.paymentId).then(nudge, (e) => console.error("[webhook]", e.message)));
+  after(new Promise<void>((go) => setImmediate(go)).then(() => work(event.paymentId)).then(nudge, (e: Error) => console.error("[webhook]", e.message)));
   return json({ received: true });
 }

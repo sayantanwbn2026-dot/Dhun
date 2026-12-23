@@ -2,7 +2,7 @@ import { SHOP, type CurrencyCode, type PlanId } from "@/config";
 import { fill, planOf, price } from "@/shop/money";
 import { known as pricesKnown } from "./content.server";
 import { q, tx, type Q, type Row } from "./db.server";
-import { hash, open, random, same, seal, sign, unseal } from "./env.server";
+import { APART, hash, open, random, same, seal, sign, unseal } from "./env.server";
 import { enqueue } from "./outbox.server";
 import { down, pay } from "./pay/index.server";
 import type { PaymentStatus, ProviderEvent } from "./pay/types";
@@ -34,8 +34,15 @@ async function move(q: Q, id: number, to: Status, set: Row = {}) {
 export const tokenOf = (publicId: string) => sign("order", publicId);
 const newId = () => { const abc = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; return [...Buffer.from(random(10), "base64url")].map((b) => abc[b & 31]).join(""); };
 
+const hits = new Map<string, { n: number; until: number }>();
 /** Counts a hit. True while under the limit. Addresses are kept only as hashes, and briefly. */
 export async function under(key: string, max: number, minutes: number) {
+  if (APART) { // every copy counts for itself there anyway, so nobody waits for a database to start
+    const now = Date.now(), id = hash(key), old = hits.get(id), n = old && old.until > now ? old.n + 1 : 1;
+    if (hits.size > 5000) hits.forEach((h, k) => { if (h.until < now) hits.delete(k); });
+    hits.set(id, { n, until: n > 1 ? old!.until : now + minutes * 60_000 });
+    return n <= max;
+  }
   const [r] = await q(
     `insert into limits (key, hits, until) values ($1, 1, now() + $2 * interval '1 minute')
      on conflict (key) do update set hits = case when limits.until < now() then 1 else limits.hits + 1 end,

@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import type { MeView } from "@/routes/api/me/index";
 import type { MyOrder } from "@/server/orders.server";
-import { send } from "@/shop/api";
+import { ask, send } from "@/shop/api";
 export type { MeView, MyOrder };
 
 /** `likely`: this browser has signed in before, so pages can hold the place for the profile button. */
@@ -23,7 +23,7 @@ export function loadMe(orders = false): Promise<void> {
   if (!state.likely) setMe({ likely: true });
   return (asking = (async () => {
     try {
-      const r = await fetch(`/api/me${orders ? "?orders=1" : ""}`, { signal: AbortSignal.timeout(12_000) });
+      const r = await ask(`/api/me${orders ? "?orders=1" : ""}`, { signal: AbortSignal.timeout(12_000) });
       if (r.status === 401) return setMe(OUT);
       if (!r.ok) return setMe({ status: "down" });
       const b = (await r.json()) as { me: MeView; orders?: MyOrder[] | null };

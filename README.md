@@ -88,7 +88,7 @@ npm start
 Every push to `main` deploys. `scripts/vercel.mjs` packs the site, and `server.mjs` runs as one function in Mumbai.
 Set these under Project, Settings, Environment Variables, then redeploy:
 
-- `DATABASE_URL`: Supabase, Connect, *Transaction pooler* address, with the database password in it. **Without it, test orders disappear whenever Vercel restarts the function.** The tables are made on the first visit.
+- `DATABASE_URL`: Supabase, Connect, *Transaction pooler* address, with the database password in it. **Real orders need it.** Until it is there the shop can only practise: Vercel runs many copies of the site, and a test order is remembered by nothing but the browser tab it was made in (`src/server/practice.server.ts`). The tables are made on the first visit.
 - `APP_SECRET`: 64 random characters. Keep it the same, or old order links stop working.
 - `CRON_SECRET`: random characters, for the daily clean-up. For emails that go out on time on a quiet day, call `/api/jobs` every minute from a scheduler with `Authorization: Bearer` and this value.
 - `SITE_URL`: only once you have your own domain.

@@ -7,14 +7,18 @@ import { LIVE_READY } from "./pay/live.server";
 export const env = (name: string) => process.env[name]?.trim() || null;
 export const DATA = env("DATA_DIR") ?? ".data";
 export const TEST = SHOP.mode === "test";
+/** On Vercel the site runs in many copies at once. Until DATABASE_URL is set they share no database, and a practice shop has to manage without one (practice.server.ts). */
+export const APART = TEST && !!process.env.VERCEL && !env("DATABASE_URL");
 
 let key: string | null = null;
-/** Set APP_SECRET yourself. In test mode one is made and kept in the data folder. */
+/** Set APP_SECRET yourself. In test mode one is made: on Vercel with every build, the same for all copies, and elsewhere in the data folder. */
 function secret() {
   if (key) return key;
   key = env("APP_SECRET");
   if (key) return key;
   if (!TEST) throw new Error("APP_SECRET is not set");
+  key = env("TEST_SECRET");
+  if (key) return key;
   const file = join(DATA, "secret");
   mkdirSync(DATA, { recursive: true });
   if (!existsSync(file)) writeFileSync(file, randomBytes(32).toString("hex"), { mode: 0o600 });

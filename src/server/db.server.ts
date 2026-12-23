@@ -1,6 +1,6 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DATA, env } from "./env.server";
+import { APART, DATA, env } from "./env.server";
 import { SUPABASE_CA } from "./supabase-ca";
 
 export type Row = Record<string, any>;
@@ -32,9 +32,10 @@ async function connect(): Promise<Db> {
       },
     };
   }
-  const { PGlite } = await import("@electric-sql/pglite");
-  mkdirSync(DATA, { recursive: true });
-  const lite = new PGlite(join(DATA, "postgres"));
+  const { PGlite } = await import("@electric-sql/pglite"), blank = env("BLANK_DB");
+  if (!APART) mkdirSync(DATA, { recursive: true });
+  // A copy on Vercel keeps nothing for long, so its database stays in memory. Starting from a ready-made blank one takes a fraction of the time.
+  const lite = APART ? new PGlite(blank ? { loadDataDir: new Blob([readFileSync(blank)], { type: "application/x-gzip" }) } : {}) : new PGlite(join(DATA, "postgres"));
   await lite.waitReady;
   return {
     q: async (sql, params) => (await lite.query(sql, params as unknown[])).rows as never,

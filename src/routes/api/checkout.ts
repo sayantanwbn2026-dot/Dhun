@@ -4,6 +4,7 @@ import { session, withCookies } from "@/server/auth.server";
 import { TEST, env } from "@/server/env.server";
 import { countryOf, email, ipOf, json, read, safely, z } from "@/server/http.server";
 import { checkout } from "@/server/orders.server";
+import { give, take } from "@/server/practice.server";
 
 // A price is not part of this. If one is sent it is dropped without being read.
 const Shape = z.object({ plan: z.enum(PLAN_IDS), currency: z.enum(["USD", "EUR", "GBP"]), email, key: z.string().regex(/^[\w-]{20,64}$/) });
@@ -15,7 +16,8 @@ export const Route = createFileRoute("/api/checkout")({
     if (input instanceof Response) return input;
     // Being signed in only adds the order to their account. If that can't be checked, the sale goes on.
     const s = request.headers.get("cookie")?.includes("dhun_") ? await session(request).catch(() => null) : null;
+    await take(request);
     const out = await checkout(input, { ip: ipOf(request), country: countryOf(request), limited: !(TEST && env("RATE_LIMIT") === "off"), userId: s?.me.id });
-    return withCookies(json(out, out.ok ? 200 : CODE[out.error]), s?.set ?? []);
+    return withCookies(json(out, out.ok ? 200 : CODE[out.error], "id" in out ? await give(request, out.id) : {}), s?.set ?? []);
   }) } },
 });

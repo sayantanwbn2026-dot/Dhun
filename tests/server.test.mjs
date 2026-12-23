@@ -19,8 +19,9 @@ test("money", opts, async (t) => {
       assert.equal(mails(same.email).length, 1);
     }),
     t.test("a price sent by the browser is ignored", async () => {
-      const { body } = await buy({ price: 1, amount: 1 });
+      const { body, headers } = await buy({ price: 1, amount: 1 });
       assert.equal(body.amount, 2499);
+      assert.equal(headers.get("x-practice"), null, "a shop with a database keeps its own orders");
       assert.equal((await order(body)).total, "$24.99");
     }),
     t.test("the same webhook three times, and events in the wrong order", async () => {

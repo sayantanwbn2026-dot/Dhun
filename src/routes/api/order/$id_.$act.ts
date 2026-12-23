@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { email, json, read, safely, z } from "@/server/http.server";
 import { nudge } from "@/server/jobs.server";
 import { askRefund, find, fixEmail, setAccount, setReminders, view } from "@/server/orders.server";
+import { give, take } from "@/server/practice.server";
 
 const token = z.string().max(100);
 const SHAPES = {
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/api/order/$id_/$act")({
     if (!shape) return json({ error: "not found" }, 404);
     const input = await read(request, shape as z.ZodType<Record<string, any>>);
     if (input instanceof Response) return input;
+    await take(request);
     const o = await find(params.id, input.token);
     if (!o) return json({ error: "not found" }, 404);
     if (params.act === "details") await setAccount(o, input.email);
@@ -23,6 +25,6 @@ export const Route = createFileRoute("/api/order/$id_/$act")({
     else if (params.act === "refund") { if (!(await askRefund(o, input.reason, input.note))) return json({ error: "used" }, 409); }
     else { const r = await fixEmail(o, input.email, input.proof); if (r !== "ok") return json({ error: r }, r === "busy" ? 429 : 409); }
     nudge();
-    return json(await view((await find(params.id, input.token))!));
+    return json(await view((await find(params.id, input.token))!), 200, await give(request, params.id));
   }) } },
 });
