@@ -89,7 +89,7 @@ function Tracks({ add }: { add: () => void }) {
   const plain = (what: "side" | "rows") => { store.set(what, ""); (what === "side" ? setSide : setTall)(null); };
   const secs = piece.marks ?? [], end = Math.max(all, 1) * B;
   // The rows share the height there is, so a short piece is easy to hit and a long one still fits.
-  const rows = Math.max(4, piece.layers.length + (s.tape ? 1 : 0)), row = phone && innerHeight <= 540 ? undefined : !phone && tall ? tall : clamp(Math.floor((high - (secs.length ? 58 : 36) - (phone ? 12 : 0) - (s.energy && !phone ? 56 : 0)) / rows), phone ? 64 : 44, 72), led = head && piece.layers.find((l) => l.id === head.id);
+  const rows = Math.max(4, piece.layers.length + (s.tape ? 1 : 0)), row = phone && innerHeight <= 540 ? undefined : !phone && tall ? tall : clamp(Math.floor((high - (secs.length ? 58 : 36) - (phone ? 12 : 0) - (s.energy && !phone ? 56 : 0)) / rows), phone ? 64 : 40, 72), led = head && piece.layers.find((l) => l.id === head.id);
 
   return (
     <div className="tl" role="group" aria-label={w("Tracks")} ref={box} data-lenis-prevent="" data-hand={phone ? undefined : s.hand} data-marks={secs.length > 0 || undefined} data-low={(row !== undefined && row < 42) || undefined} style={{ "--w": `${bw}px`, "--bars": bars, "--four": B === BEAT * 4 ? 4 : 2, ...(row && { "--row": `${row}px` }), ...(side && !phone && { "--side": `${side}px` }) } as CSSProperties} onWheel={() => { hands.current = performance.now(); }} onPointerDown={() => { hands.current = performance.now(); }}>

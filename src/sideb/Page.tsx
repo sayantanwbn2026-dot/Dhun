@@ -75,7 +75,7 @@ function useKeys(open: (p: Panel) => void) {
       press(e, open);
     };
     const area = (e: Event) => { const el = e.target as Element, to = el.closest?.(".song") ? "song" : el.closest?.(".dock, .win") ? "pane" : null; if (to && to !== studio.s.area) studio.set({ area: to }); };
-    const tab = (e: KeyboardEvent) => { if (e.key === "Tab") walk.on = true; }, point = () => { walk.on = false; };
+    const tab = (e: KeyboardEvent) => { if (e.key === "Tab") { walk.on = true; delete document.documentElement.dataset.mouse; } }, point = () => { walk.on = false; document.documentElement.dataset.mouse = ""; };
     // Some browsers press a button when the space bar comes up again, even if it already did something else.
     const up = (e: KeyboardEvent) => { if (e.code === "Space" && !walk.on && !typing() && !document.querySelector("dialog[open], .pop") && (e.target as Element).matches?.("button, a")) e.preventDefault(); };
     addEventListener("keydown", tab, true); addEventListener("pointerdown", point, true); addEventListener("keyup", up);

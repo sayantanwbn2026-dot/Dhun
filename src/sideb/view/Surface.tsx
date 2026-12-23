@@ -119,8 +119,9 @@ export function Waves({ l, base }: { l: Layer; base: number }) {
     if (!touched && !kept.length && !fingers.current.size && empty) { const t = still ? 1 : Math.min(1, (performance.now() / 4200) % 1.35), m = Math.round(60 * t); line(Array.from({ length: m }, (_, i) => ({ x: 0.16 + (0.68 * i) / 59, y: 0.5 + 0.22 * Math.sin((i / 59) * Math.PI * 2.6) })), 0.6); }
     for (const d of kept) line(d.pts, 0.75);
     // Which note each height is.
-    c.font = `500 11px ${FONT}`; c.textBaseline = "middle"; c.textAlign = "left"; const lit = new Set([...fingers.current.values()].map((f) => f.row));
-    rows.forEach((p, i) => { const root = !drums && pc(p - studio.s.piece.root) === 0; c.fillStyle = lit.has(i) ? "#fcfcfc" : root || drums ? "rgba(252,252,252,.72)" : "rgba(252,252,252,.4)"; c.fillText(drums ? padName(l, p) : named(p), 12, H * (1 - (i + 0.5) / n)); });
+    c.font = `500 11px ${FONT}`; c.textBaseline = "middle"; c.textAlign = "left"; const lit = new Set([...fingers.current.values()].map((f) => f.row)), tight = H / n < 13 && !drums;
+    const shade = c.createLinearGradient(0, 0, 56, 0); shade.addColorStop(0, "#09090a"); shade.addColorStop(0.72, "#09090a"); shade.addColorStop(1, "rgba(9,9,10,0)"); if (!drums) { c.fillStyle = shade; c.fillRect(0, 0, 56, H); }
+    rows.forEach((p, i) => { const root = !drums && pc(p - studio.s.piece.root) === 0; if (tight && !root && !lit.has(i) && i % 2) return; c.fillStyle = lit.has(i) ? "#fcfcfc" : root || drums ? "rgba(252,252,252,.72)" : "rgba(252,252,252,.4)"; c.fillText(drums ? padName(l, p) : named(p), 12, H * (1 - (i + 0.5) / n)); });
     for (const f of fingers.current.values()) { line(f.trail, 1, 2.5); const y = Math.round(H * (1 - (f.row + 0.5) / n)) + 0.5; c.fillStyle = "rgba(255,255,255,.28)"; c.fillRect(0, y - 0.5, W, 1); c.fillStyle = "#fcfcfc"; c.fillRect(f.x * W - 5, (1 - f.y) * H - 5, 10, 10); }
     for (const h of heads) { c.fillStyle = "#fcfcfc"; c.fillRect(h.x * W - 4, (1 - h.y) * H - 4, 8, 8); }
   });
