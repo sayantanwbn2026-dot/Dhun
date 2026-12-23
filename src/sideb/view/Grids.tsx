@@ -98,7 +98,7 @@ export function Beats({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
 const BeatRow = memo(function BeatRow({ p, name, cols, snap, bar, pulse, on, off, focus, picked, hear }: { p: number; name: string; cols: number; snap: number; bar: number; pulse: number; on: string; off: boolean; focus: number; picked: boolean; hear: () => void }) {
   const hits = new Map(on ? on.split(",").map((h) => h.split(":").map(Number) as [number, number]) : []);
   return (
-    <div className="gr-row" data-picked={picked || undefined} data-off={off || undefined}><button type="button" className="gr-name" title={name} aria-label={w("Hear {name}", { name })} onClick={hear}><span>{name}</span></button>
+    <div className="gr-row" data-picked={picked || undefined} data-off={off || undefined}><button type="button" className="gr-name" data-tip={name} aria-label={w("Hear {name}", { name })} onClick={hear}><span>{name}</span></button>
       <div className="gr-cells" role="group" aria-label={name}>{Array.from({ length: cols }, (_, c) => { const v = hits.get(c), t = c * snap, beat = Math.floor((t % bar) / pulse); return <button key={c} type="button" data-p={p} data-c={c} data-odd={beat % 2 || undefined} data-one={(t % bar === 0 && c > 0) || undefined} tabIndex={c === focus ? 0 : -1} aria-pressed={v !== undefined} aria-label={w("{name}, bar {bar}, beat {beat}, step {step}", { name, bar: Math.floor(t / bar) + 1, beat: beat + 1, step: Math.floor(((t % bar) % pulse) / snap) + 1 })} style={v ? ({ "--v": v / 127 } as CSSProperties) : undefined} />; })}</div>
     </div>
   );
@@ -244,7 +244,7 @@ export function Wave({ l, x, zoom }: { l: Layer; x: Part; zoom: number }) {
     <div className="gr wv" ref={box} data-lenis-prevent="">
       <div className="wv-in" style={{ width: W }}>
         <canvas ref={pic} />
-        <div className="wv-part" style={{ left: x.from * pps, width: long * pps }} onPointerDown={drag("all")}>{(x.in || x.out) && <svg viewBox={`0 0 ${x.len} 1`} preserveAspectRatio="none" aria-hidden="true"><path d={`M0 0H${x.in ?? 0}L0 1zM${x.len} 0V1L${x.len - (x.out ?? 0)} 0z`} /></svg>}<b onPointerDown={drag("a")} title={w("Start of the block")} /><b onPointerDown={drag("b")} title={w("End of the block")} /></div>
+        <div className="wv-part" style={{ left: x.from * pps, width: long * pps }} onPointerDown={drag("all")}>{(x.in || x.out) && <svg viewBox={`0 0 ${x.len} 1`} preserveAspectRatio="none" aria-hidden="true"><path d={`M0 0H${x.in ?? 0}L0 1zM${x.len} 0V1L${x.len - (x.out ?? 0)} 0z`} /></svg>}<b onPointerDown={drag("a")} data-tip={w("Start of the block")} /><b onPointerDown={drag("b")} data-tip={w("End of the block")} /></div>
         <i className="gr-line" ref={line} />
       </div>
     </div>

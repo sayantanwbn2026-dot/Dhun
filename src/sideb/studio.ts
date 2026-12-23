@@ -4,7 +4,8 @@ import { BEAT, BPM, END, LOOPS, MOST_FX, MOST_LAYERS, MOST_NOTES, MOST_PADS, RES
 import { Player, type Caught, type Status } from "./player";
 import { decode, encode, fromLink } from "./recipe";
 import { fromMidi, openProject } from "./project";
-import { blank, starter, type Idea } from "./starters";
+import { bassUnder, chordal, compose, isBass, kicksIn, layOut, STYLES, weave, withFill, withGhosts, around, type Style, type Walk } from "./make";
+import { blank, starter, type Idea, type Loop } from "./starters";
 import { kitOf } from "./sound/drums";
 import { effect } from "./sound/fx";
 import { toneOf } from "./sound/tones";
@@ -16,13 +17,19 @@ export type Tab = "notes" | "ideas" | "play" | "sound" | "fx" | "lines";
 export type Mix = "levels" | "fx" | "lines";
 /** What a press does on the notes. */
 export type Pen = "draw" | "pick" | "cut" | "rub";
+/** How Play is played: on keys or pads, on the water, or on strings. */
+export type Way = "keys" | "waves" | "strings";
+/** How a chord is struck while its button stays down. */
+export type Strum = "once" | "beat" | "folk" | "off";
+/** What the water does with a finger. */
+export type Surf = { /** Ticks between notes while the finger stays down. Nothing means they follow the finger. */ every: number; side: "tone" | "loud" | "room" | "echo"; follow: boolean; keep: boolean; /** The chord on the strings: 1 to 7, 0 for whatever the other layers play, -1 for the whole scale. */ chord: number; strum: Strum };
 /** A layer, or the master. */
 export type Strip = number | null;
 export type State = {
   piece: Piece; layer: number | null; part: number | null; /** Several blocks picked at once. */ many: number[]; open: boolean; tab: Tab; mix: Mix | null;
   status: Status; playing: boolean; rec: "off" | "count" | "on";
   loop: boolean; range: [number, number] | null; click: boolean;
-  snap: number; pen: Pen; tools: boolean; ghosts: boolean; /** The pad whose row or sound is open. */ pad: number; /** The notes that are picked. */ sel: ReadonlySet<Note>; keyOnly: boolean; loud: boolean; tidy: boolean; octave: number; chords: boolean;
+  snap: number; pen: Pen; tools: boolean; ghosts: boolean; /** The pad whose row or sound is open. */ pad: number; /** The notes that are picked. */ sel: ReadonlySet<Note>; keyOnly: boolean; loud: boolean; tidy: boolean; octave: number; chords: boolean; way: Way; surf: Surf; lib: boolean;
   busy: string | null; error: string | null; say: string; gone: string[]; undo: number; redo: number; changed: number; /** Goes up when another piece is opened. */ opened: number;
 };
 export const store = {
@@ -38,7 +45,7 @@ export const padsOf = (l: Layer) => Array.from({ length: MOST_PADS }, (_, p) => 
 class Studio {
   s: State = {
     piece: starter(0), layer: null, part: null, many: [], open: false, tab: "notes", mix: null, status: "off", playing: false, rec: "off", loop: false, range: null, click: false,
-    snap: STEP, pen: "draw", tools: false, ghosts: false, pad: 0, sel: new Set(), keyOnly: true, loud: false, tidy: true, octave: 0, chords: false, busy: null, error: null, say: "", gone: [], undo: 0, redo: 0, changed: 0, opened: 0,
+    snap: STEP, pen: "draw", tools: false, ghosts: false, pad: 0, sel: new Set(), keyOnly: true, loud: false, tidy: true, octave: 0, chords: false, way: "keys", surf: { every: 48, side: "tone", follow: true, keep: true, chord: 0, strum: "once" }, lib: false, busy: null, error: null, say: "", gone: [], undo: 0, redo: 0, changed: 0, opened: 0,
   };
   private subs = new Set<() => void>(); private past: Piece[] = []; private future: Piece[] = []; private last = { tag: "", at: 0 };
   player = new Player({
@@ -210,6 +217,44 @@ class Studio {
     this.edit((p) => this.onPart(id, (x, l) => { const bar = this.bar, loop = idea.bars * bar; let len = x.len; while (len < loop && free(l, x.at, x.at + len + bar, x.id)) len += bar; return { ...x, loop, len, notes: rebar(idea.notes(p), BAR, bar) }; })(p), "idea", { say: w("{name} is in this block. Undo brings back what was there.", { name: idea.name }) });
     if (!this.s.playing) { const x = this.part; if (x) this.player.play(x.at); }
   }
+  /** A ready pattern on a layer of its own, with a sound that suits it. */
+  addLoop(x: Loop, bar = 0) {
+    const p = this.s.piece; if (p.layers.length >= MOST_LAYERS) { this.set({ error: w("A piece holds {most} layers. Delete one first.", { most: MOST_LAYERS }) }); return; }
+    const B = this.bar, bass = x.kind === "tone" && toneOf(x.sound).group === "Bass", y = part(bar, clamp(barsOf(p) - bar, 4, 32), x.bars, rebar(x.notes(p), BAR, B), 0, B), l = layer(x.kind, x.sound, nextHue(p), [y], { room: x.kind === "drums" ? 0.06 : bass ? 0 : 0.25, vol: bass || x.kind === "drums" ? 0.75 : 0.62 });
+    this.edit((q) => ({ ...q, layers: [...q.layers, l] }), "", { layer: l.id, part: y.id, many: [], mix: null, open: true, tab: "notes", say: w("{name} added", { name: x.name }) });
+  }
+  /** A ready pattern dropped on a layer: into the block that is there, or as a new one. */
+  dropLoop(id: number, x: Loop, bar: number) {
+    const l = this.s.piece.layers.find((q) => q.id === id), B = this.bar; if (!l || l.kind !== x.kind) return this.addLoop(x, bar);
+    const here = l.parts.find((q) => q.at <= bar * B && q.at + q.len > bar * B); if (here) { this.pick(l.id, here.id, "notes"); this.useIdea(here.id, x); return; }
+    let n = 0; while (n < Math.max(4, x.bars) && free(l, (bar + n) * B, (bar + n + 1) * B)) n++; if (!n) return;
+    const y = part(bar, n, x.bars, rebar(x.notes(this.s.piece), BAR, B), 0, B);
+    this.edit(this.on(id, (q) => ({ ...q, parts: [...q.parts, y].sort((a, b) => a.at - b.at) })), "", { layer: id, part: y.id, many: [], mix: null, open: true, tab: "notes", say: w("New block at bar {bar}", { bar: bar + 1 }) });
+  }
+  /** New notes for the open block, as long as they need, heard at once. */
+  fill(notes: Note[], loop: number, say: string, tag = "") {
+    const x = this.part; if (!x) return;
+    this.edit(this.onPart(x.id, (q, l) => { let len = q.len; while (len < loop && free(l, q.at, q.at + len + this.bar, q.id)) len += this.bar; return { ...q, loop, len, notes: notes.filter((n) => n.t < loop).slice(0, MOST_NOTES).map((n) => ({ ...n, d: Math.min(n.d, loop - n.t) })) }; }), tag && `${tag}${x.id}`, { sel: new Set(), say });
+    if (!this.s.playing) this.player.play(this.part?.at ?? x.at);
+  }
+  /** Gives the open block a bass that plays the root of every chord above it. */
+  bassLine(walk: Walk) {
+    const l = this.layer, x = this.part, p = this.s.piece; if (!l || !x) return;
+    const long = Math.max(x.loop, ...p.layers.filter((o) => o.id !== l.id && chordal(o)).flatMap((o) => o.parts.filter((q) => q.at < x.at + x.len && q.at + q.len > x.at).map((q) => q.loop))), loop = Math.min(16 * this.bar, Math.max(this.bar, Math.min(long, Math.max(x.len, x.loop)))), here = { at: x.at, loop }, t = toneOf(l.sound);
+    this.fill(bassUnder(around(p, l, here, (o) => chordal(o)), kicksIn(p, here), p, loop, this.bar, walk, isBass(l) ? t.low : Math.max(28, t.low)), loop, w("The bass follows the chords now"), "walk");
+  }
+  /** What a drummer adds: a fill at the end, or quiet hits between the loud ones. */
+  drummer(what: "fill" | "ghosts") {
+    const x = this.part; if (!x) return; const B = this.bar;
+    if (what === "ghosts") { this.setNotes(x.id, withGhosts(x.notes.filter((n) => !(n.p === 1 && n.v < 50)), x.loop)); return; }
+    // A fill in every bar would be no fill, so a short pattern grows first.
+    const loop = Math.max(x.loop, Math.min(4 * B, Math.max(B, x.len))), notes = Array.from({ length: Math.ceil(loop / x.loop) }, (_, k) => x.notes.map((n) => ({ ...n, t: n.t + k * x.loop }))).flat().filter((n) => n.t < loop);
+    this.fill(withFill(notes, loop, B), loop, w("A fill at the end of bar {n}", { n: Math.round(loop / B) }));
+  }
+  /** A whole new piece in one style. */
+  surprise(id?: string) { const s: Style = STYLES.find((x) => x.id === id) ?? STYLES[Math.floor(Math.random() * STYLES.length)], p = compose(s); this.open(p, w("{name} is open", { name: p.name })); this.player.play(0); }
+  /** The loop that is there, laid out as a whole song. */
+  arrange(id: string) { this.set({ loop: false, range: null, many: [] }); this.edit((p) => layOut(p, id), "", { say: w("Laid out as a song. Undo brings back the loop."), opened: this.s.opened + 1 }); const l = this.layer; if (l && !l.parts.some((x) => x.id === this.s.part)) this.set({ part: l.parts[0]?.id ?? null }); }
   /** Cuts a block in two where the line is. */
   split(id = this.s.part) {
     const l = id === null ? null : this.holder(id), x = l?.parts.find((q) => q.id === id), grid = l?.kind === "song" ? BEAT : STEP * 2, at = Math.round(this.player.tick() / grid) * grid;
@@ -331,10 +376,16 @@ class Studio {
   /** What was played becomes parts on the layer: added to what is there, or new where there was nothing. */
   private keep() {
     const got = this.player.caught ?? []; this.player.caught = null; this.set({ rec: "off" });
-    const l = this.s.piece.layers.find((x) => x.id === this.target), B = this.bar; if (!l || !got.length) return;
-    const at = this.player.spot, snap = this.s.tidy ? STEP : 1, notes = got.map((c: Caught) => ({ t: Math.max(0, Math.round(c.t / snap) * snap), d: Math.max(this.s.tidy ? STEP / 2 : 6, Math.round(c.d ?? Math.max(STEP, at - c.t))), p: c.p, v: c.v }));
-    let parts = l.parts.map((x) => ({ ...x, notes: [...x.notes] })); const loose: Note[] = [], put = (x: Part, n: Note) => { const t = (n.t - x.at) % x.loop, i = x.notes.findIndex((o) => o.p === n.p && Math.abs(o.t - t) < STEP / 2), y = { ...n, t, d: Math.min(n.d, x.loop - t) }; if (i >= 0) x.notes[i] = y; else if (x.notes.length < MOST_NOTES) x.notes.push(y); };
-    for (const n of notes) { const x = parts.find((q) => n.t >= q.at && n.t < q.at + q.len); if (x) put(x, n); else if (n.t < END) loose.push(n); }
+    const l = this.s.piece.layers.find((x) => x.id === this.target); if (!l || !got.length) return;
+    const notes = this.neat(got, this.player.spot), { parts, made } = this.pour(l, notes);
+    this.edit(this.on(l.id, (q) => ({ ...q, parts })), "", { layer: l.id, part: made?.id ?? parts.find((x) => notes[0].t >= x.at && notes[0].t < x.at + x.len)?.id ?? null, many: [], mix: null, open: true, tab: "notes", say: w(got.length === 1 ? "Recorded {n} note" : "Recorded {n} notes", { n: got.length }) });
+    this.player.spot = Math.floor(notes.reduce((m, n) => Math.min(m, n.t), Infinity) / this.bar) * this.bar;
+  }
+  /** On the beat, unless someone wants it as it was played. */
+  private neat(got: readonly Caught[], end: number): Note[] { const snap = this.s.tidy ? STEP : 1; return got.map((c) => (c.sure ? { t: Math.max(0, Math.round(c.t)), d: c.d ?? STEP, p: c.p, v: c.v } : { t: Math.max(0, Math.round(c.t / snap) * snap), d: Math.max(this.s.tidy ? STEP / 2 : 6, Math.round(c.d ?? Math.max(STEP, end - c.t))), p: c.p, v: c.v })); }
+  private pour(l: Layer, notes: readonly Note[]): { parts: Part[]; made: Part | null } {
+    const B = this.bar; let parts = l.parts.map((x) => ({ ...x, notes: [...x.notes] })); const loose: Note[] = [], put = (x: Part, n: Note) => { const t = (n.t - x.at) % x.loop, i = x.notes.findIndex((o) => o.p === n.p && Math.abs(o.t - t) < STEP / 2), y = { ...n, t, d: Math.min(n.d, x.loop - t) }; if (i >= 0) x.notes[i] = y; else if (x.notes.length < MOST_NOTES) x.notes.push(y); };
+    for (const n of notes) { const x = parts.find((q) => n.t >= q.at && n.t < q.at + q.len); if (x) { put(x, n); if (x.link) for (const y of parts) if (y !== x && y.link === x.link) y.notes = x.notes; } else if (n.t < END) loose.push(n); }
     loose.sort((a, b) => a.t - b.t);
     let made: Part | null = null;
     while (loose.length) {
@@ -343,9 +394,40 @@ class Studio {
       if (!x.notes.length) { loose.shift(); continue; }
       x.len = x.loop = LOOPS.find((n) => n >= b - a)! * B; if (!free(ground, x.at, x.at + x.len)) x.len = (b - a) * B; x.notes = x.notes.slice(0, MOST_NOTES).map((n) => ({ ...n, d: Math.min(n.d, x.loop - n.t) })); parts = [...parts, x]; made ??= x;
     }
-    parts.sort((a, b) => a.at - b.at);
-    this.edit(this.on(l.id, (q) => ({ ...q, parts })), "", { layer: l.id, part: made?.id ?? parts.find((x) => notes[0].t >= x.at && notes[0].t < x.at + x.len)?.id ?? null, many: [], mix: null, open: true, tab: "notes", say: w(got.length === 1 ? "Recorded {n} note" : "Recorded {n} notes", { n: got.length }) });
-    this.player.spot = Math.floor(notes.reduce((m, n) => Math.min(m, n.t), Infinity) / B) * B;
+    return { parts: parts.sort((a, b) => a.at - b.at), made };
+  }
+
+  /* ---------- the water and the strings ---------- */
+  setSurf(p: Partial<Surf>) { this.set({ surf: { ...this.s.surf, ...p } }); store.set("surf", JSON.stringify(this.s.surf)); }
+  /** What is dragged needs something to be in time with, so the open block goes round. */
+  ground() {
+    const l = this.layer; if (!l || l.kind === "song" || this.s.playing || !this.s.surf.keep) return;
+    if (!this.part) { const B = this.bar; let bar = Math.floor(this.player.spot / B); while (bar < 127 && !free(l, bar * B, (bar + 1) * B)) bar++; this.addPart(l.id, bar); this.set({ tab: "play" }); }
+    const x = this.part; if (!x) return; this.set({ loop: true, range: [x.at, x.at + Math.min(x.len, x.loop > this.bar ? x.loop : this.bar * 2)] }); this.player.play(x.at);
+  }
+  /** What a hand drew becomes notes in the block, and its movement a line of the control it moved. */
+  jot(id: number, all: Caught[], strum: boolean, side: "tone" | "room" | "echo" | null, moves: Dot[]) {
+    // A finger that stays down for several rounds is still finding the tune. The last round is the one that counts.
+    const long = this.s.loop && this.s.range ? this.s.range[1] - this.s.range[0] : Infinity, round = <T extends { t: number }>(x: T[]) => { let sum = 0, i = x.length - 1; for (; i > 0; i--) { const d = x[i].t - x[i - 1].t; sum += d < -STEP ? d + long : Math.max(0, d); if (sum >= long) break; } return i > 0 ? x.slice(i) : x; };
+    const l = this.s.piece.layers.find((x) => x.id === id), got = round(all), moved = round(moves); if (!l || !got.length) return;
+    let notes = this.neat(got, this.player.tick());
+    if (strum) { let from = -99, last = -99, shift = 0; notes = got.map((c) => { if (c.sure) return { t: Math.round(c.t), d: c.d ?? STEP, p: c.p, v: c.v }; if (c.t - last > STEP / 2 || c.t < last) { from = c.t; shift = Math.round(c.t / STEP) * STEP - c.t; } last = c.t; return { t: Math.max(0, Math.round(this.s.tidy ? from + shift + Math.min(STEP, c.t - from) : c.t)), d: Math.round(Math.max(STEP, c.d ?? BEAT * 2)), p: c.p, v: c.v }; }); }
+    const { parts, made } = this.pour(l, notes), x = made ?? parts.find((q) => notes[0].t >= q.at && notes[0].t < q.at + q.len); let autos = l.autos;
+    if (side && moved.length && x) { const line = autos?.find((a) => a.to === side), rest = side === "tone" ? (l.tone + 1) / 2 : l[side]; if (line || moved.some((d) => Math.abs(d.v - rest) > 0.03)) { const dots = weave(line?.dots ?? [], rest, moved, x); if (dots) autos = line ? autos!.map((a) => (a === line ? { ...a, dots, on: true } : a)) : [...(autos ?? []), { id: uid(), to: side, on: true, dots }]; else this.set({ error: w("This line is full. Take some dots away first.") }); } }
+    this.edit(this.on(id, (q) => ({ ...q, parts, autos })), "", { ...(x && { part: x.id }), say: w(got.length === 1 ? "{n} note written" : "{n} notes written", { n: got.length }) });
+  }
+  /** The list of sounds beside the layers. */
+  shelf(lib = !this.s.lib) { this.set({ lib }); store.set("lib", lib ? "1" : "0"); }
+  /** Opens the water, or the strings, on a layer that can be played. */
+  surface(way: Way) {
+    const now = this.layer; if (this.s.open && !this.s.mix && this.s.tab === "play" && this.s.way === way && now) { this.set({ way: "keys", tab: "notes" }); return; }
+    const l = now && now.kind !== "song" && (way !== "strings" || now.kind === "tone") ? now : this.s.piece.layers.find((x) => x.kind === "tone" && !chordal(x) && !isBass(x)) ?? this.s.piece.layers.find((x) => x.kind === "tone");
+    if (l) this.pick(l.id, undefined, "play"); else this.addLayer("tone", way === "strings" ? "nylon" : "flute"); this.set({ way, tab: "play" });
+  }
+  /** Empties the open block, with the movement that was drawn over it. */
+  wipe() {
+    const l = this.layer, x = this.part; if (!l || !x) return;
+    this.edit((p) => { const q = this.onPart(x.id, (o) => ({ ...o, notes: [] }))(p); return this.on(l.id, (o) => { const autos = o.autos?.map((a) => (["tone", "room", "echo"].includes(a.to) ? { ...a, dots: a.dots.filter((d) => d.t < x.at - 1 || d.t > x.at + x.len + 1) } : a)).filter((a) => a.dots.length > 1 || !["tone", "room", "echo"].includes(a.to)); return { ...o, autos: autos?.length ? autos : undefined }; })(q); }, "", { say: w("The block is empty. Undo brings it back.") });
   }
 
   /* ---------- opening the page ---------- */
@@ -358,6 +440,7 @@ class Studio {
     const piece = draft ?? sent ?? own;
     if (piece && own && piece !== own) this.past.push(own);
     this.s = { ...this.s, piece: piece ?? starter(0), layer: null, part: null, many: [], mix: null, open: false, undo: this.past.length, redo: 0, range: null, loop: false, error: broken ? w("That link is broken or cut short, so it can't be opened. Ask for it again.") : null, busy: null, say: "", opened: this.s.opened + 1 };
+    try { const x = JSON.parse(store.get("surf") ?? "{}") as Partial<Surf>, d = this.s.surf; this.s.surf = { every: [0, 96, 48, 32, 24].includes(x.every!) ? x.every! : d.every, side: (["tone", "loud", "room", "echo"] as const).find((q) => q === x.side) ?? d.side, follow: x.follow !== false, keep: x.keep !== false, chord: 0, strum: (["once", "beat", "folk", "off"] as const).find((q) => q === x.strum) ?? d.strum }; } catch { /* as it comes */ }
     this.set({}); this.reopen();
     void tidy([this.s.piece, ...(own ? [own] : [])].flatMap((p) => p.layers.flatMap(filesOf)));
     return draft ? "back" : sent ? "link" : own ? "own" : "new";

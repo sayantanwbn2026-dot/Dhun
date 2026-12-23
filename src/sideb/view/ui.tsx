@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { barOf, clamp, type Layer, type Note, type Part } from "../model";
 import { studio } from "../studio";
 import { soundOf } from "../files";
+import { toneOf } from "../sound/tones";
 import { w } from "@/content/say";
 
 /* Small shared pieces: colours, icons, buttons, the moving line, and one way to drag. */
@@ -20,13 +21,46 @@ const PATHS = {
   mixer: "M5 3v7m0 4v3M10 3v2m0 4v8M15 3v8m0 4v2M3 10h4v4H3zM8 5h4v4H8zM13 11h4v4h-4z", more: "M3 9h2v2H3zM9 9h2v2H9zM15 9h2v2h-2z", draw: "m4 16 .8-3.6L13 4.200l2.800 2.800-8.200 8.200zM11 6.200 13.800 9", pick: "M3.500 7V3.500H7M13 3.500h3.500V7M16.500 13v3.500H13M7 16.500H3.500V13M9 3.500h2M9 16.500h2M3.500 9v2M16.500 9v2",
   cut: "M6 8.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400zM6 16.200a2.200 2.200 0 1 0 0-4.400 2.200 2.200 0 0 0 0 4.400zM7.800 7.300 16.500 14M7.800 12.700 16.500 6", rub: "M8.500 16H16M3.500 11.500l7-7 5.500 5.500-6 6H8zM7 8l5.500 5.500", tools: "m4 16 7.500-7.500M13.500 3v3M13.500 9v3M9 7.500h3M15 7.500h3M6 3.500v2M5 4.500h2", power: "M10 3v7M6 5.500a6 6 0 1 0 8 0",
   link: "M8 12l4-4M9 6.500l1.500-1.500a3.200 3.200 0 0 1 4.500 4.500L13.500 11M11 13.500 9.500 15A3.200 3.200 0 0 1 5 10.500L6.500 9", flag: "M5 17V3.500h10.500L13 7l2.500 3.500H5", hush: "M3.500 8v4H7l4 3.500v-11L7 8zM14 8l4 4M18 8l-4 4", plain: "M4.500 4v4.500H9M5 8.500A6 6 0 1 1 4.500 12", ghost: "M4 16V9a6 6 0 0 1 12 0v7l-2-1.500L12 16l-2-1.500L8 16l-2-1.500zM8 8.500v1M12 8.500v1",
+  lib: "M3.500 4h13v12h-13zM8 4v12M10.500 7.500h3.500M10.500 10.500h3.500", waves: "M3 7.500c2.300-3.500 4.700-3.500 7 0s4.700 3.500 7 0M3 13c2.300-3.500 4.700-3.500 7 0s4.700 3.500 7 0", strings: "M4.500 3v14M8.200 3v14M11.800 3v14M15.500 3v14M3 10.500h14", keys: "M3.500 4.500h13v11h-13zM7.800 10v5.500M12.200 10v5.500M6.800 4.500V10h2V4.500M11.200 4.500V10h2V4.500",
+  drums: "M3.500 7a6.500 2.500 0 1 0 13 0 6.500 2.500 0 1 0-13 0zM3.500 7v6.500c0 1.400 2.900 2.500 6.500 2.500s6.500-1.100 6.500-2.500V7", bass: "M3 10q3.500-10 7 0t7 0", synth: "M3 13.500 7.500 6v7.500L12 6v7.500L16.500 6v7.500", wind: "M3 8h8.500a2 2 0 1 0-2-2M3 11h11.500a2 2 0 1 1-2 2M3 14h5", song: "M3.500 8.500v3M6.700 5.500v9M10 3.500v13M13.300 6.500v7M16.500 8.500v3",
+  tick: "m4 10.500 4 4L16 5.500", tour: "M10 3.500 16.500 7v6L10 16.500 3.500 13V7zM10 10v6M10 10 3.900 7.200M10 10l6.100-2.800",
+  help: "M7.300 7.500a2.700 2.700 0 1 1 3.900 2.400c-.8.400-1.200 1-1.200 2M10 15v.300", save: "M4 4h9.500L16 6.500V16H4zM7 4v3.500h5V4M7 16v-4.500h6V16", search: "M9 4a5 5 0 1 1 0 10A5 5 0 0 1 9 4zM12.800 12.800 17 17", magic: "M10 3v4M10 13v4M3 10h4M13 10h4M5.500 5.500 7.300 7.300M12.700 12.700l1.800 1.800M14.500 5.500l-1.800 1.800M7.300 12.700l-1.800 1.800", song_plan: "M3 5h5.500v3H3zM7.500 8.500H13v3H7.500zM11.500 12H17v3h-5.500z", tap: "M10 3.500V12M6.500 8.500 10 12l3.500-3.500M5 16h10", files: "M3.500 5.500H8l1.500 2h7v8h-13z", fx: "M3 14c2.500 0 2.500-9 4.800-9s2.200 9 4.500 9 2-4.500 4.700-4.500", take: "M10 5.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM10 2.500v1M10 16.500v1",
 };
+/** The picture beside a layer says what kind of thing it is. */
+export const iconOf = (l: Pick<Layer, "kind" | "sound">): IconName => (l.kind === "drums" ? "drums" : l.kind === "song" ? "song" : ({ Bass: "bass", Strings: "strings", Synths: "synth", "Winds and voices": "wind" } as Record<string, IconName>)[toneOf(l.sound).group] ?? "keys");
 export type IconName = keyof typeof PATHS;
 export const Icon = ({ name }: { name: IconName }) => <svg className="ic" data-solid={/^(play|stop|rec|start|more)$/.test(name) || undefined} viewBox="0 0 20 20" aria-hidden="true"><path d={PATHS[name]} /></svg>;
 
-type B = { icon: IconName; label: string; /** Show the words next to the picture. */ words?: ReactNode; on?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>;
-export const Btn = ({ icon, label, words, on, className = "", ...rest }: B) =>
-  <button type="button" className={`tb ${className}`} title={words ? undefined : label} aria-label={label} aria-pressed={on} {...rest}><Icon name={icon} />{words && <span>{words}</span>}</button>;
+type B = { icon: IconName; label: string; /** Show the words next to the picture. */ words?: ReactNode; on?: boolean; /** The key that does the same. */ keys?: string } & ButtonHTMLAttributes<HTMLButtonElement>;
+export const Btn = ({ icon, label, words, on, keys, className = "", ...rest }: B) =>
+  <button type="button" className={`tb ${className}`} data-tip={words === label ? undefined : label} data-keys={keys} aria-label={label} aria-pressed={on} {...rest}><Icon name={icon} />{words && <span>{words}</span>}</button>;
+
+/** A few choices side by side, one of them on. */
+export function Seg<T extends string | number>({ label, value, options, onPick, className = "" }: { label: string; value: T; options: readonly (readonly [value: T, name: string, icon?: IconName])[]; onPick: (v: T) => void; className?: string }) {
+  const move = (e: React.KeyboardEvent) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const i = (options.findIndex((o) => o[0] === value) + d + options.length) % options.length; onPick(options[i][0]); (e.currentTarget.children[i] as HTMLElement).focus(); };
+  return <div className={`seg ${className}`} role="radiogroup" aria-label={label} onKeyDown={move}>{options.map(([v, name, icon]) => <button key={v} type="button" role="radio" aria-checked={v === value} aria-label={name} tabIndex={v === value ? 0 : -1} onClick={() => onPick(v)}>{icon && <Icon name={icon} />}<span>{name}</span></button>)}</div>;
+}
+
+/* ---------- what a control is called ---------- */
+/** Rest on anything and its name appears beside it, with the key that does the same. One for the whole page, in the page's own style. */
+export function Tips() {
+  const box = useRef<HTMLDivElement>(null), [tip, setTip] = useState<{ text: string; keys?: string; at: DOMRect } | null>(null);
+  useEffect(() => {
+    let timer = 0, now: Element | null = null, last = 0;
+    const hide = () => { clearTimeout(timer); if (now) last = performance.now(); now = null; setTip(null); };
+    const show = (el: HTMLElement, wait: number) => { if (el === now) return; clearTimeout(timer); now = el; const go = () => { if (!el.isConnected) return; const text = el.dataset.tip!; setTip({ text, keys: el.dataset.keys, at: el.getBoundingClientRect() }); }; if (wait) { setTip(null); timer = window.setTimeout(go, wait); } else go(); };
+    const over = (e: PointerEvent) => { if (e.pointerType !== "mouse") return; const el = (e.target as Element).closest?.<HTMLElement>("[data-tip]"); if (!el || !el.closest(".st") || e.buttons) { if (now) hide(); return; } show(el, performance.now() - last < 250 || tipped.current ? 1 : 480); };
+    const focus = (e: FocusEvent) => { const el = e.target as HTMLElement; if (el.matches?.("[data-tip]:focus-visible")) show(el, 1); else hide(); };
+    addEventListener("pointerover", over); addEventListener("pointerdown", hide, true); addEventListener("keydown", hide, true); addEventListener("scroll", hide, true); addEventListener("focusin", focus);
+    return () => { clearTimeout(timer); removeEventListener("pointerover", over); removeEventListener("pointerdown", hide, true); removeEventListener("keydown", hide, true); removeEventListener("scroll", hide, true); removeEventListener("focusin", focus); };
+  }, []);
+  const tipped = useRef(false); tipped.current = !!tip;
+  useLayoutEffect(() => {
+    const el = box.current; if (!el || !tip) return; const { at } = tip; el.showPopover?.(); const up = at.bottom + el.offsetHeight + 10 > innerHeight;
+    el.style.left = `${clamp(at.left + at.width / 2 - el.offsetWidth / 2, 6, innerWidth - el.offsetWidth - 6)}px`; el.style.top = `${up ? at.top - el.offsetHeight - 6 : at.bottom + 6}px`;
+  }, [tip]);
+  return tip && <div ref={box} popover="manual" className="tip" aria-hidden="true">{tip.text}{tip.keys && <kbd>{tip.keys}</kbd>}</div>;
+}
 
 /* ---------- lists and menus, in the site's own style ---------- */
 type Spot = { left: number; right: number; top: number; bottom: number; width: number };
@@ -131,10 +165,10 @@ function useTurn({ value, rest, onChange }: Pick_<Turn, "value" | "rest" | "onCh
 }
 type Pick_<T, K extends keyof T> = { [P in K]: T[P] };
 const ARC = "M8.690 31.310A16 16 0 1 1 31.310 31.310";
-export function Knob({ label, value, text, rest, onChange, mid, lined }: Turn & { /** Rests in the middle, so it fills from there. */ mid?: boolean; /** A line moves it while the piece plays. */ lined?: boolean }) {
+export function Knob({ label, value, text, rest, onChange, mid, lined, mini }: Turn & { /** Only the dial. Its name and value show when someone rests on it. */ mini?: boolean; /** Rests in the middle, so it fills from there. */ mid?: boolean; /** A line moves it while the piece plays. */ lined?: boolean }) {
   const turn = useTurn({ value, rest, onChange }, () => 200), a = mid ? Math.min(0.5, value) : 0, b = mid ? Math.max(0.5, value) : value;
   return (
-    <div className="kn" data-lined={lined || undefined} title={lined ? w("A line under Automation moves this") : undefined}><span>{label}</span>
+    <div className="kn" data-mini={mini || undefined} data-lined={lined || undefined} data-tip={mini ? `${label}: ${text}` : lined ? w("A line under Automation moves this") : undefined}><span>{label}</span>
       <span className="kn-dial" role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} aria-valuetext={text} {...turn}>
         <svg viewBox="0 0 40 40" aria-hidden="true"><path d={ARC} pathLength={100} /><path d={ARC} pathLength={100} strokeDasharray={`${(b - a) * 100} 300`} strokeDashoffset={-a * 100} /><path d="M20 12V5.500" transform={`rotate(${value * 270 - 135} 20 20)`} /></svg>
       </span><output>{text}</output></div>

@@ -6,11 +6,12 @@ import { blockActs } from "./acts";
 import { Beats, Roll, Wave } from "./Grids";
 import { Hands } from "./Hands";
 import { Lines } from "./Lines";
+import { Maker } from "./Make";
 import { Mixer } from "./Mixer";
 import { Rack } from "./Rack";
 import { Sound } from "./Sound";
-import { ToolList, newOne } from "./Tools";
-import { Btn, FileButton, Menu, Pick, Shape, Sheet, barAt, hue, under, usePhone, type IconName } from "./ui";
+import { ToolList } from "./Tools";
+import { Btn, FileButton, Icon, Menu, Pick, Shape, Sheet, barAt, hue, iconOf, under, usePhone, type IconName } from "./ui";
 import { k, w } from "@/content/say";
 
 /* One layer, one thing at a time: write it, start from an idea, play it, shape its sound, add effects, or draw how it moves. */
@@ -36,12 +37,12 @@ export function Editor() {
   return (
     <section className="ed" style={hue(l)} aria-label={w("{name} editor", { name: nameOf(l) })} data-tab={tab}>
       <div className="ed-top">
-        <h2>{phone && <Btn icon="back" label={w("Back to all layers")} onClick={() => studio.close()} />}<i aria-hidden="true" />
-          <input aria-label={w("Name of this layer")} title={w("Press to rename")} value={l.name ?? ""} placeholder={nameOf({ ...l, name: undefined })} maxLength={24} spellCheck={false} onChange={(e) => studio.setLayer(l.id, { name: e.target.value || undefined }, "name")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.stopPropagation(); e.currentTarget.blur(); } }} />
+        <h2>{phone && <Btn icon="back" label={w("Back to all layers")} onClick={() => studio.close()} />}<Icon name={iconOf(l)} />
+          <input aria-label={w("Name of this layer")} data-tip={w("Press to rename")} value={l.name ?? ""} placeholder={nameOf({ ...l, name: undefined })} maxLength={24} spellCheck={false} onChange={(e) => studio.setLayer(l.id, { name: e.target.value || undefined }, "name")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") { e.stopPropagation(); e.currentTarget.blur(); } }} />
           {x && (tab === "notes" || tab === "ideas") && <small>{w("Bar {n}", { n: barAt(x) })}</small>}</h2>
         <Tabs list={TABS} now={tab} pick={(t) => studio.set({ tab: t })} />
         {block && <div className="ed-acts">
-          <Btn icon="loop" className="ed-cycle" label={cycling ? w("Stop repeating this block") : w("Play only this block, again and again")} words={w("Loop block")} on={cycling} onClick={() => studio.cycle()} />
+          <Btn icon="loop" className="ed-cycle" label={cycling ? w("Stop repeating this block") : w("Play only this block, again and again")} words={w("Loop")} on={cycling} onClick={() => studio.cycle()} />
           <Btn icon="copy" label={w("Put a copy straight after this block")} words={w("Duplicate")} onClick={() => studio.copyPart()} />
           <Btn icon="bin" label={w("Delete this block")} words={w("Delete")} onClick={() => studio.dropPart()} />
           <Btn icon="more" label={w("More for this block")} aria-haspopup="menu" onClick={(e) => setMenu(under(e.currentTarget))} />
@@ -84,8 +85,8 @@ function Ideas({ l }: { l: Layer }) {
   const list = useMemo(() => ideasFor(l).map((i): Idea & { shown: ReturnType<Idea["notes"]> } => ({ ...i, shown: i.notes(s.piece) })), [l.sound, l.kind, root, minor, scale]), groups = [...new Set(list.map((i) => i.group))];
   return (
     <div className="ideas" data-lenis-prevent="">
-      <div className="ideas-top"><p>{w("Press one to put it in this block. Change any note after that.")}</p><button type="button" className="btn-line" onClick={() => { setUsed(""); newOne(l); }}>{drums ? w("Make a new beat") : w("Make a new tune")}</button></div>
-      {groups.map((g) => <div key={g}>{groups.length > 1 && <h3>{g}</h3>}<ul>{list.filter((i) => i.group === g).map((i) => (
+      <Maker key={l.id} l={l} />
+      {groups.map((g) => <div key={g}><h3>{groups.length > 1 ? g : drums ? w("Ready beats") : g}</h3><ul>{list.filter((i) => i.group === g).map((i) => (
         <li key={i.id}><button type="button" aria-pressed={used === i.id} onClick={() => { const x = studio.part; if (x) { setUsed(i.id); studio.useIdea(x.id, i); } }}><span>{i.name}</span><Shape notes={i.shown} loop={i.bars * BAR} drums={drums} /></button></li>))}</ul></div>)}
     </div>
   );
@@ -95,5 +96,5 @@ function Ideas({ l }: { l: Layer }) {
 export function BlockActs() {
   const s = useStudio(), l = studio.layer, x = studio.part, [menu, setMenu] = useState<ReturnType<typeof under> | null>(null);
   if (!l || !x) return null;
-  return <div className="st-acts" style={hue(l)}><button type="button" className="btn" onClick={() => studio.pick(l.id, x.id, "notes")}>{l.kind === "song" ? w("Trim") : w("Edit notes")}</button><Btn icon="copy" label={w("Duplicate")} words={w("Duplicate")} onClick={() => studio.copyPart()} /><Btn icon="bin" label={w("Delete")} onClick={() => studio.dropPart()} /><Btn icon="more" label={w("More for this block")} aria-haspopup="menu" onClick={(e) => setMenu(under(e.currentTarget))} />{menu && <Menu at={menu} label={w("Block")} acts={blockActs(s)} close={() => setMenu(null)} />}</div>;
+  return <div className="st-acts" style={hue(l)}><button type="button" className="btn" onClick={() => studio.pick(l.id, x.id, "notes")}>{l.kind === "song" ? w("Trim") : w("Edit notes")}</button>{l.kind !== "song" && <Btn icon="waves" label={w("Play by dragging on water")} words={w("Waves")} onClick={() => studio.surface("waves")} />}<Btn icon="copy" label={w("Duplicate")} onClick={() => studio.copyPart()} /><Btn icon="bin" label={w("Delete")} onClick={() => studio.dropPart()} /><Btn icon="more" label={w("More for this block")} aria-haspopup="menu" onClick={(e) => setMenu(under(e.currentTarget))} />{menu && <Menu at={menu} label={w("Block")} acts={blockActs(s)} close={() => setMenu(null)} />}</div>;
 }

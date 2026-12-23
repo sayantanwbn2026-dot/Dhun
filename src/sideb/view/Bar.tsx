@@ -9,10 +9,10 @@ import { send } from "@/shop/api";
 import { BPM, METERS, NAMES, SCALES, barOf, barsOf, clock, keyName, pulseOf, scaleOf, tickSeconds } from "../model";
 import { LONGEST, encode } from "../recipe";
 import { store, studio, useStudio } from "../studio";
-import { Btn, Icon, Pick, useFrame, usePhone } from "./ui";
+import { Btn, CMD, Icon, Pick, useFrame, usePhone } from "./ui";
 import { k, w } from "@/content/say";
 
-export type Panel = "new" | "add" | "export" | "piece" | "marks" | "keys";
+export type Panel = "new" | "add" | "export" | "piece" | "marks" | "keys" | "help" | "plan";
 
 /** Keeps the piece in the account. Someone signed out signs in, and finds it waiting. */
 export function useKeep() {
@@ -34,25 +34,36 @@ export function useKeep() {
   return { keep: () => void keep(), said, text: said === "busy" ? w("Saving") : said === "saved" ? w("Saved") : w("Save") };
 }
 
-export function Head({ open, guide }: { open: (p: Panel) => void; guide: () => void }) {
-  const s = useStudio(), phone = usePhone(), { keep, text } = useKeep();
+export function Head({ open }: { open: (p: Panel) => void }) {
+  const s = useStudio(), phone = usePhone(), { keep, text, said } = useKeep(), water = s.open && !s.mix && s.tab === "play" && s.way === "waves";
   return (
     <header className="st-head">
-      <Link className="bar-logo" to="/" search={(prev) => prev} aria-label={w("{brand}, front page", { brand: CONFIG.brand })}><Name /></Link>
-      <div className="st-name">
-        {phone ? <button type="button" aria-haspopup="dialog" onClick={() => open("piece")}><span>{s.piece.name}</span><Icon name="down" /></button> : <>
-          <input aria-label={w("Name of the piece")} value={s.piece.name} maxLength={40} spellCheck={false} size={Math.max(6, s.piece.name.length)} onChange={(e) => studio.setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-          <Btn icon="add" label={w("Start or open another piece")} words={w("New")} onClick={() => open("new")} />
-        </>}
+      <div className="st-left">
+        <Link className="bar-logo" to="/" search={(prev) => prev} aria-label={w("{brand}, front page", { brand: CONFIG.brand })}><Name /></Link>
+        <div className="st-name">
+          {phone ? <button type="button" aria-haspopup="dialog" onClick={() => open("piece")}><span>{s.piece.name}</span><Icon name="down" /></button> : <>
+            <input aria-label={w("Name of the piece")} data-tip={w("Press to rename")} value={s.piece.name} maxLength={40} spellCheck={false} size={Math.max(6, Math.min(24, s.piece.name.length))} onChange={(e) => studio.setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+            <Btn icon="add" className="st-new" label={w("Start or open another piece")} words={w("New")} aria-haspopup="dialog" onClick={() => open("new")} />
+          </>}
+        </div>
+        <div className="st-group">
+          <Btn icon="undo" label={w("Undo")} keys={`${CMD}Z`} disabled={!s.undo} onClick={() => studio.undo()} />
+          {!phone && <Btn icon="redo" label={w("Redo")} keys={`${CMD}Y`} disabled={!s.redo} onClick={() => studio.redo()} />}
+        </div>
       </div>
-      <div className="st-group">
-        <Btn icon="undo" label={w("Undo")} disabled={!s.undo} onClick={() => studio.undo()} />
-        {!phone && <Btn icon="redo" label={w("Redo")} disabled={!s.redo} onClick={() => studio.redo()} />}
+      <div className="st-right">
+        {!phone && <div className="st-group st-views" role="group" aria-label={w("What is on screen")}>
+          <Btn icon="lib" className="st-lib" label={w("Sounds, loops and effects")} words={w("Sounds")} keys="B" on={s.lib} onClick={() => studio.shelf()} />
+          <Btn icon="waves" className="st-waves" label={w("Play by dragging on water")} words={w("Waves")} keys="W" on={water} onClick={() => studio.surface("waves")} />
+          <Btn icon="mixer" className="st-mix" label={w("Every level side by side")} words={w("Mixer")} keys="X" on={!!s.mix && s.open} onClick={() => studio.mixer()} />
+        </div>}
+        {!phone && <div className="st-group">
+          <Btn icon="help" className="st-help" label={w("Guide")} aria-haspopup="dialog" onClick={() => open("help")} />
+          <Btn icon={said === "saved" ? "tick" : "save"} className="st-save" label={said ? text : w("Save to your account")} onClick={keep} />
+        </div>}
+        <button type="button" className="btn st-export" aria-haspopup="dialog" onClick={() => open("export")}><span>{w("Export")}</span></button>
+        <nav className="st-site" aria-label={w("Site")}><Corner /></nav>
       </div>
-      {!phone && <button type="button" className="st-word" onClick={guide}>{w("Guide")}</button>}
-      {!phone && <button type="button" className="st-word" onClick={keep}>{text}</button>}
-      <button type="button" className="btn st-export" aria-haspopup="dialog" onClick={() => open("export")}><span>{w("Export")}</span></button>
-      <nav className="st-site" aria-label={w("Site")}><BuyLink plan={SHOP.defaultPlan} className="link">{w("Get Premium")}</BuyLink><Corner /></nav>
     </header>
   );
 }
@@ -86,7 +97,7 @@ function Clock() {
     if (bar.current && bar.current.textContent !== a) bar.current.textContent = a;
     if (time.current && time.current.textContent !== b) time.current.textContent = b;
   });
-  return <p className="st-clock" aria-hidden="true"><b ref={bar}>1.1</b><small><span ref={time}>0:00</span> / {clock(all)}</small></p>;
+  return <p className="st-clock" aria-hidden="true"><b ref={bar}>1.1</b><small><span ref={time}>0:00</span><i> / {clock(all)}</i></small></p>;
 }
 function Level() {
   const ref = useRef<HTMLElement>(null), v = useRef(0);
@@ -99,17 +110,40 @@ export function Transport({ open }: { open: (p: Panel) => void }) {
   return (
     <div className="st-bar" role="group" aria-label={w("Player")}>
       <div className="st-run">
-        <Btn icon="start" label={w("Back to the start")} onClick={() => studio.toStart()} />
-        <Btn icon={s.playing ? "stop" : "play"} label={s.playing ? w("Stop") : w("Play")} className="st-play" data-mark="play" disabled={s.status === "none"} onClick={() => studio.toggle()} />
-        <Btn icon="rec" label={rec ? w("Stop recording") : w("Record what you play")} words={phone ? undefined : rec ? (s.rec === "count" ? w("Get ready") : w("Recording")) : w("Record")} className="st-rec" on={rec} disabled={s.status === "none"} onClick={() => studio.record()} />
-        <Btn icon="loop" label={w("Loop")} words={phone ? undefined : w("Loop")} on={s.loop} onClick={() => studio.set({ loop: !s.loop, range: null })} />
-        {!phone && <Btn icon="click" label={w("Metronome")} words={w("Metronome")} on={s.click} onClick={() => studio.set({ click: !s.click })} />}
+        <Btn icon="start" label={w("Back to the start")} keys="Home" onClick={() => studio.toStart()} />
+        <Btn icon={s.playing ? "stop" : "play"} label={s.playing ? w("Stop") : w("Play")} keys={w("Space")} className="st-play" data-mark="play" disabled={s.status === "none"} onClick={() => studio.toggle()} />
+        <Btn icon="rec" label={rec ? w("Stop recording") : w("Record what you play")} keys="R" className="st-rec" on={rec} disabled={s.status === "none"} onClick={() => studio.record()} />
+        <Btn icon="loop" label={w("Loop")} keys="L" on={s.loop} onClick={() => studio.set({ loop: !s.loop, range: null })} />
+        {!phone && <Btn icon="click" label={w("Metronome")} on={s.click} onClick={() => studio.set({ click: !s.click })} />}
       </div>
-      <Clock />
-      {!phone && <div className="st-facts"><Tempo />
-        <button type="button" className="st-key" aria-haspopup="dialog" title={w("Key, scale, beats in a bar and swing")} onClick={() => open("piece")}><span>{keyName(s.piece)}</span><small>{meterName(s.piece.meter)}</small><Icon name="down" /></button></div>}
-      <Btn icon="mixer" label={w("Mixer")} words={phone ? undefined : w("Mixer")} className="st-mix" on={mix} onClick={() => studio.mixer()} />
-      {!phone && <Level />}
+      <div className="st-face">
+        <Clock />
+        {!phone && <><Tempo /><Btn icon="tap" className="st-tap" label={w("Press along with the beat to set the tempo")} keys="T" onClick={() => studio.tap()} />
+          <button type="button" className="st-key" aria-haspopup="dialog" data-tip={w("Key, scale, beats in a bar and swing")} onClick={() => open("piece")}><span>{keyName(s.piece)}</span><small>{meterName(s.piece.meter)}</small><Icon name="down" /></button><Level /></>}
+      </div>
+      {phone && <Btn icon="mixer" label={w("Mixer")} className="st-mix" on={mix} onClick={() => studio.mixer()} />}
     </div>
   );
+}
+
+/* ---------- the line at the bottom ---------- */
+/** What the hand can do right now, where the eye looks when it doesn't know. */
+function hint(s: ReturnType<typeof useStudio>) {
+  if (s.rec !== "off") return w("Recording. Press Stop when you're done.");
+  if (s.many.length > 1) return w("Drag one to move them all. Arrow keys work too.");
+  if (!s.open) return w("Press an empty place on a row to add a block. Shift and drag picks several.");
+  if (s.mix) return s.mix === "levels" ? w("Drag a fader. Press it twice to put it back. Shift makes it finer.") : "";
+  const l = studio.layer; if (!l) return "";
+  if (s.tab === "play") return s.way === "waves" ? w("Drag on the water. Hold still and it repeats in rhythm.") : s.way === "strings" ? w("Drag across the strings. Keys 1 to 7 play the chords.") : l.kind === "drums" ? w("Letter keys play the pads.") : w("A to K are the white keys. Z and X change the octave.");
+  if (s.tab === "sound" || s.tab === "fx") return w("Drag a dial up or down. Press it twice to put it back. Shift makes it finer.");
+  if (s.tab === "lines") return w("Press to add a dot. Drag it anywhere. Press it again to take it away.");
+  if (s.tab === "ideas") return w("Everything here goes into the open block, and Undo takes it back.");
+  if (l.kind === "song") return w("Drag the bright part to choose what is heard. Drag its ends to trim.");
+  if (l.kind === "drums") return w("Press to add a hit, and drag to paint. The right button erases.");
+  return { draw: w("Press to add a note, drag its end for length. Shift and drag picks several. The right button erases."), pick: w("Drag around notes to pick them. Then move, copy or delete them together."), cut: w("Press a note to split it there."), rub: w("Drag over notes to delete them.") }[s.pen];
+}
+export function Foot() {
+  const s = useStudio(), [say, setSay] = useState(""), bars = barsOf(s.piece);
+  useEffect(() => { if (!s.say) return; setSay(s.say); const t = setTimeout(() => setSay(""), 4200); return () => clearTimeout(t); }, [s.say, s.changed]);
+  return <footer className="st-foot"><p data-said={!!say || undefined}>{say || hint(s)}</p><span>{w(s.piece.layers.length === 1 ? "{n} layer" : "{n} layers", { n: s.piece.layers.length })}</span><span>{w(bars === 1 ? "{n} bar" : "{n} bars", { n: bars })}, {clock(bars * barOf(s.piece) * tickSeconds(s.piece.bpm))}</span><span className="st-kept">{w("Kept in this browser")}</span><BuyLink plan={SHOP.defaultPlan} className="link">{w("Get Premium")}</BuyLink></footer>;
 }

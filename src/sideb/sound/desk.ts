@@ -13,7 +13,7 @@ import { turned } from "./dials";
   then a little to the room and to the echo. All of them meet in the master,
   which has a chain of its own. The same desk plays live and makes the file.
 */
-type Knob = "vol" | "pan" | "tone" | "room" | "echo";
+export type Knob = "vol" | "pan" | "tone" | "room" | "echo";
 export type Sound = { buffer: AudioBuffer; /** Seconds of the original for each second of this one. */ speed: number; /** How fast it is played. */ rate: number; gain: number };
 const RAMP = 0.012;
 /** Three quarters up is the level it was made at. */
@@ -86,6 +86,8 @@ export class Desk {
   private strips = new Map<number, Strip>(); private piece: Piece | null = null; private riding = false;
   private verb: ConvolverNode; private delay: DelayNode; private chain: Chain; private knobs = new Knobs<"vol">();
   private live = new Set<Voice>();
+  /** Controls a hand is moving right now, and those it has just let go. Lines and settings wait for it. */
+  private grips = new Set<string>(); private loose = new Set<string>();
   private songs = new Set<{ src: AudioBufferSourceNode; g: GainNode; end: number }>();
   constructor(readonly ctx: BaseAudioContext, to: AudioNode, private metered = false) {
     this.bus = ctx.createGain(); this.chain = new Chain(ctx); const vol = ctx.createGain(); this.bus.connect(this.chain.in); this.chain.out.connect(vol).connect(to); this.knobs.tie("vol", vol.gain, loudness, REST.vol);
@@ -104,7 +106,7 @@ export class Desk {
     for (const [id, s] of this.strips) if (!p.layers.some((l) => l.id === id)) { s.gate.gain.setTargetAtTime(0, now, RAMP); this.strips.delete(id); setTimeout(() => { s.gate.disconnect(); s.chain.drop(); }, 200); }
     for (const l of p.layers) {
       const s = this.strip(l);
-      for (const k of KNOBS) if (!this.riding || !autoOf(l.autos, k)) s.knobs.set(k, SETS[k](l), now);
+      for (const k of KNOBS) if (!this.grips.has(`${l.id}:${k}`) && (!this.riding || !autoOf(l.autos, k))) s.knobs.set(k, SETS[k](l), now);
       to(s.gate.gain, on(l) ? 1 : 0); s.chain.sync(l.fx ?? [], p.bpm, now, moving(l.autos), isMono(l));
       if (s.voice) { to(s.voice.all.gain, l.song!.voice ? 1 : 0); to(s.voice.sides.gain, l.song!.voice ? 0 : 1); }
     }
@@ -145,9 +147,9 @@ export class Desk {
     let kicks: number[] = [];
     if (this.chain.follows || [...this.strips.values()].some((s) => s.chain.follows)) { const on = heard(whole); kicks = whole.layers.filter((l) => l.kind === "drums" && on(l) && !l.pads?.[0]?.mute).flatMap((l) => [...notesIn(l, from, to)].filter((n) => n.p === 0).map((n) => Math.max(0, at(n.t)))).sort((a, b) => a - b); }
     const slice: Slice = { from, to, at: (t) => Math.max(0, at(t)), kicks };
-    const lines = (autos: readonly Auto[] | undefined, chain: Chain, knob: (k: string, a: number, b: number) => void) => { for (const x of autos ?? []) if (x.on && x.dots.length) { const a = lineAt(x.dots, from), b = lineAt(x.dots, to); if (!first && a === b && a === lineAt(x.dots, from - 24)) continue; const [k, id, i] = x.to.split(":"); if (k === "fx") chain.get(+id)?.slide(+i, a, b, t0, t1); else knob(k, a, b); } };
-    for (const l of p.layers) { const s = this.strips.get(l.id); if (!s) continue; lines(l.autos, s.chain, (k, a, b) => s.knobs.slide(k as Knob, a, b, t0, t1)); s.chain.run(slice); }
-    lines(m.autos, this.chain, (_, a, b) => this.knobs.slide("vol", a, b, t0, t1)); this.chain.run(slice);
+    const lines = (who: string, autos: readonly Auto[] | undefined, chain: Chain, knob: (k: string, a: number, b: number) => void) => { for (const x of autos ?? []) if (x.on && x.dots.length && !this.grips.has(`${who}:${x.to}`)) { const a = lineAt(x.dots, from), b = lineAt(x.dots, to); if (!this.loose.delete(`${who}:${x.to}`) && !first && a === b && a === lineAt(x.dots, from - 24)) continue; const [k, id, i] = x.to.split(":"); if (k === "fx") chain.get(+id)?.slide(+i, a, b, t0, t1); else knob(k, a, b); } };
+    for (const l of p.layers) { const s = this.strips.get(l.id); if (!s) continue; lines(String(l.id), l.autos, s.chain, (k, a, b) => s.knobs.slide(k as Knob, a, b, t0, t1)); s.chain.run(slice); }
+    lines("", m.autos, this.chain, (_, a, b) => this.knobs.slide("vol", a, b, t0, t1)); this.chain.run(slice);
   }
   /** The next stretch starts somewhere else, so every line has to say where it is again. */
   jump() { this.riding = false; }
@@ -157,6 +159,13 @@ export class Desk {
     for (const l of p.layers) { const s = this.strips.get(l.id); s?.knobs.still((k) => SETS[k](l), t); s?.chain.still(t); }
     this.knobs.still(() => (p.master ?? REST).vol, t); this.chain.still(t);
   }
+
+  /** A hand takes hold of one control and moves it. */
+  grip(l: Layer, k: Knob, v: number, t: number) { this.grips.add(`${l.id}:${k}`); this.strip(l).knobs.set(k, v, t); }
+  ungrip(l: Layer, k: Knob, t: number) { const key = `${l.id}:${k}`; if (!this.grips.delete(key)) return; if (this.riding && autoOf(l.autos, k)) this.loose.add(key); else this.strips.get(l.id)?.knobs.set(k, SETS[k](l), t); }
+  /** Another version of a layer is being tried out, so this one steps aside until then. */
+  aside(id: number, from: number, to: number) { const g = this.strips.get(id)?.gate.gain, l = this.piece?.layers.find((x) => x.id === id); if (!g || !l || !heard(this.piece!)(l)) return; g.cancelScheduledValues(from); g.setTargetAtTime(0, from, RAMP); g.setTargetAtTime(1, to, RAMP); }
+  back(t: number) { const p = this.piece; if (p) { const on = heard(p); for (const l of p.layers) this.strips.get(l.id)?.gate.gain.cancelScheduledValues(t).setTargetAtTime(on(l) ? 1 : 0, t, RAMP); } }
 
   /** One note or one hit. With no length it lasts until it is let go. */
   start(l: Layer, p: number, v: number, t: number, len: number | null): Voice {

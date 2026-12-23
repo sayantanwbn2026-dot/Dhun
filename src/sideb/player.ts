@@ -1,6 +1,6 @@
 import { again, fit, soundOf } from "./files";
-import { BEAT, END, STEP, barOf, barsOf, clamp, filesOf, notesIn, tickSeconds, unwarp, warp, type Layer, type Piece } from "./model";
-import { Desk, master } from "./sound/desk";
+import { BEAT, END, STEP, barOf, barsOf, clamp, filesOf, notesIn, tickSeconds, unwarp, warp, type Layer, type Note, type Piece } from "./model";
+import { Desk, master, type Knob } from "./sound/desk";
 import { turned } from "./sound/dials";
 import { isReady, struck, toneOf, type Voice } from "./sound/tones";
 
@@ -12,7 +12,9 @@ import { isReady, struck, toneOf, type Voice } from "./sound/tones";
 */
 const RATE = 48000, AHEAD = 0.14, HIDDEN = 1.4;
 type Mark = { time: number; tick: number; spt: number; swing: number };
-export type Caught = { key: string; t: number; d: number | null; p: number; v: number };
+export type Caught = { key: string; t: number; d: number | null; p: number; v: number; /** Already on the beat. */ sure?: boolean };
+/** A finger that stays down and plays in time. What it plays is asked anew for every beat. */
+export type Pulse = { layer: () => Layer | null; every: number; notes: (tick: number) => readonly number[]; /** Nothing at 0. */ loud: (tick: number) => number; /** Ticks between the notes of one stroke, as a hand crosses the strings. */ spread?: number };
 export type Status = "off" | "on" | "blocked" | "none";
 type Host = {
   piece: () => Piece; loop: () => [number, number] | null; click: () => boolean;
@@ -26,9 +28,11 @@ export class Player {
   /** Where play starts, and where the line rests when nothing plays. */
   spot = 0;
   caught: Caught[] | null = null;
+  /** The same, for what is played on the water or the strings without the Record button. */
+  sketch: Caught[] | null = null;
   /** While counting in, the tick the music starts on. */
   counting: number | null = null;
-  private out!: GainNode; private clicks!: GainNode; private meter!: AnalyserNode;
+  private out!: GainNode; private input!: AudioNode; private aside: Desk | null = null; private clicks!: GainNode; private meter!: AnalyserNode;
   private cursor = 0; private time = 0; private marks: Mark[] = []; private timer = 0; private bye = 0;
   private hands = new Map<string, Voice>(); private bins = new Float32Array(1024); private openEnd = false;
   constructor(private host: Host) {}
@@ -45,7 +49,7 @@ export class Player {
     if (session) session.type = "playback";
     this.out = ctx.createGain(); this.meter = ctx.createAnalyser(); this.meter.fftSize = 1024; this.out.connect(this.meter); this.out.connect(ctx.destination);
     this.clicks = ctx.createGain(); this.clicks.gain.value = 0.5; this.clicks.connect(ctx.destination);
-    this.desk = new Desk(ctx, master(ctx, this.out).input, true); this.desk.sync(this.host.piece());
+    this.input = master(ctx, this.out).input; this.desk = new Desk(ctx, this.input, true); this.desk.sync(this.host.piece());
     ctx.onstatechange = () => { this.host.status(ctx.state === "running" ? "on" : "blocked"); if (ctx.state !== "running" && this.playing) this.stop(); };
     setTimeout(() => { if (ctx.state !== "running") this.host.status("blocked"); }, 900);
     void this.warm(this.host.piece());
@@ -129,6 +133,40 @@ export class Player {
     let m = this.marks[0]; for (const x of this.marks) if (x.time <= t) m = x;
     return m ? unwarp(warp(m.tick, m.swing) + Math.max(0, t - m.time) / m.spt, m.swing) : this.spot;
   }
+  /* ---------- a finger that plays in time ---------- */
+  private pulses = new Map<string, Pulse & { done: number; own: Mark; fired: boolean; last?: () => void }>(); private beat = 0;
+  /** Starts at once when it is only just late for a beat, and with the next one otherwise. */
+  pulse(key: string, x: Pulse) {
+    const ctx = this.wake(); if (!ctx || !this.desk) return;
+    const p = this.host.piece(), now = ctx.currentTime, own = { time: now + 0.004, tick: 0, spt: tickSeconds(p.bpm), swing: p.swing }; if (!this.playing) this.desk.sync(p, now);
+    const at = this.playing ? this.placeAt(now) : 0, late = at - Math.floor(at / x.every) * x.every, one = { ...x, done: now, own, fired: false }; this.pulses.set(key, one);
+    if (this.playing && late > 0 && late < x.every * 0.45) this.fire(one, at - late, now + 0.004, now + 0.004 + (x.every - late) * own.spt * 0.92);
+    if (!this.beat) this.beat = window.setInterval(() => this.beats(), 12); this.beats();
+  }
+  /** The finger is gone. One that was too quick for a beat still gets the next one. */
+  unpulse(key: string, done?: () => void) { const x = this.pulses.get(key); if (x && !x.fired && this.playing) { x.last = done ?? (() => {}); return; } this.drop(key); done?.(); }
+  private drop(key: string) { this.pulses.delete(key); if (!this.pulses.size) { clearInterval(this.beat); this.beat = 0; } }
+  private placeAt(t: number) { let m = this.marks[0]; for (const x of this.marks) if (x.time <= t) m = x; return m ? unwarp(warp(m.tick, m.swing) + Math.max(0, t - m.time) / m.spt, m.swing) : this.spot; }
+  private fire(x: Pulse & { fired?: boolean }, t: number, from: number, to: number) {
+    const l = x.layer(), loud = x.loud(t); if (!l || !this.desk || loud <= 0) return; const v = Math.round(clamp(loud, 1, 127)), d = Math.round(x.every * 0.92), gap = x.spread ?? 0, spt = tickSeconds(this.host.piece().bpm); x.fired = true; let i = 0;
+    for (const p of x.notes(t)) { const late = i++ * gap; this.desk.start(l, p, v, from + late * spt, Math.max(0.03, to - from)); if (this.playing && this.counting === null) { const c: Caught = { key: "", t: t + late, d, p, v, sure: true }; this.caught?.push(c); this.sketch?.push({ ...c }); } }
+  }
+  private beats() {
+    const until = this.ctx!.currentTime + (document.hidden ? 1.2 : 0.045);
+    for (const [key, x] of [...this.pulses]) {
+      if (x.last && (x.fired || !this.playing)) { this.drop(key); x.last(); continue; }
+      const marks = this.playing ? this.marks : [x.own], a = x.done; x.done = until;
+      marks.forEach((m, i) => {
+        const lo = Math.max(a, m.time), hi = Math.min(until, marks[i + 1]?.time ?? Infinity); if (hi <= lo) return;
+        const tick = (t: number) => unwarp(warp(m.tick, m.swing) + (t - m.time) / m.spt, m.swing), time = (t: number) => m.time + (warp(t, m.swing) - warp(m.tick, m.swing)) * m.spt;
+        for (let t = Math.ceil((tick(lo) - 1e-6) / x.every) * x.every; time(t) < hi - 1e-9; t += x.every) if ((this.counting === null || t >= this.counting) && !(x.last && x.fired)) this.fire(x, t, time(t), time(t + x.every * 0.92));
+      });
+    }
+  }
+  /** Moves one control of a layer by hand. Nothing in the piece changes. */
+  grip(l: Layer, k: Knob, v: number) { if (this.ctx && this.desk) this.desk.grip(l, k, v, this.ctx.currentTime); }
+  ungrip(l: Layer, k: Knob) { if (this.ctx && this.desk) this.desk.ungrip(l, k, this.ctx.currentTime); }
+
   /** How loud everything is, from 0 to 1. */
   level(id?: number) {
     const a = id === undefined ? this.meter : this.desk?.meter(id);
@@ -169,18 +207,30 @@ export class Player {
     if (!ctx || !this.desk || l.kind === "song") return;
     this.up(key); if (!this.playing) this.desk.sync(this.host.piece(), ctx.currentTime);
     this.hands.set(key, this.desk.start(l, p, v, ctx.currentTime + 0.004, null));
-    if (this.caught && this.playing) { const t = this.tick(); if (this.counting === null || t > this.counting - 40) this.caught.push({ key, t: Math.max(this.counting ?? 0, t), d: null, p, v }); }
+    if ((this.caught || this.sketch) && this.playing) { const t = this.tick(); if (this.counting === null || t > this.counting - 40) for (const list of [this.caught, this.sketch]) list?.push({ key, t: Math.max(this.counting ?? 0, t), d: null, p, v }); }
   }
   up(key: string) {
     const v = this.hands.get(key);
     if (!v) return;
     this.hands.delete(key); v.off(this.ctx!.currentTime + 0.004);
-    const c = this.caught?.filter((x) => x.key === key && x.d === null).pop();
-    if (c) { let d = this.tick() - c.t; const loop = this.host.loop(); if (d < 0 && loop) d += loop[1] - loop[0]; c.d = Math.max(6, d); }
+    for (const list of [this.caught, this.sketch]) { const c = list?.filter((x) => x.key === key && x.d === null).pop(); if (!c) continue; let d = this.tick() - c.t; const loop = this.host.loop(); if (d < 0 && loop) d += loop[1] - loop[0]; c.d = Math.max(6, d); }
   }
   upAll() { for (const k of [...this.hands.keys()]) this.up(k); }
   /** How hard an effect holds the sound down, for the picture beside its settings. */
   held(id: number, layer: number | null) { return this.desk?.held(id, layer) ?? 0; }
+  /** Something that isn't in the piece, to choose by ear. While the piece plays, it keeps time with it. Gives back how long it lasts, in seconds. */
+  hear(l: Layer, notes: readonly Note[], loop: number, bars = 2, instead?: number) {
+    const ctx = this.wake(); if (!ctx || l.kind === "song") return 0;
+    this.quiet(); this.aside ??= new Desk(ctx, this.input);
+    const p = this.host.piece(), spt = tickSeconds(p.bpm), now = ctx.currentTime + 0.03, from = this.playing && this.counting === null ? this.tick() % loop : 0, to = Math.min(from + barOf(p) * bars, loop), at = (t: number) => (warp(t, p.swing) - warp(from, p.swing)) * spt;
+    this.aside.sync({ ...p, layers: [{ ...l, mute: false, solo: false }], master: undefined }, ctx.currentTime);
+    for (const n of notes) if (n.t >= from && n.t < to) this.aside.start(l, n.p, n.v, now + at(n.t), Math.max(0.03, at(n.t + n.d) - at(n.t)));
+    if (instead !== undefined) { this.desk?.aside(instead, now - 0.03, now + at(to)); this.lent = true; }
+    return at(to);
+  }
+  private lent = false;
+  /** Whatever was being tried out stops. */
+  quiet() { if (!this.ctx) return; this.aside?.hush(this.ctx.currentTime); if (this.lent) { this.lent = false; this.desk?.back(this.ctx.currentTime); } }
   /** A short sound of one note, for writing by eye. */
   sample(l: Layer, p: number, v = 96) { const ctx = this.wake(); if (ctx && this.desk && l.kind !== "song" && !this.playing) this.desk.start(l, p, v, ctx.currentTime + 0.004, 0.28); }
 }

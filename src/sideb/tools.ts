@@ -75,11 +75,11 @@ export function newBeat(g: Ground): Note[] {
   }
   return out;
 }
-/** A new tune in the key: a short figure, said twice, with an answer and a way home. */
-export function newTune(g: Ground, low: number, high: number): Note[] {
+/** A new tune in the key: a short figure, said twice, with an answer and a way home. Where chords are known, the strong beats land on them. */
+export function newTune(g: Ground, low: number, high: number, fits?: (t: number) => ReadonlySet<number> | null): Note[] {
   const steps = scaleOf(g.key).steps, all: number[] = []; for (let p = low; p <= high; p++) if (steps.includes((((p - g.key.root) % 12) + 12) % 12)) all.push(p);
   const mid = all.findIndex((p) => p >= (low + high) / 2 && (p - g.key.root) % 12 === 0), home = mid < 0 ? Math.floor(all.length / 2) : mid, unit = Math.max(STEP, Math.min(BEAT, g.snap)), figure = () => { const out: { t: number; d: number; go: number }[] = []; let t = chance(0.75) ? 0 : unit; while (t < g.bar) { const d = unit * pick([1, 2, 2, 3, 4]); if (chance(0.88)) out.push({ t, d: Math.min(d, g.bar - t), go: pick([-2, -1, -1, 1, 1, 2, 3]) }); t += d; } return out; };
   const a = figure(), b = figure(), out: Note[] = []; let i = home + pick([0, 2, 4]);
-  for (let bar = 0; bar * g.bar < g.loop; bar++) { const last = (bar + 1) * g.bar >= g.loop, f = bar % 4 === 1 || bar % 4 === 3 ? b : a; if (bar % 2 === 0) i = home + (i > home + 5 ? 2 : i < home - 3 ? 0 : pick([0, 2])); f.forEach((n, j) => { i = clamp(i + n.go, Math.max(0, home - 5), Math.min(all.length - 1, home + 8)); if (last && j === f.length - 1) i = home; out.push({ t: bar * g.bar + n.t, d: n.d, p: all[i], v: n.t % BEAT ? 82 : 98 }); }); }
+  for (let bar = 0; bar * g.bar < g.loop; bar++) { const last = (bar + 1) * g.bar >= g.loop, f = bar % 4 === 1 || bar % 4 === 3 ? b : a; if (bar % 2 === 0) i = home + (i > home + 5 ? 2 : i < home - 3 ? 0 : pick([0, 2])); f.forEach((n, j) => { i = clamp(i + n.go, Math.max(0, home - 5), Math.min(all.length - 1, home + 8)); if (last && j === f.length - 1) i = home; else if (n.t % BEAT === 0) { const c = fits?.(bar * g.bar + n.t); if (c) for (const d of [0, 1, -1, 2, -2]) if (all[i + d] !== undefined && c.has(((all[i + d] % 12) + 12) % 12)) { i += d; break; } } out.push({ t: bar * g.bar + n.t, d: n.d, p: all[i], v: n.t % BEAT ? 82 : 98 }); }); }
   return settle(out);
 }

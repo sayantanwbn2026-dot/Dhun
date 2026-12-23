@@ -13,7 +13,7 @@ import { w } from "@/content/say";
 export function Groups({ kind, now, pick }: { kind: "drums" | "tone" | "all"; now?: string; pick: (kind: "drums" | "tone", id: string) => void }) {
   const tones = kind === "all" ? TONES.filter((t) => t.id !== "own") : TONES, groups = [...new Set(tones.map((t) => t.group))];
   return <>
-    {kind !== "tone" && <fieldset><legend>{w("Drums")}</legend>{KITS.map((x) => <button key={x.id} type="button" title={w(x.about)} aria-pressed={kind === "all" ? undefined : now === x.id} onClick={() => pick("drums", x.id)}>{w(x.name)}</button>)}</fieldset>}
+    {kind !== "tone" && <fieldset><legend>{w("Drums")}</legend>{KITS.map((x) => <button key={x.id} type="button" data-tip={w(x.about)} aria-pressed={kind === "all" ? undefined : now === x.id} onClick={() => pick("drums", x.id)}>{w(x.name)}</button>)}</fieldset>}
     {kind !== "drums" && groups.map((g) => <fieldset key={g}><legend>{w(g)}</legend>{tones.filter((t) => t.group === g).map((t) => <button key={t.id} type="button" aria-pressed={kind === "all" ? undefined : now === t.id} onClick={() => pick("tone", t.id)}>{w(t.name)}</button>)}</fieldset>)}
   </>;
 }

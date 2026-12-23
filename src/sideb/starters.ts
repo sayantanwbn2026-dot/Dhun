@@ -1,5 +1,6 @@
 import { GROOVES, STRIKES, VOICES, bassLine, gridOf, type Groove } from "./grooves";
-import { BAR, NAMES, STEP, empty, inKey, layer, part, rekey, shiftBy, type Layer, type Note, type Piece } from "./model";
+import { STYLES, styleBeat } from "./make";
+import { BAR, NAMES, STEP, chordOn, empty, inKey, layer, part, rekey, shiftBy, type Layer, type Note, type Piece } from "./model";
 import { seeded } from "./sound/dsp";
 import { toneOf } from "./sound/tones";
 import { w } from "@/content/say";
@@ -66,5 +67,20 @@ export function ideasFor(l: Layer): Idea[] {
   const lines = GROOVES.map((g, i) => ({ id: `l${i}`, name: w(g.name), group: w("Bass lines"), bars: 4, notes: moved(g, bassNotes(g)) }));
   if (toneOf(l.sound).group === "Bass") return lines;
   return [...GROOVES.map((g, i) => ({ id: `c${i}`, name: w(g.name), group: w("Chords"), bars: 4, notes: moved(g, chordNotes(g)) })), ...GROOVES.map((g, i) => ({ id: `t${i}`, name: w(g.name), group: w("Tunes"), bars: 4, notes: moved(g, tuneNotes(g, i)) }))];
+}
+/** Every ready pattern, with the sound it was made for. For starting a layer, not only for filling a block. */
+export type Loop = Idea & { kind: "drums" | "tone"; sound: string };
+export const loops = (): Loop[] => {
+  const all = (l: Layer, sound: (i: number, id: string) => string) => ideasFor(l).map((x): Loop => ({ ...x, id: `${x.id}`, kind: l.kind as "drums" | "tone", sound: sound(+x.id.slice(1), x.id) }));
+  return [
+    ...all(layer("drums", "studio", 0), (i) => SETUP[i][0]), ...STYLES.map((s): Loop => ({ id: `s${s.id}`, name: w(s.name), group: w("Beats"), bars: 1, notes: () => styleBeat(s), kind: "drums", sound: s.kit })),
+    ...all(layer("tone", "piano", 0), (i, id) => (id[0] === "c" ? TIMBRE[GROOVES[i].timbre] : SETUP[i][2])), ...all(layer("tone", "finger", 0), (i) => SETUP[i][1]),
+  ];
+};
+/** A short figure that shows what a sound is like. */
+export function taste(kind: "drums" | "tone", sound: string, p: Piece): { notes: Note[]; loop: number } {
+  if (kind === "drums") return { notes: styleBeat(STYLES.find((s) => s.kit === sound) ?? STYLES[3]), loop: BAR };
+  const t = toneOf(sound), bass = t.group === "Bass", home = p.root + 12 * Math.round((t.home - p.root) / 12), [a, b, c] = chordOn(home, p), run = bass ? [a, a, a + 12, a, c, b] : [a, b, c, a + 12, c, b], notes = run.map((q, i): Note => ({ t: i * 48, d: 44, p: q, v: i ? 88 : 104 }));
+  return { notes: bass ? notes : [...notes, ...[a, b, c].map((q): Note => ({ t: 6 * 48, d: BAR - 6 * 48 + 96, p: q, v: 84 }))], loop: BAR + 96 };
 }
 export { shiftBy };

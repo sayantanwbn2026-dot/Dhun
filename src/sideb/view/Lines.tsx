@@ -29,7 +29,7 @@ export function Lines({ id }: { id: Strip }) {
   return (
     <div className="ln">
       <div className="ln-side" data-lenis-prevent="">
-        <ul className="ln-list">{autos.map((x) => { const q = all.find((y) => y.to === x.to); return q && <li key={x.id} data-on={x === a || undefined} data-off={!x.on || undefined}><button type="button" className="fx-pow" role="switch" aria-checked={x.on} aria-label={w("{name} on", { name: full(q) })} title={x.on ? w("Turn it off") : w("Turn it on")} onClick={() => studio.setLine(id, x.id, { on: !x.on })} /><button type="button" className="fx-name" aria-pressed={x === a} title={full(q)} onClick={() => setPicked(x.id)}>{full(q)}</button><Btn icon="bin" label={w("Delete this line")} onClick={() => studio.dropLine(id, x.id)} /></li>; })}</ul>
+        <ul className="ln-list">{autos.map((x) => { const q = all.find((y) => y.to === x.to); return q && <li key={x.id} data-on={x === a || undefined} data-off={!x.on || undefined}><button type="button" className="fx-pow" role="switch" aria-checked={x.on} aria-label={w("{name} on", { name: full(q) })} data-tip={x.on ? w("Turn it off") : w("Turn it on")} onClick={() => studio.setLine(id, x.id, { on: !x.on })} /><button type="button" className="fx-name" aria-pressed={x === a} data-tip={full(q)} onClick={() => setPicked(x.id)}>{full(q)}</button><Btn icon="bin" label={w("Delete this line")} onClick={() => studio.dropLine(id, x.id)} /></li>; })}</ul>
         {more}
       </div>
       <div className="ln-main">

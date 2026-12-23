@@ -25,7 +25,7 @@ export function Rack({ id }: { id: Strip }) {
     <div className="fx">
       <div className="fx-list" data-lenis-prevent="">
         <ol>{fx.map((x, i) => <li key={x.id} data-on={x === e || undefined} data-off={!x.on || undefined}>
-          <button type="button" className="fx-pow" role="switch" aria-checked={x.on} aria-label={w("{name} on", { name: name(x) })} title={x.on ? w("Turn it off") : w("Turn it on")} onClick={() => studio.setFx(id, x.id, { on: !x.on })} />
+          <button type="button" className="fx-pow" role="switch" aria-checked={x.on} aria-label={w("{name} on", { name: name(x) })} data-tip={x.on ? w("Turn it off") : w("Turn it on")} onClick={() => studio.setFx(id, x.id, { on: !x.on })} />
           <button type="button" className="fx-name" aria-pressed={x === e} onClick={() => setPicked(x.id)}>{name(x)}</button>
           <Btn icon="up" label={w("Earlier in the chain")} disabled={!i} onClick={() => studio.moveFx(id, x.id, -1)} /><Btn icon="down" label={w("Later in the chain")} disabled={i === fx.length - 1} onClick={() => studio.moveFx(id, x.id, 1)} /></li>)}</ol>
         <Btn icon="add" label={w("Add an effect")} words={w("Add an effect")} disabled={fx.length >= MOST_FX} aria-haspopup="dialog" onClick={() => setAdding(true)} />
@@ -81,7 +81,7 @@ function Curve({ id, e }: { id: Strip; e: Effect }) {
     <div className="eq" ref={box}>
       <svg width={W} height={H} aria-hidden="true">{[50, 100, 200, 500, 1000, 2000, 5000, 10000].map((f) => <path key={f} className="eq-grid" d={`M${(xOf(f) * W).toFixed(1)} 0V${H}`} />)}{[-12, 0, 12].map((d) => <path key={d} className="eq-grid" data-mid={!d || undefined} d={`M0 ${yOf(d)}H${W}`} />)}<path className="eq-fill" d={`${line}L${W} ${H / 2}L0 ${H / 2}z`} /><path className="eq-line" d={line} /></svg>
       {[100, 1000, 10000].map((f) => <small key={f} style={{ left: `${xOf(f) * 100}%` }}>{f < 1000 ? f : `${f / 1000}k`}</small>)}
-      {EQ_BANDS.map((b, i) => <button key={i} type="button" aria-label={w("{name} band. Arrow keys move it.", { name: NAMES[i] })} title={NAMES[i]} style={{ left: xOf(eqFreq(v[b.f])) * W, top: yOf(eqGain(v[b.g])) } as CSSProperties}
+      {EQ_BANDS.map((b, i) => <button key={i} type="button" aria-label={w("{name} band. Arrow keys move it.", { name: NAMES[i] })} data-tip={NAMES[i]} style={{ left: xOf(eqFreq(v[b.f])) * W, top: yOf(eqGain(v[b.g])) } as CSSProperties}
         onPointerDown={(ev) => { if (ev.button) return; const tag = gesture(); follow(ev, box.current!, (x, y) => { const next = [...now.current]; next[b.f] = vOf(x); next[b.g] = Math.round(Math.max(0, Math.min(1, 0.5 + ((H / 2 - y) / (H / 2)) * (TOP / 36))) * 1000) / 1000; studio.setFx(id, e.id, { v: next }, tag); }); }}
         onDoubleClick={() => { const next = [...now.current]; next[b.g] = 0.5; studio.setFx(id, e.id, { v: next }); }}
         onKeyDown={(ev) => { const d = ({ ArrowUp: [b.g, 0.02], ArrowDown: [b.g, -0.02], ArrowRight: [b.f, 0.02], ArrowLeft: [b.f, -0.02] } as Record<string, [number, number]>)[ev.key]; if (!d) return; ev.preventDefault(); ev.stopPropagation(); const next = [...now.current]; next[d[0]] = Math.max(0, Math.min(1, next[d[0]] + d[1])); studio.setFx(id, e.id, { v: next }, "eq"); }}>{i + 1}</button>)}

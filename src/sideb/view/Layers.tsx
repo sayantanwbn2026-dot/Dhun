@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { BEAT, END, barOf, barsOf, clamp, free, heard, type Layer, type Part } from "../model";
 import { nameOf, studio, useStudio } from "../studio";
 import { blockActs } from "./acts";
-import { Btn, Icon, Menu, Shape, drawWave, follow, gesture, hue, point, secondsOf, sideOf, useFrame, usePhone } from "./ui";
+import { Btn, HUES, Icon, Menu, Shape, iconOf, drawWave, follow, gesture, hue, point, secondsOf, sideOf, useFrame, usePhone } from "./ui";
 import { w } from "@/content/say";
 
 /*
@@ -11,7 +11,7 @@ import { w } from "@/content/say";
   moves it, and dragging its end makes it go on for longer.
 */
 type Rect = [x0: number, y0: number, x1: number, y1: number];
-export function Layers({ add, marks }: { add: () => void; marks: () => void }) {
+export function Layers({ add, marks, plan }: { add: () => void; marks: () => void; plan: () => void }) {
   const s = useStudio(), phone = usePhone(), { piece } = s, on = heard(piece), all = barsOf(piece), B = barOf(piece), most = Math.floor(END / B);
   const box = useRef<HTMLDivElement>(null), line = useRef<HTMLElement>(null), take = useRef<HTMLElement>(null), meters = useRef(new Map<number, HTMLElement>()), levels = useRef(new Map<number, number>()), hands = useRef(0);
   const [view, setView] = useState(0), [zoom, setZoom] = useState(0), [fit, setFit] = useState(16), [rect, setRect] = useState<Rect | null>(null), [menu, setMenu] = useState<ReturnType<typeof point> | null>(null);
@@ -56,25 +56,25 @@ export function Layers({ add, marks }: { add: () => void; marks: () => void }) {
     <section className="tl" aria-label={w("Layers")} ref={box} data-lenis-prevent="" data-marks={secs.length > 0 || undefined} style={{ "--w": `${bw}px`, "--bars": bars, "--four": B === BEAT * 4 ? 4 : 2 } as CSSProperties} onWheel={() => { hands.current = performance.now(); }} onPointerDown={frame} onClickCapture={(e) => { if (swallow.current) { swallow.current = false; e.stopPropagation(); } }}>
       <div className="tl-row tl-top">
         <div className="tl-head" data-side="">
-          <Btn icon="add" label={w("Add a layer")} words={phone ? w("Layer") : w("Add a layer")} className="tl-add" aria-haspopup="dialog" onClick={add} />
-          {!phone && <><Btn icon="flag" label={w("Sections, such as verse and chorus")} aria-haspopup="dialog" onClick={marks} /><Btn icon="less" label={w("Show more bars")} disabled={bw <= 16} onClick={() => setZoom(zoom - 1)} /><Btn icon="add" label={w("Show fewer bars")} disabled={bw >= 220} onClick={() => setZoom(zoom + 1)} /></>}
+          <Btn icon="add" label={w("Add a layer")} words={phone ? w("Layer") : w("Add")} className="tl-add" aria-haspopup="dialog" onClick={add} />
+          {!phone && <><Btn icon="song_plan" className="tl-plan" label={w("Lay it out as a song")} aria-haspopup="dialog" onClick={plan} /><Btn icon="flag" label={w("Sections, such as verse and chorus")} aria-haspopup="dialog" onClick={marks} /><Btn icon="less" label={w("Show more bars")} disabled={bw <= 16} onClick={() => setZoom(zoom - 1)} /><Btn icon="add" label={w("Show fewer bars")} disabled={bw >= 220} onClick={() => setZoom(zoom + 1)} /></>}
         </div>
         <div className="tl-ruler" role="slider" tabIndex={0} aria-label={w("Place in the piece, in bars")} aria-valuemin={1} aria-valuemax={bars} aria-valuenow={Math.floor(studio.player.spot / B) + 1} onPointerDown={seek}
           onKeyDown={(e) => { const d = { ArrowRight: B, ArrowLeft: -B, Home: -1e9 }[e.key]; if (d) { e.preventDefault(); studio.seek(clamp(Math.floor(studio.player.tick() / B) * B + d, 0, bars * B)); } }}>
           {Array.from({ length: Math.ceil(bars / every) }, (_, i) => <span key={i} style={{ left: i * every * bw }}>{i * every + 1}</span>)}
           {loop && <div className="tl-loop" style={{ left: (loop[0] / B) * bw, width: ((loop[1] - loop[0]) / B) * bw }}><i onPointerDown={(e) => edge(e, 0)} /><i onPointerDown={(e) => edge(e, 1)} /></div>}
-          {secs.map((m, i) => { const to = secs[i + 1]?.t ?? Math.max(end, m.t + B); return <button key={m.t} type="button" className="tl-mark" style={{ left: (m.t / B) * bw, width: ((to - m.t) / B) * bw - 1 }} title={w("Go to {name}. Press twice to play only this.", { name: m.name })} onPointerDown={(e) => e.stopPropagation()} onClick={() => studio.seek(m.t)} onDoubleClick={() => { studio.set({ loop: true, range: [m.t, to] }); if (!studio.s.playing) studio.player.play(m.t); }}><span>{m.name}</span></button>; })}
+          {secs.map((m, i) => { const to = secs[i + 1]?.t ?? Math.max(end, m.t + B); return <button key={m.t} type="button" className="tl-mark" style={{ left: (m.t / B) * bw, width: ((to - m.t) / B) * bw - 1 }} data-tip={w("Go to {name}. Press twice to play only this.", { name: m.name })} onPointerDown={(e) => e.stopPropagation()} onClick={() => studio.seek(m.t)} onDoubleClick={() => { studio.set({ loop: true, range: [m.t, to] }); if (!studio.s.playing) studio.player.play(m.t); }}><span>{m.name}</span></button>; })}
         </div>
       </div>
       {piece.layers.map((l) => (
         <div className="tl-row" key={l.id} data-layer={l.id} style={hue(l)} data-off={!on(l) || undefined} data-on={(l.id === s.layer && s.open && !s.mix) || undefined}>
           <div className="tl-head">
-            <button type="button" className="tl-name" title={nameOf(l)} aria-label={w("{name}, open", { name: nameOf(l) })} onClick={() => studio.pick(l.id)}><span>{nameOf(l)}</span></button>
+            <button type="button" className="tl-name" aria-label={w("{name}, open", { name: nameOf(l) })} onClick={() => studio.pick(l.id)}><Icon name={iconOf(l)} /><span>{nameOf(l)}</span></button>
             <div className="tl-ms">
-              <button type="button" aria-pressed={l.mute} aria-label={w("Mute {name}", { name: nameOf(l) })} title={w("Mute")} onClick={() => studio.setLayer(l.id, { mute: !l.mute })}>M</button>
-              <button type="button" aria-pressed={l.solo} data-solo="" aria-label={w("Play only {name}", { name: nameOf(l) })} title={w("Solo: hear only this")} onClick={() => studio.setLayer(l.id, { solo: !l.solo })}>S</button>
+              <button type="button" aria-pressed={l.mute} aria-label={w("Mute {name}", { name: nameOf(l) })} data-tip={w("Mute")} onClick={() => studio.setLayer(l.id, { mute: !l.mute })}>M</button>
+              <button type="button" aria-pressed={l.solo} data-solo="" aria-label={w("Play only {name}", { name: nameOf(l) })} data-tip={w("Solo: hear only this")} onClick={() => studio.setLayer(l.id, { solo: !l.solo })}>S</button>
             </div>
-            {!phone && <label className="tl-vol" title={w("Volume")}><i ref={(el) => { if (el) meters.current.set(l.id, el); else meters.current.delete(l.id); }} />
+            {!phone && <label className="tl-vol" data-tip={w("Volume")}><i ref={(el) => { if (el) meters.current.set(l.id, el); else meters.current.delete(l.id); }} />
               <input type="range" min={0} max={1} step={0.01} value={l.vol} aria-label={w("Volume of {name}", { name: nameOf(l) })} style={{ "--p": l.vol } as CSSProperties} onChange={(e) => studio.setLayer(l.id, { vol: +e.target.value }, "vol")} onDoubleClick={() => studio.setLayer(l.id, { vol: 0.75 })} /></label>}
           </div>
           <Lane l={l} bw={bw} B={B} bars={bars} box={box} phone={phone} rec={s.rec === "on" && l.id === s.layer ? take : null} menu={(e) => setMenu(point(e))} />
@@ -108,7 +108,7 @@ function Lane({ l, bw, B, bars, box, phone, rec, menu }: { l: Layer; bw: number;
 
 function Block({ l, x, bw, B, box, phone, on, missing, menu }: { l: Layer; x: Part; bw: number; B: number; box: React.RefObject<HTMLDivElement | null>; phone: boolean; on: boolean; missing: boolean; menu: (e: React.MouseEvent) => void }) {
   const moved = useRef(false), wave = useRef<HTMLCanvasElement>(null), k = bw / B, song = l.kind === "song", grid = song ? BEAT : B, { changed, piece: { bpm }, many } = useStudio();
-  useEffect(() => { if (song && wave.current) drawWave(wave.current, l, x.from, secondsOf(l, x.len), "#0d0d0f"); }, [song, l, x.from, x.len, bw, changed, bpm]);
+  useEffect(() => { if (song && wave.current) drawWave(wave.current, l, x.from, secondsOf(l, x.len), HUES[l.hue]); }, [song, l, x.from, x.len, bw, changed, bpm]);
   const down = (e: React.PointerEvent) => {
     moved.current = false;
     // A finger scrolls the bars. Only the block that is picked follows it.
@@ -132,7 +132,8 @@ function Block({ l, x, bw, B, box, phone, on, missing, menu }: { l: Layer; x: Pa
     <button type="button" className="blk" data-on={on || undefined} data-missing={missing || undefined} data-mute={x.mute || undefined} style={{ left: x.at * k, width: x.len * k - 1 }} aria-label={w(last > bar ? "Block, bar {from} to {to}" : "Block, bar {from}", { from: bar, to: last })} onPointerDown={down} onClick={click}
       onContextMenu={(e) => { if (phone) return; e.preventDefault(); if (!many.includes(x.id)) studio.pick(l.id, x.id); menu(e); }}
       onKeyDown={(e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); if (e.shiftKey) studio.setPart(x.id, { len: Math.max(grid, x.len + d * grid) }); else studio.setPart(x.id, { at: x.at + d * grid }); }}>
-      {song ? <><canvas ref={wave} /><span>{missing ? w("Add the file again") : l.song!.name}</span></> : <Shape notes={x.notes} loop={x.loop} len={x.len} drums={l.kind === "drums"} />}
+      <span>{missing ? w("Add the file again") : nameOf(l)}</span>
+      {song ? <canvas ref={wave} /> : <Shape notes={x.notes} loop={x.loop} len={x.len} drums={l.kind === "drums"} />}
       {!song && Array.from({ length: Math.max(0, Math.ceil(x.len / x.loop) - 1) }, (_, i) => <i key={i} style={{ left: (i + 1) * x.loop * k }} />)}
       {(x.in || x.out) && <svg className="blk-fade" viewBox={`0 0 ${x.len} 1`} preserveAspectRatio="none" aria-hidden="true"><path d={`M0 0H${x.in ?? 0}L0 1zM${x.len} 0V1L${x.len - (x.out ?? 0)} 0z`} /></svg>}
       {(x.link || x.mute) && x.len * k > 26 && <em>{x.link && <Icon name="link" />}{x.mute && <Icon name="hush" />}</em>}

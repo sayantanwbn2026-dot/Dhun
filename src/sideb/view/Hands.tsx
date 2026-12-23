@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { chordOn, clamp, inKey, noteName, type Layer } from "../model";
 import { toneOf } from "../sound/tones";
-import { padName, padsOf, studio, useStudio } from "../studio";
-import { Btn, typing, usePhone } from "./ui";
-import { w } from "@/content/say";
+import { padName, padsOf, studio, useStudio, type Strum, type Surf, type Way } from "../studio";
+import { Strings, Waves, useChords } from "./Surface";
+import { Btn, Pick, Seg, typing, usePhone } from "./ui";
+import { k, w } from "@/content/say";
 
-/* Playing by hand: with a finger, a mouse, the computer's keys, or a real keyboard on a cable. */
+/* Playing by hand: on keys or pads, on water, on strings, with the computer's keys, or on a real keyboard on a cable. */
 const WHITE = ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK"], BLACK: Record<string, number> = { KeyW: 1, KeyE: 3, KeyT: 6, KeyY: 8, KeyU: 10, KeyO: 13 }, STEPS = [0, 2, 4, 5, 7, 9, 11, 12], PADS = ["KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyQ", "KeyW", "KeyE", "KeyT", "KeyY", "KeyU"];
 
 /* ---------- a keyboard on a cable ---------- */
@@ -26,6 +27,7 @@ function Cable() {
   return <Btn icon="link" label={access ? (names.length ? w("Playing from {name}", { name: names.join(", ") }) : w("No keyboard found. Plug one in.")) : no ? w("The browser said no. Allow MIDI for this page in its settings.") : w("Play from a MIDI keyboard on a cable")} words={access ? (names.length ? names[0].slice(0, 20) : w("Plug one in")) : no ? w("Not allowed") : w("MIDI keyboard")} on={names.length > 0} onClick={() => void plug()} />;
 }
 
+const RHYTHMS: readonly (readonly [number, string])[] = [[0, k("Follow my finger")], [96, "1/4"], [48, "1/8"], [32, k("1/8 triplet")], [24, "1/16"]], SIDES: readonly (readonly [Surf["side"], string])[] = [["tone", k("Brightness")], ["loud", k("Loudness")], ["room", k("Room")], ["echo", k("Echo")]], STRUMS: readonly (readonly [Strum, string])[] = [["once", k("Once")], ["beat", k("On the beat")], ["folk", k("Down and up")], ["off", k("Between the beats")]];
 const baseOf = (l: Layer, octave: number) => clamp(Math.floor(toneOf(l.sound).home / 12) + octave, 2, 7) * 12;
 export function Hands({ l }: { l: Layer }) {
   const s = useStudio(), phone = usePhone(), area = useRef<HTMLDivElement>(null), fingers = useRef(new Map<string, number[]>()), drums = l.kind === "drums", base = baseOf(l, s.octave), wide = !phone || innerWidth > innerHeight, pads = drums ? padsOf(l) : [];
@@ -48,19 +50,33 @@ export function Hands({ l }: { l: Layer }) {
   const lift = (e: React.PointerEvent) => up(`p${e.pointerId}`);
   const click = (e: React.MouseEvent) => { if (e.detail) return; const p = pOf(e.target as Element); if (p === null) return; down("tap", p); setTimeout(() => now.current.up("tap"), 180); };
   const whites = Array.from({ length: wide ? 15 : 8 }, (_, i) => base + Math.floor(i / 7) * 12 + STEPS[i % 7]).filter((p) => p <= 108), black = (p: number) => [0, 2, 5, 7, 9].includes(p % 12);
+  const way: Way = drums && s.way === "strings" ? "keys" : s.way, { surf } = s, fits = useChords(l), octave = !drums && <div className="st-tempo" role="group" aria-label={w("Octave")}><Btn icon="less" label={w("Lower")} disabled={s.octave <= -3 || base <= 24} onClick={() => studio.set({ octave: s.octave - 1 })} /><label><b>{noteName(base)}</b></label><Btn icon="add" label={w("Higher")} disabled={s.octave >= 3 || base >= 84} onClick={() => studio.set({ octave: s.octave + 1 })} /></div>;
+  const chords = !drums && <Btn icon="chord" label={way === "strings" ? w("Four notes in every chord") : w("One note plays a whole chord")} words={way === "strings" ? w("Fuller") : w("Chords")} on={s.chords} onClick={() => studio.set({ chords: !s.chords })} />;
+  const write = <><Btn icon="draw" className="hands-keep" label={surf.keep ? w("What you play is written into the block") : w("Just playing. Nothing is written down.")} words={w("Write it down")} on={surf.keep} onClick={() => studio.setSurf({ keep: !surf.keep })} /><Btn icon="bin" label={w("Empty this block")} disabled={!studio.part?.notes.length} onClick={() => studio.wipe()} /></>;
   return (
-    <div className="hands">
-      <div className="hands-top">
-        <p>{s.rec === "off" ? w("Press Record, then play. What you play becomes notes.") : s.rec === "count" ? w("One bar of clicks, then play.") : w("Recording. Press Stop when you're done.")}</p>
-        {!drums && <div className="st-tempo" role="group" aria-label={w("Octave")}><Btn icon="less" label={w("Lower")} disabled={s.octave <= -3 || base <= 24} onClick={() => studio.set({ octave: s.octave - 1 })} /><label><b>{noteName(base)}</b><span>{w("Octave")}</span></label><Btn icon="add" label={w("Higher")} disabled={s.octave >= 3 || base >= 84} onClick={() => studio.set({ octave: s.octave + 1 })} /></div>}
-        {!drums && <Btn icon="chord" label={w("One key plays a whole chord")} words={w("Chords")} on={s.chords} onClick={() => studio.set({ chords: !s.chords })} />}
-        <Btn icon="tidy" label={w("Move what I record onto the beat")} words={phone ? w("Tidy") : w("Tidy timing")} on={s.tidy} onClick={() => studio.set({ tidy: !s.tidy })} />
-        {!phone && <Cable />}
+    <div className="hands" data-way={way}>
+      <div className="hands-top" data-lenis-prevent="">
+        <Seg<Way> label={w("Play it on")} value={way} options={drums ? [["keys", w("Pads"), "drums"], ["waves", w("Waves"), "waves"]] : [["keys", w("Keys"), "keys"], ["waves", w("Waves"), "waves"], ["strings", w("Strings"), "strings"]]} onPick={(q) => studio.set({ way: q })} />
+        {way === "waves" ? <>
+          <Pick label={w("Rhythm")} value={surf.every} options={RHYTHMS.map(([v, t]) => [v, w(t)] as const)} onPick={(every) => studio.setSurf({ every })} />
+          <Pick label={w("Sideways")} value={surf.side} options={SIDES.map(([v, t]) => [v, w(t)] as const)} onPick={(side) => studio.setSurf({ side })} />
+          {fits && !drums && <Btn icon="link" label={w("Lands on the chords the other layers play")} words={w("Follow chords")} on={surf.follow} onClick={() => studio.setSurf({ follow: !surf.follow })} />}
+          {chords}{write}{octave}
+        </> : way === "strings" ? <>
+          <Pick label={w("Hold a chord")} value={surf.strum} options={STRUMS.map(([v, t]) => [v, w(t)] as const)} onPick={(strum) => studio.setSurf({ strum })} />
+          {chords}{write}{octave}
+        </> : <>
+          {octave}{chords}
+          <Btn icon="tidy" label={w("Move what I record onto the beat")} words={w("Tidy timing")} on={s.tidy} onClick={() => studio.set({ tidy: !s.tidy })} />
+          {!phone && <Cable />}
+          <p>{s.rec === "off" ? w("Press Record, then play. What you play becomes notes.") : s.rec === "count" ? w("One bar of clicks, then play.") : w("Recording. Press Stop when you're done.")}</p>
+        </>}
       </div>
+      {way === "waves" ? <Waves key={l.id} l={l} base={base} /> : way === "strings" ? <Strings key={l.id} l={l} base={base} /> :
       <div ref={area} className={drums ? "pads" : "keys"} data-many={pads.length > 10 || undefined} onPointerDown={press} onPointerMove={slide} onPointerUp={lift} onPointerCancel={lift} onPointerLeave={(e) => { if (e.pointerType === "mouse") lift(e); }} onClick={click} onContextMenu={(e) => e.preventDefault()}>
         {drums ? pads.map((i) => <button key={i} type="button" data-p={i}><span>{padName(l, i)}</span><kbd>{PADS[i].slice(3)}</kbd></button>)
           : whites.map((p, i) => <div key={p}><button type="button" data-p={p} data-in={inKey(p, s.piece) || undefined} aria-label={noteName(p)}>{p % 12 === 0 && <span>{noteName(p)}</span>}{i < 8 && <kbd>{WHITE[i].slice(3)}</kbd>}</button>{black(p) && i < whites.length - 1 && <button type="button" data-black="" data-p={p + 1} data-in={inKey(p + 1, s.piece) || undefined} aria-label={noteName(p + 1)}>{i < 8 && <kbd>{Object.keys(BLACK).find((q) => BLACK[q] === p + 1 - base)?.slice(3)}</kbd>}</button>}</div>)}
-      </div>
+      </div>}
     </div>
   );
 }
