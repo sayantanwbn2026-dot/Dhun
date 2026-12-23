@@ -102,14 +102,16 @@ export async function finish(r: Request) {
 
 /* ---------- with an email address ---------- */
 // bcrypt reads 72 bytes, so a longer password would only look stronger.
-const password = z.string().min(8).max(72).refine((p) => Buffer.byteLength(p) <= 72), code = z.string().regex(/^\d{6,10}$/), after = { stay: z.boolean(), next: z.string().max(40).nullish() };
+const password = z.string().min(8).max(72).refine((p) => Buffer.byteLength(p) <= 72), code = z.string().regex(/^\d{6,10}$/), ticket = z.string().regex(/^[\w.-]{8,400}$/), after = { stay: z.boolean(), next: z.string().max(40).nullish() };
 export const EmailAsk = z.discriminatedUnion("do", [
   z.object({ do: z.literal("in"), email, password: z.string().min(1).max(200), ...after }),
-  z.object({ do: z.literal("up"), email, password }),
+  z.object({ do: z.literal("up"), email, password, next: after.next }),
   z.object({ do: z.literal("again"), email }),
-  z.object({ do: z.literal("forgot"), email }),
+  z.object({ do: z.literal("forgot"), email, next: after.next }),
   z.object({ do: z.literal("code"), email, code, ...after }),
   z.object({ do: z.literal("reset"), email, code, password, ...after }),
+  z.object({ do: z.literal("link"), ticket }),
+  z.object({ do: z.literal("new"), pass: z.string().max(6000).regex(/^[\w-]+\.[\w-]+\.[\w-]+$/), ticket, password }),
 ]);
 type Said = Partial<Tokens> & { error_code?: string };
 const no = (error: string, status = 400) => json({ error }, status);
@@ -123,21 +125,47 @@ const why = (r: { status: number; body: Said | null }) => {
   if (c === "email_address_invalid") return no("email");
   return no("failed");
 };
+/** Remembers for an hour, in this browser only, which address asked for an email here, and where they were going. */
+const asked = (r: Request, address: string, next: string | null | undefined) => write(r, "mark", `${hash(address.toLowerCase())}.${place(next ?? null)}`, 3600);
+const mark = (r: Request) => { const [who = "", next = null] = (readCookie(r, "mark") ?? "").split("."); return { who, next }; };
+/*
+  The links in the emails. Supabase checks the link and sends the person to /sign-in with a ticket behind the #,
+  which no server or log sees. The page hands it over here. It signs in only the browser that asked for that address:
+  a link made by someone else does its one job and nothing more, so nobody lands in a stranger's account.
+*/
+async function byTicket(r: Request, ticket: string) {
+  const { who, next } = mark(r), done = write(r, "mark", "", 0), t = await refresh(ticket), me = t && (await whoami(t.access_token));
+  if (!t || !me) return null;
+  if (me.blocked) return withCookies(no("blocked", 403), [done, ...forget(r)]);
+  if (who !== hash(me.email.toLowerCase())) { await supa("/auth/v1/logout?scope=local", { token: t.access_token, method: "POST" }).catch(() => {}); return json({ done: true }); }
+  const to = place(next);
+  return withCookies(json({ to: me.completed_at ? to : `/welcome?next=${encodeURIComponent(to)}` }), [done, ...keep(r, t, true)]);
+}
 export async function byEmail(r: Request, a: z.infer<typeof EmailAsk>) {
   const ask = (path: string, body: unknown, o: { token?: string; method?: string } = {}) => supa<Said | null>(`/auth/v1/${path}`, { body, busy: true, ...o });
   try {
     if (!(await open()).email) return no("off", 503);
+    if (a.do === "link") return (await byTicket(r, a.ticket)) ?? no("link");
+    if (a.do === "new") { // from the link in the password email
+      const p = await ask("user", { password: a.password }, { method: "PUT", token: a.pass });
+      if (p.status === 401 || p.status === 403 || p.status === 404) return no("link");
+      if (p.status >= 300 && p.body?.error_code !== "same_password") return why(p);
+      await ask("logout?scope=others", undefined, { method: "POST", token: a.pass }).catch(() => {}); // whoever had the old password is out
+      return (await byTicket(r, a.ticket)) ?? json({ done: true });
+    }
+    const back = `?redirect_to=${encodeURIComponent(`${siteUrl(r)}/sign-in`)}`;
     if (a.do === "up" || a.do === "again" || a.do === "forgot") {
-      const s = a.do === "up" ? await ask("signup", { email: a.email, password: a.password }) : a.do === "again" ? await ask("resend", { type: "signup", email: a.email }) : await ask("recover", { email: a.email });
-      return s.status < 300 ? json({ sent: true }) : why(s);
+      const s = a.do === "up" ? await ask(`signup${back}`, { email: a.email, password: a.password }) : a.do === "again" ? await ask(`resend${back}`, { type: "signup", email: a.email }) : await ask(`recover${back}`, { email: a.email });
+      if (s.status >= 300) return why(s);
+      return withCookies(json({ sent: true }), [asked(r, a.email, "next" in a ? a.next : mark(r).next)]);
     }
     const t = a.do === "in" ? await ask("token?grant_type=password", { email: a.email, password: a.password }) : await ask("verify", { type: a.do === "code" ? "signup" : "recovery", email: a.email, token: a.code });
     if (!t.body?.access_token || !t.body.refresh_token) {
       if (t.status === 429) return no("slow", 429);
       if (a.do !== "in") return no("code");
       if (t.body?.error_code !== "email_not_confirmed") return no("wrong");
-      await ask("resend", { type: "signup", email: a.email }); // the password was right, so send a fresh code
-      return no("unconfirmed");
+      await ask(`resend${back}`, { type: "signup", email: a.email }); // the password was right, so send a fresh email
+      return withCookies(no("unconfirmed"), [asked(r, a.email, a.next)]);
     }
     const tokens = t.body as Tokens, me = await whoami(tokens.access_token);
     if (!me) return no("failed");

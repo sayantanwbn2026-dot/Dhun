@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { SignInPage } from "@/account/SignIn";
 import { SHOP } from "@/config";
@@ -25,6 +25,8 @@ export const Route = createFileRoute("/sign-in")({
 });
 function SignIn() {
   const { problem, next, make } = Route.useSearch(), { status, me } = useMe(), navigate = useNavigate();
-  useEffect(() => { if (status === "in" && !problem) void navigate({ to: me?.complete ? "/account" : "/welcome", replace: true }); }, [status, me, problem, navigate]);
+  // Someone with a password link stays here to choose it, even when they are signed in.
+  const [choosing] = useState(() => typeof location !== "undefined" && /[#&]type=recovery/.test(location.hash));
+  useEffect(() => { if (status === "in" && !problem && !choosing) void navigate({ to: me?.complete ? "/account" : "/welcome", replace: true }); }, [status, me, problem, choosing, navigate]);
   return <SignInPage make={!!make} next={next} problem={problem && w(PROBLEMS[problem])} />;
 }

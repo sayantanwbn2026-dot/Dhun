@@ -109,6 +109,53 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
     assert.equal((await at({ do: "in", password: pass, next: "/side-b" })).body.to, "/side-b");
     assert.equal((await c.get("/api/desk/people")).status, 403);
   });
+  /** Presses the link in an email. Gives back what the page finds behind the #. */
+  const press = async (kind, email) => { const r = await fetch(sb.url + sb.state.links.get(`${kind}:${email}`), { redirect: "manual" }), [page, hash] = r.headers.get("location").split("#"); assert.equal(page, `${BASE}/sign-in`); return new URLSearchParams(hash); };
+  const mail = (b, o) => b.post("/api/auth/email", o);
+  await t.test("the link in the first email signs in the browser that asked, once", async () => {
+    const c = browser(), email = "Lila@example.com", password = "blue-tram-42";
+    await mail(c, { do: "up", email, password, next: "/side-b" });
+    assert.ok(c.flags.some((f) => /dhun_mark=/.test(f) && /HttpOnly/.test(f)) && ![...c.jar.values()].join().toLowerCase().includes("lila"));
+    const h = await press("signup", "lila@example.com"), ticket = h.get("refresh_token");
+    assert.equal(h.get("type"), "signup"); assert.equal((await c.get("/api/me")).status, 401);
+    assert.deepEqual((await mail(c, { do: "link", ticket })).body, { to: "/welcome?next=%2Fside-b" });
+    assert.equal((await c.get("/api/me")).body.me.email, "lila@example.com"); assert.ok(!c.jar.has("dhun_mark"));
+    assert.equal((await press("signup", "lila@example.com")).get("error_code"), "otp_expired");
+    for (const bad of ["not-a-real-ticket", "<b>", ""]) assert.ok((await mail(browser(), { do: "link", ticket: bad })).status >= 400);
+  });
+  await t.test("a new email, or signing in too early, sends a link that works the same", async () => {
+    const c = browser(), email = "mina@example.com", password = "blue-tram-42";
+    await mail(c, { do: "up", email, password, next: "/side-b" }); await mail(c, { do: "again", email });
+    assert.equal((await mail(c, { do: "link", ticket: (await press("signup", email)).get("refresh_token") })).body.to, "/welcome?next=%2Fside-b");
+    const d = browser(), other = "noor@example.com"; await mail(browser(), { do: "up", email: other, password });
+    assert.equal((await mail(d, { do: "in", email: other, password, stay: true })).body.error, "unconfirmed");
+    assert.equal((await mail(d, { do: "link", ticket: (await press("signup", other)).get("refresh_token") })).body.to, "/welcome?next=%2Faccount");
+  });
+  await t.test("a link from another browser, or made by someone else, signs nobody in", async () => {
+    const mine = browser(), phone = browser(), email = "omar@example.com", password = "blue-tram-42";
+    await mail(mine, { do: "up", email, password });
+    assert.deepEqual(await mail(phone, { do: "link", ticket: (await press("signup", email)).get("refresh_token") }), { status: 200, body: { done: true } });
+    assert.equal((await phone.get("/api/me")).status, 401); assert.ok(!phone.jar.has("dhun_rt"));
+    assert.equal((await mail(phone, { do: "in", email, password, stay: true })).body.to, "/welcome?next=%2Faccount");
+    const bait = browser(), victim = browser();
+    await mail(bait, { do: "up", email: "bait@example.com", password }); await mail(victim, { do: "up", email: "victim@example.com", password });
+    assert.deepEqual((await mail(victim, { do: "link", ticket: (await press("signup", "bait@example.com")).get("refresh_token") })).body, { done: true });
+    assert.equal((await victim.get("/api/me")).status, 401);
+  });
+  await t.test("the link in the password email sets a new password and ends every other session", async () => {
+    const old = browser(), c = browser(), email = "omar@example.com", go = async (b, h, password) => mail(b, { do: "new", pass: h.get("access_token"), ticket: h.get("refresh_token"), password });
+    await mail(old, { do: "in", email, password: "blue-tram-42", stay: true }); await mail(c, { do: "forgot", email, next: "/side-b" });
+    let h = await press("recovery", email); assert.equal(h.get("type"), "recovery");
+    assert.equal((await go(c, h, "password")).body.error, "weak"); assert.equal((await go(c, h, "short")).status, 400);
+    assert.equal((await go(c, h, "green-boat-7")).body.to, "/welcome?next=%2Fside-b"); // the same link still counts after a weak one
+    assert.equal((await c.get("/api/me")).body.me.email, email);
+    old.jar.delete("dhun_at"); assert.equal((await old.get("/api/me")).status, 401);
+    assert.equal((await mail(browser(), { do: "in", email, password: "blue-tram-42", stay: true })).body.error, "wrong");
+    await mail(c, { do: "forgot", email }); h = await press("recovery", email); const phone = browser();
+    assert.deepEqual((await go(phone, h, "red-kite-99")).body, { done: true }); assert.equal((await phone.get("/api/me")).status, 401);
+    assert.equal((await mail(phone, { do: "in", email, password: "red-kite-99", stay: true })).status, 200);
+    assert.equal((await mail(phone, { do: "new", pass: "a.b.c", ticket: "not-a-real-ticket", password: "red-kite-98" })).body.error, "link");
+  });
   await t.test("a wrong password, an unknown address and a taken address give nothing away", async () => {
     const c = browser(), at = (o) => c.post("/api/auth/email", { stay: true, ...o });
     const a = await at({ do: "in", email: "cara@example.com", password: "wrong-one" }), b = await at({ do: "in", email: "nobody@example.com", password: "wrong-one" });

@@ -81,13 +81,14 @@ The tables are already in the Supabase project `dhun` (`supabase/migrations`). T
 1. **Google.** In Google Cloud Console, set up the OAuth consent screen (External, scopes `openid`, `email`, `profile`), then create an OAuth client of type *Web application*.
    Authorised redirect URI: `https://tqjkqhgzcxggsxnumlox.supabase.co/auth/v1/callback`. Publish the consent screen, or only listed test users can sign in.
 2. **Supabase, Authentication, Sign In / Providers, Google.** Switch it on and paste the client ID and secret there. They never go in this code.
-3. **Supabase, Authentication, URL Configuration.** Site URL: your site. Redirect URLs: `https://your-domain/api/auth/callback` and `http://localhost:5174/api/auth/callback`.
+3. **Supabase, Authentication, URL Configuration.** Site URL: your site. Redirect URLs: `https://your-domain/**` and `http://localhost:5174/**`. The links in the emails and Google both come back through these.
 4. **Make yourself the owner.** In the Supabase SQL editor, with your own Gmail in small letters:
    `insert into private.owners (email) values ('you@gmail.com');`
    Then sign in on the site and open `/desk`. You get orders and customers; nobody else does.
 
 5. **Email and password.** Supabase only sends emails to your own team until you connect an email service. Under Authentication, Emails, SMTP Settings, add one (Resend, Brevo, Postmark or similar).
-   Then, under Templates, make both *Confirm signup* and *Reset password* show the code instead of a link: `<p>Your code: <strong>{{ .Token }}</strong></p>`. People type it on the sign-in page.
+   The standard emails work as they are: the link in *Confirm signup* signs people in, and the one in *Reset password* lets them choose a new one. In another browser than the one that asked, they confirm or save and then sign in with the password, so nobody can be led into someone else's account.
+   If you would rather send a code, put `<p>Your code: <strong>{{ .Token }}</strong></p>` in both templates. People type it under *My email has a code*. (Newer projects on the free plan can only change templates after an email service is connected.)
    Keep **Confirm email** on. If it is ever switched off, this site closes email sign-in by itself, because anyone could then claim someone else's address and see their orders.
 
 Until steps 1 to 3 are done, the Google button says it isn't open yet. Until step 5 is done, new accounts by email can't be made. Buying works either way.

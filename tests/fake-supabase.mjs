@@ -27,7 +27,7 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
   await db.query("insert into private.owners values ($1)", [owner]);
   /** `next` is who Google says is signing in. */
-  const state = { on: true, email: true, autoconfirm: false, mail: true, inbox: new Map(), files: new Map(), down: false, life, next: { email: "asha@example.com", name: "Asha Rao" }, calls: [] }, codes = new Map(), refresh = new Map(), tokens = new Map();
+  const state = { on: true, email: true, autoconfirm: false, mail: true, inbox: new Map(), links: new Map(), files: new Map(), down: false, life, next: { email: "asha@example.com", name: "Asha Rao" }, calls: [] }, codes = new Map(), refresh = new Map(), tokens = new Map();
   let line = Promise.resolve();
   const as = (id, sql, params) => (line = line.catch(() => {}).then(async () => {
     await db.exec(`select set_config('request.jwt.claim.sub', '${id ?? ""}', false); set role ${id ? "authenticated" : "anon"}`);
@@ -46,7 +46,7 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
     state.calls.push(`${req.method} ${url.pathname}`);
     try {
       if (url.pathname === "/auth/v1/settings") return send(200, { external: { google: state.on, email: state.email }, mailer_autoconfirm: state.autoconfirm });
-      const mail = (kind) => { const code = String(Math.floor(1e5 + Math.random() * 9e5)); state.inbox.set(`${kind}:${body.email.toLowerCase()}`, code); };
+      const mail = (kind) => { const code = String(Math.floor(1e5 + Math.random() * 9e5)); state.inbox.set(`${kind}:${body.email.toLowerCase()}`, code); state.links.set(`${kind}:${body.email.toLowerCase()}`, `/auth/v1/verify?token=${code}&type=${kind}&email=${encodeURIComponent(body.email)}&redirect_to=${encodeURIComponent(p.get("redirect_to") ?? "")}`); };
       const person = async () => (await db.query("select * from auth.users where email = $1", [String(body.email).toLowerCase()])).rows[0];
       if (["/auth/v1/signup", "/auth/v1/resend", "/auth/v1/recover"].includes(url.pathname)) {
         if (!state.mail) return send(400, { error_code: "email_address_not_authorized" });
@@ -55,6 +55,12 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
         if (!u && url.pathname.endsWith("signup")) await db.query("insert into auth.users (email, password, raw_app_meta_data, confirmation_sent_at) values ($1, $2, $3, now())", [body.email.toLowerCase(), body.password, { provider: "email" }]);
         if (!u?.email_confirmed_at) mail("signup");
         return send(200, {}); // the same answer when the address is taken
+      }
+      if (url.pathname === "/auth/v1/verify" && req.method === "GET") { // the link in the email: it goes back to the site with a session behind the #
+        const to = p.get("redirect_to"), k = `${p.get("type")}:${p.get("email").toLowerCase()}`, back = (q) => { res.writeHead(303, { location: `${to}#${new URLSearchParams(q)}` }).end(); };
+        if (state.inbox.get(k) !== p.get("token")) return back({ error: "access_denied", error_code: "otp_expired", error_description: "Email link is invalid or has expired" });
+        state.inbox.delete(k); const u = (await db.query("update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where email = $1 returning *", [p.get("email").toLowerCase()])).rows[0];
+        return back({ ...(await session(u)), expires_in: "3600", token_type: "bearer", type: p.get("type") });
       }
       if (url.pathname === "/auth/v1/verify") {
         const k = `${body.type}:${body.email.toLowerCase()}`;
@@ -91,7 +97,7 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
       const t = tokens.get((req.headers.authorization ?? "").replace("Bearer ", "")), id = t && t.until > Date.now() ? t.user.id : null;
       if (req.headers.authorization && !id) return send(401, { message: "JWT" });
       if (url.pathname === "/auth/v1/logout") { await db.query(p.get("scope") === "others" ? "delete from auth.sessions where user_id = (select user_id from auth.sessions where id = $1) and id <> $1" : "delete from auth.sessions where id = $1", [t?.sid]); return send(204); }
-      if (url.pathname === "/auth/v1/user" && req.method === "PUT") { await db.query("update auth.users set password = $1 where id = $2", [body.password, id]); return send(200, {}); }
+      if (url.pathname === "/auth/v1/user" && req.method === "PUT") { if (body.password === "password") return send(422, { error_code: "weak_password" }); await db.query("update auth.users set password = $1 where id = $2", [body.password, id]); return send(200, {}); }
       if (url.pathname === "/rest/v1/cms_live") return state.down ? send(503, {}) : send(200, await as(id, "select id, body, published_at from public.cms_live"));
       if (url.pathname === "/rest/v1/cms_drafts") return send(200, await as(id, "select id, body, rev, updated_at from public.cms_drafts"));
       if (url.pathname === "/rest/v1/cms_history") return send(200, p.get("n") ? await as(id, "select n, id, at, body from public.cms_history where n = $1", [eq("n")]) : p.get("id")?.startsWith("eq.") ? await as(id, "select n, id, at from public.cms_history where id = $1 order by n desc", [eq("id")]) : await as(id, "select n, id, at from public.cms_history order by n desc"));
