@@ -23,7 +23,8 @@ section[id] { scroll-margin-top: 0; }
 .skip:focus { transform: none; }
 
 /* ---------- type ---------- */
-.head { font-weight: var(--w-head); font-size: var(--t-head); line-height: 1.04; letter-spacing: -0.04em; margin: 0; text-wrap: balance; }
+.head { font-weight: var(--w-head); font-size: var(--t-head); line-height: 1.04; letter-spacing: -0.04em; margin: 0 0 0 -0.045em; text-wrap: balance; } /* big letters carry air on their left: this puts their stems on the line */
+h1.head { margin-left: -0.036em; font-size: var(--t-page); line-height: 1; letter-spacing: -0.045em; }
 .title { font-weight: 400; font-size: var(--t-title); line-height: 1.2; letter-spacing: -0.025em; margin: 0; text-wrap: balance; }
 .lead { font-size: var(--t-lead); line-height: 1.4; letter-spacing: -0.015em; color: var(--muted); margin: 0; max-width: 34em; text-wrap: pretty; }
 .data { font-size: var(--t-data); line-height: 1.5; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
@@ -40,7 +41,7 @@ section[id] { scroll-margin-top: 0; }
 .frame-rules { position: absolute; inset: 0; z-index: -1; pointer-events: none; border-top: 1px solid var(--rule); }
 .frame-rules i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rule-soft); }
 .frame-rules i::before { content: ""; position: absolute; top: -4px; left: -3px; width: 7px; height: 7px; background: var(--paper); }
-.frame-rules i[data-stub] { background: none; }
+.frame-rules i[data-stub] { display: none; }
 .ruled { position: relative; }
 .ruled::before { content: ""; position: absolute; left: var(--x2); top: 0; bottom: 0; width: 1px; padding: 0 !important; background: var(--rule-soft); z-index: -1; }
 .frame-rules i:nth-child(1) { left: var(--x1); }

@@ -8,7 +8,7 @@ export function Crossfade({ v }: { v: Values }) {
   const H = useHeading();
   const say = useSay();
   return (
-    <Frame label={say(v.title)} rules="" className="fade">
+    <Frame label={say(v.title)} rules="2" className="fade">
       <div className="cols fade-top">
         <H className="head ab">{say(v.title)}</H>
         <p className="lead cd">{say(v.text)}</p>

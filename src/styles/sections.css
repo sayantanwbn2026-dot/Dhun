@@ -10,6 +10,7 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 1px
 input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; background: none; }
 .notfound { min-height: 100svh; display: grid; align-content: center; gap: var(--s6); padding: var(--margin); }
 .notfound p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); } .notfound .btn { padding: 0 var(--s6); }
+.gb.lost { padding-block: var(--open) var(--section); } @media (min-width: 768px) { .gb.lost { min-height: 50svh; } }
 
 /* ---------- why: sticky record, countries scroll past ---------- */
 .grooves-in { display: grid; grid-template-columns: var(--x2) minmax(0, 1fr); }
@@ -32,7 +33,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .needle, .needle-face { fill: var(--lilac); transition: fill 0.5s; }
 .platter-price { font: 600 56px var(--sans); letter-spacing: -0.045em; text-anchor: middle; fill: var(--ink); }
 .platter-unit { font: 500 30px var(--sans); letter-spacing: -0.02em; text-anchor: middle; fill: var(--ink); }
-.grooves-text { padding: 0 var(--margin) 0 calc(2.25 * var(--gutter)); } /* the prices are heavy, so they need more air after the rule than plain text does */
+.grooves-text { padding: 0 var(--margin) 0 var(--gutter); }
 .grooves { --stop: min(27svh, 15rem); --india: min(44svh, 24rem); }
 .grooves-intro { display: flex; flex-direction: column; gap: var(--s4); padding-block: 18svh var(--s8); }
 /* The last stop reaches the middle of the screen just as the record lets go. */
@@ -42,7 +43,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .stops li > * { transition: color 0.5s; }
 .stop-price > span:first-child { transition: opacity 0.5s; }
 .stops li:not([data-on]) :is(.stop-name, .stop-name .data, .lead) { color: var(--muted); }
-.stops li:not([data-on]) .stop-price > span:first-child { opacity: 0.55; }
+.stops li:not([data-on]) .stop-price > span:first-child { opacity: 0.7; }
 .stops p { margin: 0; }
 .stop-name { font-size: var(--t-title); line-height: 1.1; letter-spacing: -0.03em; }
 .stop-name .data { color: var(--signal); }
@@ -62,7 +63,8 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .select > button { width: 100%; min-height: 3rem; padding: 0 var(--s6) 0 0; font-size: var(--t-lead); letter-spacing: -0.03em; }
 .select > .pick-list { left: 0; min-width: 100%; }
 .terms { margin-top: var(--block); align-items: stretch; }
-.terms-all ul { list-style: none; margin: var(--s4) 0 var(--s6); padding: 0; }
+.terms-all { display: flex; flex-direction: column; align-items: flex-start; } .terms-all .link { margin-top: auto; line-height: 3.5rem; } /* level with the words on the buttons beside it */
+.terms-all ul { list-style: none; margin: var(--s4) 0 0; padding: 0; }
 .terms-all li { padding: 0.6rem 0; line-height: 1.35; color: var(--muted); break-inside: avoid; text-wrap: balance; }
 .term-card { display: grid; grid-template-rows: auto auto auto 1fr auto; min-width: 0; background: linear-gradient(var(--rule-soft), var(--rule-soft)) 0 0 / 1px 100% no-repeat; } /* a painted rule takes no width */
 .cols.terms > .term-card:last-child { padding-right: var(--margin); }
@@ -71,7 +73,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .term-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 14px; margin-top: var(--s6); }
 .term-months i { background: var(--track); } .term-months i[data-on] { background: var(--paper); }
 .term-card[data-best] .term-months i { background: var(--signal); }
-.term-price { width: max-content; margin: var(--s6) 0 var(--s4); padding-right: 0.08em; font-weight: 300; font-size: clamp(2.5rem, 4.3vw, 5rem); line-height: 1; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+.term-price { width: max-content; margin: var(--s6) 0 var(--s4) -0.045em; padding-right: 0.08em; font-weight: 300; font-size: clamp(2.5rem, 4.3vw, 5rem); line-height: 1; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
 .term-card[data-best] .term-price { color: var(--signal); font-weight: 400; }
 .term-card dl { margin: 0 0 var(--s6); }
 .term-card dl > div { display: flex; justify-content: space-between; gap: var(--s2); padding: 0.6rem 0; border-top: 1px solid var(--rule-soft); }
@@ -114,8 +116,8 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .refunds-top { align-items: last baseline; row-gap: var(--s6); }
 .tape { touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
 .tape-wrap { padding: calc(var(--block) + 18px) var(--margin) 0; } /* 18px: the marker stands above the tape */
-.tape { position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); height: clamp(6rem, 10vw, 10rem); }
-.tape i { margin-right: 4px; border: 1px solid var(--signal); background: rgb(234 250 66 / 0.1); transition: background 0.25s, border-color 0.25s; }
+.tape { --gap: 4px; position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr); height: clamp(6rem, 10vw, 10rem); margin-right: calc(-1 * var(--gap)); } /* the last block ends on the margin, not one gap before it */
+.tape i { margin-right: var(--gap); border: 1px solid var(--signal); background: rgb(234 250 66 / 0.1); transition: background 0.25s, border-color 0.25s; }
 .tape i[data-used] { background: var(--track); border-color: var(--track); }
 .tape-head { position: absolute; top: -18px; bottom: -18px; width: 3px; margin-left: -4px; background: var(--paper); transition: left 0.25s var(--ease); }
 .tape-head::before { content: ""; position: absolute; top: 0; left: -7px; width: 17px; height: 13px; background: var(--paper); clip-path: polygon(0 0, 100% 0, 50% 100%); }
@@ -130,7 +132,8 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .fade-table { margin-top: var(--block); }
 .fade-row { align-items: baseline; padding-block: var(--s6); border-top: 1px solid var(--rule-soft); font-size: var(--t-lead); line-height: 1.35; letter-spacing: -0.02em; }
 .fade-heads { border-top: 0; padding-block: 0 var(--s4); }
-.fade .them { font-weight: 380; color: var(--muted); } .fade .us { font-weight: 480; }
+.fade .them { font-weight: 400; color: var(--muted); } .fade .us { font-weight: 500; }
+@media (min-width: 640px) { .fade-table::before { display: none; } } /* the section's own middle rule runs through it */
 .fade-heads .us { color: var(--signal); }
 .fade-row .quiet { font-size: var(--t-body); }
 
@@ -145,21 +148,24 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .track-tri { flex: none; width: 0.55em; height: 0.62em; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); transition: transform var(--mid) var(--ease); }
 .track[data-open] .track-tri { transform: rotate(90deg); }
 .track-a { overflow: hidden; }
-.track-a p { margin: 0; padding: 0 0 var(--s8) calc(var(--t-title) * 0.55 + var(--s4)); max-width: 38em; color: #d3d3d8; }
+.track-a p { margin: 0; padding: 0 0 var(--s8) calc(var(--t-title) * 0.55 + var(--s4)); max-width: 38em; color: var(--read); }
 
-/* ---------- end ---------- */
+/* ---------- end ----------
+   Two halves, like every section: the shop on the left, the way around it on
+   the right. The name and the small print stand on one line at the bottom. */
+.end { padding-block: var(--section) var(--s12); }
+.end-in { align-items: stretch; } .end-in > .ab { display: flex; flex-direction: column; justify-content: space-between; gap: var(--block); }
+.end-in > .cd { display: grid; grid-template-columns: subgrid; align-content: space-between; gap: var(--block) 0; padding-inline: 0; } .end-in > .cd > * { grid-column: 1 / -1; padding-inline: var(--gutter) var(--margin); }
 .end-say { display: grid; justify-items: start; gap: var(--s6); } .end-say .title { max-width: 17em; } .end-say .btn { min-width: 13rem; }
-.end { container-type: inline-size; overflow: clip; padding-top: var(--section); }
-.end-top { row-gap: var(--s8); align-items: start; }
-.end-nav { display: grid; grid-template-columns: subgrid; } .end-nav > div { display: grid; justify-items: start; align-content: start; margin-top: -0.35rem; } .end-nav > div + div { padding-left: var(--gutter); }
-.end-nav :is(a, button) { padding: 0.35rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; letter-spacing: -0.02em; }
-.end-nav :is(a, button) { white-space: nowrap; }
+/* The lists start after the middle and the last rule, each link a comfortable row. The first line sits level with the sentence beside it. */
+.end-nav { display: grid; grid-template-columns: subgrid; } .end-in > .cd > .end-nav { padding-inline: 0; } .end-nav > div { padding-left: var(--gutter); } .end-nav > div { display: grid; justify-items: start; align-content: start; margin-top: -0.3rem; }
+.end-nav :is(a, button) { padding: 0.375rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; letter-spacing: -0.02em; white-space: nowrap; }
 .end-nav :is(a, button):hover { color: var(--signal); }
-/* Only a picture: its empty space must not lie over the last links. */
-.end-word { pointer-events: none; margin: var(--block) 0 0; padding-left: calc(var(--margin) - 0.06em); font-size: calc((100cqw - 2 * var(--margin)) / 2.03 / var(--long, 1)); line-height: 0.82; padding-bottom: 0.02em; }
-.end-legal { margin: 0; padding: var(--s6) var(--margin) var(--s8); font-size: var(--t-data); color: var(--muted); max-width: 64rem; }
+/* Only a picture: its empty space must not lie over the last links. The name is as wide as its half, stem to stem. */
+.end-name { container-type: inline-size; overflow: clip; overflow-clip-margin: 1rem; } .end-word { width: max-content; pointer-events: none; margin: 0 0 0 -0.069em; padding: 0 0.12em 0.02em 0; font-size: calc(100cqw / 1.988 / var(--long, 1)); line-height: 0.72; white-space: nowrap; }
+.end-legal { margin: 0; max-width: 40em; font-size: var(--t-data); line-height: 1.5; color: var(--muted); text-wrap: pretty; }
 
-body:has(.now-product) .end-legal { padding-bottom: calc(var(--bar-h) + var(--s8)); } /* clear of the buying bar */
+body:has(.now-product) .end { padding-bottom: calc(var(--bar-h) + var(--s12)); } /* clear of the buying bar */
 
 /* ---------- now playing ---------- */
 .now { position: fixed; inset: auto 0 0; z-index: 60; height: var(--bar-h); display: grid; grid-template-columns: var(--cols); align-items: center; background: var(--ink-2); border-top: 1px solid var(--rule); }

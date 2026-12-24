@@ -33,7 +33,7 @@ const Email = ({ id, label, value }: { id: string; label: string; value?: string
 export function Lookup({ v }: { v: Values }) {
   const H = useHeading(), say = useSay(), id = useId(), { me, sent, bad, busy, submit, again } = useForm("/api/find", () => ({}));
   return (
-    <Frame label={say(v.title)} rules="" className="gb gb-form">
+    <Frame label={say(v.title)} rules="2" className="gb gb-form">
       <div className="cols">
         <div className="ab gb-form-say"><H className="head">{say(v.title)}</H><div className="lead"><Rich text={say(v.text)} /></div></div>
         <div className="cd">
@@ -66,7 +66,7 @@ export function Contact({ v }: { v: Values }) {
     return text ? { topic: String(f.get("topic") ?? ""), order: String(f.get("order") ?? ""), text } : w("Write your message first.");
   });
   return (
-    <Frame label={say(v.title)} rules="" className="gb gb-form">
+    <Frame label={say(v.title)} rules="2" className="gb gb-form">
       <div className="cols">
         <div className="ab gb-form-say"><H className="head">{say(v.title)}</H><div className="lead"><Rich text={say(v.text)} /></div></div>
         <div className="cd">

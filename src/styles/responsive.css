@@ -152,9 +152,7 @@
   :root { --t-price: calc(min(25vw, 7rem) * var(--k-head)); --section: calc(4rem * var(--k-room)); }
 
   /* the grid: one column by default, the centre rule where two sides compare */
-  .frame-rules i:nth-child(odd) { display: none; }
-  .frame-rules i { background: none; }
-  :is(.grooves, .steps) .frame-rules i::before { display: none; }
+  .frame-rules i { display: none; }
   .ruled::before { display: none; }
   .fade-table::before { display: block; }
   .cols { grid-template-columns: minmax(0, 1fr); }
@@ -190,13 +188,13 @@
   .cols.terms > .term-card { grid-template-columns: 1fr auto; align-items: baseline; background: none; padding-block: var(--s6); border-top: 1px solid var(--rule); }
   /* the three facts side by side, so all three plans fit in about a screen */
   .term-card dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin-bottom: var(--s4); } .term-card dl > div { flex-direction: column; gap: 0; padding: 0; border: 0; } .term-card dt { font-size: var(--t-data); } .term-card dl > div:last-child { text-align: right; } .term-card .btn { min-height: 3.25rem; }
-  .term-card > .title { order: 0; } .term-card > .term-price { order: 1; font-size: 2.75rem; margin: 0; } .term-card > :is(.term-months, dl, .btn) { order: 2; grid-column: 1 / -1; }
+  .term-card > .title { order: 0; } .term-card > .term-price { order: 1; font-size: 2.75rem; margin: 0; padding: 0; } .term-card > :is(.term-months, dl, .btn) { order: 2; grid-column: 1 / -1; }
   .term-card .term-months { height: 10px; margin-block: var(--s3); }
   .terms-all ul { columns: 2; column-gap: calc(2 * var(--gutter)); margin-block: var(--s3); font-size: var(--t-ui); } .terms-all .link { display: inline-flex; align-items: center; min-height: 2.75rem; }
   .cols.terms > .terms-all { order: 1; padding-top: var(--s8); border-top: 1px solid var(--rule); }
 
   /* refunds */
-  .tape i { margin-right: 2px; }
+  .tape { --gap: 2px; }
 
   /* comparison: still two columns, meeting on the centre rule */
   .fade-row { grid-template-columns: var(--x2) minmax(0, 1fr); row-gap: var(--s2); padding-block: var(--s4) var(--s6); font-size: var(--t-body); line-height: 1.4; }
@@ -218,8 +216,9 @@
   .track-a p { padding: 0 0 var(--s6) var(--indent); }
 
   /* footer links pair up on the same two columns */
-  .end-top { row-gap: var(--s6); }
-  .end-nav { grid-template-columns: 1fr 1fr; } .end-say .btn { width: 100%; }
+  .end-in > :is(.ab, .cd) { display: contents; } .end-in > .ab > *, .end-in > .cd > :is(.end-nav, .end-legal) { grid-column: 1; margin-inline: var(--margin); padding-inline: 0; }
+  .end-in { row-gap: var(--s8); } .end-say { order: 1; } .end-nav { order: 2; } .end-name { order: 3; margin-top: var(--s4); } .end-legal { order: 4; }
+  .end-nav { grid-template-columns: calc(49.9vw - var(--margin)) 1fr; column-gap: 0; } .end-nav > div { padding-left: 0; } .end-nav > div + div { padding-left: var(--gutter); } .end-say .btn { width: 100%; }
 
   /* product page */
   .order-price { margin: var(--s2) 0 var(--s4); font-size: var(--t-price); }
@@ -267,4 +266,4 @@
 @media (orientation: landscape) and (min-width: 1024px) and (max-width: 1199px) { .plan-row { font-size: var(--t-ui); } }
 
 /* tablets: the two footer lists share their half equally */
-@media (min-width: 640px) and (max-width: 1023px) { .end-nav { grid-template-columns: 1fr 1fr; } .end-nav :is(a, button) { white-space: nowrap; } .terms-all .link { display: inline-flex; align-items: center; min-height: 2.75rem; } }
+@media (min-width: 640px) and (max-width: 1023px) { .terms-all .link { display: inline-flex; align-items: center; min-height: 2.75rem; } }

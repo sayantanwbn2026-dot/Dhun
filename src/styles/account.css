@@ -132,10 +132,11 @@
 }
 
 /* ---------- a page of plain words ---------- */
-.doc { padding: var(--s8) 0 var(--section); } .doc .head { padding: 0 var(--margin) var(--block); }
-.doc section { display: grid; grid-template-columns: var(--x2) minmax(0, 1fr); padding: var(--s8) 0; border-top: 1px solid var(--rule-soft); } .doc section > .title { padding: 0 var(--gutter) 0 var(--margin); } .doc section > div { padding: 0 var(--margin) 0 var(--gutter); }
-.doc p { max-width: 40rem; margin: 0 0 var(--s3); color: var(--muted); text-wrap: pretty; } .doc p:last-child { margin: 0; }
-@media (max-width: 767px) { .doc { padding-top: var(--s4); } .doc section { grid-template-columns: minmax(0, 1fr); row-gap: var(--s3); } .doc section > div { padding-left: var(--margin); } }
+.doc { padding-block: var(--section); } .doc > .head { padding: 0 var(--margin); max-width: calc(var(--x2) - var(--gutter)); margin-bottom: var(--block); }
+.doc section { position: relative; display: grid; grid-template-columns: var(--x2) minmax(0, 1fr); padding: var(--s6) 0; } .doc section::before { content: ""; position: absolute; inset: 0 var(--margin) auto; height: 1px; background: var(--rule-soft); }
+.doc section > .title { padding: 0 var(--gutter) 0 var(--margin); } .doc section > div { padding: 0.2rem var(--margin) 0 var(--gutter); } .doc section:last-child { padding-bottom: 0; }
+.doc p, .doc li { color: var(--read); } .doc p { max-width: 40rem; margin: 0 0 var(--s3); text-wrap: pretty; } .doc p:last-child { margin: 0; }
+@media (max-width: 767px) { .doc > .head { max-width: none; } .doc section { grid-template-columns: minmax(0, 1fr); row-gap: var(--s2); } .doc section > div { padding: 0 var(--margin); } }
 
 /* ---------- the owner's customer list ---------- */
 .desk-tabs { display: flex; gap: var(--s6); margin-bottom: var(--s6); border-bottom: 1px solid var(--rule-soft); } .desk-tabs button { min-height: 2.75rem; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); } .desk-tabs [aria-pressed="true"] { color: var(--signal); border-color: var(--signal); }

@@ -1,16 +1,19 @@
 /*
   DHUN DESIGN SYSTEM
   ------------------
-  1. Four columns, three rules. The rules at 20.4 / 49.9 / 79.6% run through
-     every section; text always starts one gutter to the right of a rule.
+  1. Four columns, three rules, at 20.4 / 49.9 / 79.6%. Below the opening one
+     rule carries on down the whole page: the middle one. A heading sits to its
+     left on the margin, what it introduces starts one gutter to its right, and
+     everything ends on the right margin. Only the plans cut the page in four.
   2. Two voices. Geist speaks, at every small size. Geist Mono Bold in the
      sunrise gradient is kept for the name and for one big price per screen,
      so money is the loudest thing.
   3. Yellow means "with us" or "act here". Lilac means "at home".
   4. Square corners. The only circles are records and the dial.
-  5. White square nodes sit where rules cross, never elsewhere.
-  6. One type scale: data, ui, body, lead, title, head, price. Nothing between.
-     h1 and h2 share a size; the price is always the largest thing in view.
+  5. White square nodes sit where two drawn rules cross, never elsewhere.
+  6. One type scale: data, ui, body, lead, title, head, page, price. Nothing
+     between. "page" is the page's own name and is used once; "head" names a
+     section; "title" names a row. The price is the largest thing in view.
 
   SCREENS (responsive.css)
   Phone, up to 639px upright: the four columns fold to two. Text starts on the margin,
@@ -31,6 +34,7 @@
   --orange: #f79b34;
   --lilac: #b9b4cc;
   --muted: #a3a3a8; /* 7.6:1 on ink */
+  --read: #d3d3d8; /* sentences meant to be read, one step brighter than a label */
   --track: #3a3a3d;
   --rule: rgb(255 255 255 / 0.22);
   --rule-soft: rgb(255 255 255 / 0.14);
@@ -47,7 +51,8 @@
   --t-body: calc(clamp(1rem, 0.94rem + 0.26vw, 1.1875rem) * var(--k-text));
   --t-lead: calc(clamp(1.125rem, 1.03rem + 0.38vw, 1.375rem) * var(--k-text));
   --t-title: calc(clamp(1.375rem, 1.2rem + 0.62vw, 1.875rem) * var(--k-text));
-  --t-head: calc(clamp(2rem, 1.5rem + 2vw, 3.75rem) * var(--k-head));
+  --t-head: calc(clamp(1.875rem, 1.32rem + 1.7vw, 3.25rem) * var(--k-head)); /* names a section */
+  --t-page: calc(clamp(2.5rem, 1.5rem + 3.1vw, 5.25rem) * var(--k-head)); /* names the page, once */
   --t-price: calc(clamp(4rem, 6.6vw, 8.5rem) * var(--k-head));
 
   /* space: 4px base */
@@ -64,6 +69,7 @@
      --block between a heading and what it introduces, and between blocks. */
   --section: calc(clamp(5rem, 7.5vw, 8rem) * var(--k-room));
   --block: calc(clamp(2.5rem, 4vw, 4rem) * var(--k-room));
+  --open: calc(clamp(2.5rem, 5.4vw, 6rem) * var(--k-room)); /* between the bar and the page's title */
 
   /* grid */
   --x1: 20.4%;

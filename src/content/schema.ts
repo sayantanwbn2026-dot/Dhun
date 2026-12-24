@@ -62,8 +62,8 @@ export const KINDS: Record<string, Kind> = {
   },
   cards: {
     name: "Cards", tip: "A grid of short pieces, each with a heading, text, picture and link.", group: "Build your own",
-    fields: { title, text: intro, columns: COLUMNS, ratio: RATIO, lined: { t: "switch", label: "A line above each" }, items: rows("Cards", "card", 24, { picture: { t: "picture", label: "Picture" }, alt, title: { t: "line", label: "Heading" }, text: { t: "area", label: "Text" }, label: { t: "line", label: "Link words", tip: "Leave empty to make the whole card the link." }, to: { t: "link", label: "Opens" } }) },
-    make: () => ({ title: "Heading", text: "", columns: 3, ratio: "4:3", lined: true, items: ["First", "Second", "Third"].map((t) => ({ picture: "", alt: "", title: t, text: "Say something about it.", label: "", to: "" })) }),
+    fields: { title, text: intro, lined: { t: "switch", label: "A list instead of cards", tip: "One row each, to the right of the heading." }, columns: { ...COLUMNS, when: ["lined", false] }, ratio: RATIO, items: rows("Cards", "card", 24, { picture: { t: "picture", label: "Picture" }, alt, title: { t: "line", label: "Heading" }, text: { t: "area", label: "Text" }, label: { t: "line", label: "Link words", tip: "Leave empty to make the whole card the link." }, to: { t: "link", label: "Opens" } }) },
+    make: () => ({ title: "Heading", text: "", columns: 3, ratio: "4:3", lined: false, items: ["First", "Second", "Third"].map((t) => ({ picture: "", alt: "", title: t, text: "Say something about it.", label: "", to: "" })) }),
   },
   pages: {
     name: "Projects", tip: "Links to your project pages, with their pictures. New projects appear by themselves.", group: "Build your own",

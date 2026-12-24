@@ -17,13 +17,17 @@ export function End() {
   const [first, ...rest] = foot.two;
   return (
     <footer id="end" className="frame end" aria-label={w("End")}>
-      <Rules show="" />
-      <div className="cols end-top">
-        <div className="ab end-say">
-          {foot.line && <p className="title">{say(foot.line)}</p>}
-          {foot.button && <BuyLink plan={plan}>{say(foot.button)}</BuyLink>}
+      <Rules show="2" />
+      <div className="cols end-in">
+        <div className="ab">
+          <div className="end-say">
+            {foot.line && <p className="title">{say(foot.line)}</p>}
+            {foot.button && <BuyLink plan={plan}>{say(foot.button)}</BuyLink>}
+          </div>
+          {foot.word && <div className="end-name"><p className="end-word sunrise" aria-hidden="true" style={{ "--long": Math.max(1, CONFIG.brand.length / 4) } as React.CSSProperties}>{CONFIG.brand}</p></div>}
         </div>
-        <nav className="cd end-nav" aria-label={w("Footer")}>
+        <div className="cd">
+        <nav className="end-nav" aria-label={w("Footer")}>
           <div>{links(foot.one)}</div>
           <div>
             {first && links([first])}
@@ -33,9 +37,9 @@ export function End() {
             {foot.sounds && <button type="button" aria-pressed={sound} onClick={toggleSound}>{sound ? w("Control sounds on") : w("Control sounds off")}</button>}
           </div>
         </nav>
+        <p className="end-legal">{say(foot.legal)}</p>
+        </div>
       </div>
-      {foot.word && <p className="end-word sunrise" aria-hidden="true" style={{ "--long": Math.max(1, CONFIG.brand.length / 4) } as React.CSSProperties}>{CONFIG.brand}</p>}
-      <p className="end-legal">{say(foot.legal)}</p>
     </footer>
   );
 }

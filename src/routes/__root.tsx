@@ -2,6 +2,9 @@ import { useEffect, type ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
+import { End } from "@/components/sections/End";
+import { Frame } from "@/components/ui/Frame";
+import { SiteBar } from "@/components/ui/SiteBar";
 import { Go } from "@/content/Go";
 import { mediaUrl } from "@/content/Pic";
 import { designCss } from "@/content/design";
@@ -47,10 +50,15 @@ function Site() {
 function Lost() {
   const { site } = useContent(), say = useSay();
   return (
-    <main className="notfound">
-      <h1 className="head">{say(site.lost.title)}</h1>
-      <p><Go className="link" to="/">{say(site.lost.link)}</Go></p>
-    </main>
+    <>
+      <SiteBar />
+      <main id="main">
+        <Frame label={say(site.lost.title)} rules="2" className="gb gb-action lost">
+          <div className="cols"><h1 className="head ab">{say(site.lost.title)}</h1><div className="cd gb-act"><p className="gb-btns"><Go className="btn" to="/">{say(site.lost.link)}</Go></p></div></div>
+        </Frame>
+      </main>
+      <End />
+    </>
   );
 }
 /** The owner's colours and sizes, over the ones in tokens.css. */
