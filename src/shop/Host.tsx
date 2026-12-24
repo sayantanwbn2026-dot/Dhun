@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type PointerEvent } from "react";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { director } from "@/components/hero/director";
 import { shopUi, startClock } from "./ui";
@@ -33,10 +33,11 @@ export function CheckoutHost() {
 
 function Sheet({ closing, onClose, children }: { closing: boolean; onClose: () => void; children: React.ReactNode }) {
   const box = useRef<HTMLDialogElement>(null), drag = useRef<{ y: number; at: number } | null>(null);
+  // Closed while it is still on the page, so the browser hands the keyboard back to the button that opened it.
+  useLayoutEffect(() => { const el = box.current!; return () => el.close(); }, []);
   useEffect(() => {
-    const el = box.current!, vv = window.visualViewport;
-    // The dark layer is only needed when the front page's opening isn't what shows beside the panel.
-    el.dataset.veil = String(!(location.pathname === "/" && scrollY < innerHeight * 0.3));
+    const el = box.current!, vv = window.visualViewport, root = document.documentElement;
+    root.style.setProperty("--bar-w", `${window.innerWidth - root.clientWidth}px`);
     el.showModal();
     el.querySelector<HTMLElement>(".co-plans :checked")?.focus({ preventScroll: true });
     director.still = true; startClock();
@@ -44,7 +45,7 @@ function Sheet({ closing, onClose, children }: { closing: boolean; onClose: () =
     // iPhone keyboards cover the page instead of resizing it, so the sheet follows what is visible.
     const fit = () => { if (vv) { el.style.setProperty("--seen", `${vv.height}px`); el.style.setProperty("--from", `${vv.offsetTop}px`); } };
     fit(); vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit);
-    return () => { vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); director.still = false; el.close(); };
+    return () => { vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); director.still = false; };
   }, []);
   const down = (e: PointerEvent) => { if (e.pointerType !== "mouse" && (e.target as Element).closest(".co-bar") && !(e.target as Element).closest("button")) drag.current = { y: e.clientY, at: e.timeStamp }; };
   const move = (e: PointerEvent) => { if (drag.current) box.current!.style.translate = `0 ${Math.max(0, e.clientY - drag.current.y)}px`; };

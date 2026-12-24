@@ -7,7 +7,7 @@ import { DATA, TEST, env, sign, siteUrl } from "./env.server";
 import { w } from "@/content/say";
 
 type Mail = { subject: string; lines: string[]; quote?: string; links?: { text: string; href: string }[]; button?: { text: string; href: string }; small?: string[] };
-const day = (d: Date | string) => new Intl.DateTimeFormat("en", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d));
+const day = (d: Date | string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d));
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** The Help page always works. A contact of the shop's own comes first when there is one. */

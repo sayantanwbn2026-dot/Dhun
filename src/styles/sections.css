@@ -52,7 +52,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .stop-price > span:first-child:not(.sunrise) { color: var(--lilac); }
 .stop-price .dot { margin-inline: -0.13em -0.16em; }
 .stops .stop-india { min-height: var(--india); }
-.stop-india .stop-price > span:first-child { font-size: var(--t-price); padding-right: 0.08em; }
+.stop-india .stop-price > span:first-child { font-size: var(--t-price); padding-right: 0.08em; } .stop-india .lead { padding-top: var(--s3); }
 
 /* ---------- plans ---------- */
 .plans { padding-block: var(--section); }
@@ -167,13 +167,10 @@ body:has(> .end) { display: flex; flex-direction: column; min-height: 100svh; } 
 .end-name { container-type: inline-size; overflow: clip; overflow-clip-margin: 1rem; } .end-word { width: max-content; pointer-events: none; margin: 0 0 0 -0.069em; padding: 0 0.12em 0.02em 0; font-size: calc(100cqw / 1.988 / var(--long, 1)); line-height: 0.72; white-space: nowrap; }
 .end-legal { margin: 0; max-width: 40em; font-size: var(--t-data); line-height: 1.5; color: var(--muted); text-wrap: pretty; }
 
-body:has(.now-product) .end { padding-bottom: calc(var(--bar-h) + var(--s12)); } /* clear of the buying bar */
-
-/* ---------- now playing ---------- */
+/* ---------- the buying bar ---------- */
 .now { position: fixed; inset: auto 0 0; z-index: 60; height: var(--bar-h); display: grid; grid-template-columns: var(--cols); align-items: center; background: var(--ink-2); border-top: 1px solid var(--rule); }
 .now-brand { padding-left: var(--margin); font-family: var(--mono); font-weight: 600; font-size: 1.375rem; letter-spacing: -0.08em; text-decoration: none; }
-.now-track { margin: 0; padding-left: var(--gutter); }
-.now-progress i { display: block; height: 100%; background: repeating-linear-gradient(to right, var(--paper) 0 5px, var(--track) 5px 9px); }
+.now-track { grid-column: 2 / 4; display: flex; gap: var(--s6); margin: 0; padding-left: var(--gutter); letter-spacing: -0.02em; } .now-month { color: var(--muted); }
 .now-go { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 0 var(--margin) 0 var(--gutter); background: var(--paper); color: var(--ink); font-weight: 600; letter-spacing: -0.03em; text-decoration: none; white-space: nowrap; transition: background var(--fast); }
 .now-go:hover { background: var(--signal); }
 

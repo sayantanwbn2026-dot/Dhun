@@ -5,7 +5,6 @@ import { PageView } from "@/content/PageView";
 import { put, useContent } from "@/content/store";
 import type { Docs, PageCard } from "@/content/types";
 import { Checkout } from "@/shop/Checkout";
-import Hero from "@/components/hero/Hero";
 
 const Start = lazy(() => import("@/side/Start"));
 
@@ -59,7 +58,7 @@ function Preview() {
     return () => { clearTimeout(id); delete el.dataset.picked; };
   }, [pick, view, pages]);
 
-  if (view === "checkout") return <main className="co-page"><Hero still /><div className="co-panel"><Checkout page onClose={() => {}} /></div></main>;
+  if (view === "checkout") return <main className="co-page"><div className="co-panel"><Checkout page onClose={() => {}} /></div></main>;
   if (view === "sign-in") return <SignInPage make={false} />;
   if (view === "side-b") return <div className="sb-page"><Suspense><Start /></Suspense></div>;
   const page = pages[view];

@@ -19,9 +19,11 @@ export function useActiveStep<T extends HTMLElement>(line = 50) {
     const watch = () => {
       io?.disconnect();
       const at = stacked.matches ? STACKED_LINE : line;
+      // Everything above the line counts, however far, so a jump straight past the list still lands on the right step.
+      const past = steps.map(() => false);
       io = new IntersectionObserver(
-        (entries) => entries.forEach((e) => e.isIntersecting && setActive(steps.indexOf(e.target as HTMLElement))),
-        { rootMargin: `-${at}% 0px -${100 - at}% 0px` },
+        (entries) => { entries.forEach((e) => { past[steps.indexOf(e.target as HTMLElement)] = e.isIntersecting; }); setActive(Math.max(0, past.lastIndexOf(true))); },
+        { rootMargin: `100000px 0px -${100 - at}% 0px` },
       );
       steps.forEach((s) => io!.observe(s));
     };

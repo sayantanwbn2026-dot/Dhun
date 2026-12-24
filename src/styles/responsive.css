@@ -81,7 +81,7 @@
 @media (max-width: 539px), (orientation: portrait) and (max-width: 1366px) {
   .flood { min-height: 0; grid-template: auto auto auto / minmax(0, 1fr); }
   /* sleeve plus the showing part of the record runs margin to margin */
-  .crate { --w: min(calc((100vw - 2 * var(--margin)) / 1.285), 50svh); padding: calc(var(--w) * 0.15 + var(--s6)) var(--margin) var(--s4); }
+  .crate { --w: min(calc((100vw - 2 * var(--margin)) / 1.285), 28svh); padding: calc(var(--w) * 0.15 + var(--s4)) var(--margin) var(--s2); }
   .order { padding: var(--s4) var(--margin) var(--s12); scroll-margin-top: 0; }
   .spines label { min-height: 3.25rem; }
   .spines span { white-space: nowrap; }
@@ -140,9 +140,9 @@
 
 /* ---------- phone and tablet: compact bar, comfortable targets ---------- */
 @media (max-width: 1023px) {
-  .now, .now-product { grid-template-columns: 1fr auto; height: calc(var(--bar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
-  .now-brand, .now-progress { display: none; }
-  .now-track { padding-left: var(--margin); }
+  .now { grid-template-columns: 1fr auto; height: calc(var(--bar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); }
+  .now-brand { display: none; }
+  .now-track { grid-column: 1; padding-left: var(--margin); }
   .now-go { padding: 0 var(--margin) 0 var(--s4); }
   .wave-months { overflow: clip; }
   .wave-months[data-long] span:not(:nth-child(3n + 1)) { visibility: hidden; }
@@ -152,6 +152,8 @@
 /* ---------- phone ---------- */
 @media (max-width: 539px), (max-width: 639px) and (orientation: portrait) {
   :root { --t-price: calc(min(25vw, 7rem) * var(--k-head)); --section: calc(4rem * var(--k-room)); }
+
+  .now-track > :not(.now-month) { display: none; } .now-month { color: var(--paper); font-size: var(--t-data); }
 
   /* the grid: one column by default, the centre rule where two sides compare */
   .frame-rules i { display: none; }

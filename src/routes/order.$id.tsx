@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { SHOP } from "@/config";
-import Hero from "@/components/hero/Hero";
 import { Name } from "@/components/ui/Name";
 import type { OrderView } from "@/shop/api";
 import { OrderStatus } from "@/shop/OrderStatus";
+import { Bought, floodOf, wordsFor } from "@/shop/Side";
 import { w } from "@/content/say";
 
 export const Route = createFileRoute("/order/$id")({
@@ -13,17 +13,17 @@ export const Route = createFileRoute("/order/$id")({
   component: Page,
 });
 function Page() {
-  const { id } = Route.useParams(), { t } = Route.useSearch(), [o, setO] = useState<OrderView | null>(null);
-  const words: [string, string] = o?.status === "delivered" ? [w("it's"), w("Yours")] : o?.status === "refunded" ? [w("money"), w("Back")] : [w("order"), w("Placed")];
+  const { id } = Route.useParams(), { t } = Route.useSearch(), [o, setO] = useState<OrderView | null>(null), plan = o?.plan ?? SHOP.defaultPlan;
   return (
     <main className="co-page">
-      <Hero still words={words} />
-      <div className="co-panel"><div className="op">
-        <div className="op-bar"><Link className="logo" to="/"><Name /></Link></div>
-        <p className="op-word" aria-hidden="true"><span className="op-thin">{words[0]}</span><span className="sunrise">{words[1]}</span></p>
-        <h1 className="sr-only">{w("Your order")}</h1>
-        {t ? <OrderStatus order={{ id, token: t }} onChange={setO} /> : <p>{w("Open this page from the button in your email. The order number alone isn't enough.")} <Link className="link" to="/orders">{w("Lost that email?")}</Link></p>}
-      </div></div>
+      <div className="co co-order" style={floodOf(plan)}>
+        <Link className="bar-logo co-logo" to="/" aria-label={w("{brand}, front page", { brand: SHOP.brand })}><Name /></Link>
+        <header className="co-bar"><h1>{w("Your order")}</h1><Link className="co-close" to="/">{w("Front page")}</Link></header>
+        <Bought plan={plan} words={wordsFor(o)} />
+        <div className="co-main">
+          {t ? <OrderStatus order={{ id, token: t }} onChange={setO} /> : <div className="os"><h2 className="title">{w("Open this page from your email")}</h2><p className="os-say">{w("The order number alone isn't enough. Use the button in the email we sent you.")}</p><div className="os-acts"><Link className="btn" to="/orders">{w("Send me the link again")}</Link></div></div>}
+        </div>
+      </div>
     </main>
   );
 }

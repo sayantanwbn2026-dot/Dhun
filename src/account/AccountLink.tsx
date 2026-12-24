@@ -16,7 +16,7 @@ export function SignButton() {
   const { me, likely } = useMe();
   if (me) return <Profile me={me} />;
   if (likely) return <Link className="btn btn-line sign who-btn" to="/account" aria-label={w("Your account")}><span className="who-tile" aria-hidden="true"><Face /></span></Link>;
-  return <Link className="btn sign" to="/sign-in">{w("Sign in")}</Link>;
+  return <Link className="btn btn-line sign" to="/sign-in">{w("Sign in")}</Link>;
 }
 
 function Profile({ me }: { me: MeView }) {

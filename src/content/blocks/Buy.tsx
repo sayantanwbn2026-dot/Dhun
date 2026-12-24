@@ -6,6 +6,7 @@ import { Crate } from "@/components/product/Crate";
 import { BuyLink } from "@/components/ui/BuyButton";
 import { CountryPick } from "@/components/ui/CountryPick";
 import { Odometer, Swap } from "@/components/ui/Odometer";
+import { BuyBar } from "@/components/ui/NowPlaying";
 import { SiteBar } from "@/components/ui/SiteBar";
 import { aMonth, percent, usd } from "@/lib/pricing";
 import { useShop } from "@/lib/shop";
@@ -21,12 +22,15 @@ export function Buy({ v, bar, first }: { v: Values; bar: boolean; first: boolean
   const { plan, region, quote: q, setPlan, setRegion } = useShop(), say = useSay(), look = useLook();
   const reduced = useReducedMotion(), flood = content.design.plans[plan];
   const buy = useRef<HTMLDivElement>(null);
-  const [past, setPast] = useState(false), [body, setBody] = useState<HTMLElement | null>(null);
+  const [past, setPast] = useState(false), [foot, setFoot] = useState(false), [body, setBody] = useState<HTMLElement | null>(null);
   useEffect(() => {
     setBody(document.body);
     const io = new IntersectionObserver(([e]) => setPast(e.intersectionRatio < 0.5), { threshold: [0, 0.5, 1] });
     io.observe(buy.current!);
-    return () => io.disconnect();
+    // The footer has its own button, so the bar steps aside for it.
+    const end = document.querySelector("footer"), at = new IntersectionObserver(([e]) => setFoot(e.isIntersecting), { rootMargin: "0px 0px -30% 0px" });
+    if (end) at.observe(end);
+    return () => { io.disconnect(); at.disconnect(); };
   }, []);
   return (
     <section className="flood" id={look.anchor || undefined} data-side={v.side} data-bare={!first || undefined} aria-label={w("Choose and order")} style={{ "--ink": flood } as React.CSSProperties}>
@@ -66,15 +70,7 @@ export function Buy({ v, bar, first }: { v: Values; bar: boolean; first: boolean
         <div ref={buy} className="order-buy"><BuyLink plan={plan}>{say(v.button)}</BuyLink></div>
         {v.small && <p className="order-small">{say(v.small)}</p>}
       </div>
-      {body && bar && createPortal(
-        <AnimatePresence>
-          {past && (
-            <motion.aside className="now now-product" aria-label={w("Your plan")} initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}>
-              <p className="now-track data">{say(v.month)}</p>
-              <BuyLink plan={plan} className="now-go"><span>{w("Get {plan}", { plan: q.plan.label })}</span><span className="data">{usd(q.plan.usd)}</span></BuyLink>
-            </motion.aside>
-          )}
-        </AnimatePresence>, body)}
+      {body && bar && createPortal(<BuyBar show={past && !foot} />, body)}
     </section>
   );
 }

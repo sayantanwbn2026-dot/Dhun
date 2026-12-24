@@ -105,14 +105,14 @@ const premium = page({
       title: "It plays until {date}", soon: "It plays for {plan}", text: "That's if it starts today. You pay once, and nothing renews when it ends.", hint: "Drag across to see any day", day: "Day {day} of {days}", month: "Month {n} of {months}",
     }),
     block("inside", "insert", {
-      inTitle: "In the sleeve",
+      inTitle: "What you get",
       inside: [
         { title: "Music without ads", text: "Play any song, in any order, with no breaks." },
         { title: "Downloads", text: "Save music to your phone and play it with no signal." },
         { title: "Audio up to about 320 kbps", text: "Spotify's Very High setting." },
         { title: "One account", text: "The one-person plan, for {plan}." },
       ],
-      outTitle: "Not in the sleeve",
+      outTitle: "What you don't get",
       outside: [
         { title: "Duo, Family or Platinum", text: "This is the one-person plan, called Premium Standard in India." },
         { title: "A renewal", text: "When the time is up, it stops. Buy again only if you want to." },

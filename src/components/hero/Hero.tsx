@@ -4,24 +4,17 @@ import { useReducedMotion } from "framer-motion";
 import { CONFIG, PLAN_IDS, SHOP } from "@/config";
 import { Pic } from "@/content/Pic";
 import { useSay, w } from "@/content/say";
-import { content } from "@/content/store";
-import { PAGES_START } from "@/content/defaults";
 import type { Values } from "@/content/types";
 import { Name } from "@/components/ui/Name";
 import { usd } from "@/lib/pricing";
-import { usePlaced } from "@/shop/ui";
-import { useCompact } from "@/sideb/media";
 import { Corner, SiteLinks } from "@/components/ui/SiteBar";
 import { BuyLink } from "@/components/ui/BuyButton";
 import ColorField from "./ColorField";
 import { Record } from "./Record";
 
-/** The checkout and the order page open with the same poster as the front page. */
-const opening = (): Values => (content.pages.home.blocks.find((b) => b.type === "hero") ?? PAGES_START.home.blocks[0]).v;
 /** One record, one line, three prices. Each price is a way straight into the checkout. */
-export default function Hero({ v = opening(), still = false, words }: { v?: Values; still?: boolean; words?: [string, string] }) {
-  const say = useSay(), placed = usePlaced(), [thin, word] = words ?? (placed ? [w("order"), w("Placed")] : [say(v.thin), say(v.word)]);
-  const compact = useCompact();
+export default function Hero({ v }: { v: Values }) {
+  const say = useSay(), thin = say(v.thin), word = say(v.word);
   const reduced = !!useReducedMotion();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -40,7 +33,7 @@ export default function Hero({ v = opening(), still = false, words }: { v?: Valu
       </nav>
       <Corner />
 
-      <div className="record-slot">{!(still && compact) && (v.art === "picture" && v.picture ? <Pic className="hero-pic" src={v.picture} alt={v.alt} eager sizes="(max-width: 1023px) 100vw, 60vw" /> : v.art === "record" && <Record reduced={reduced} live={mounted} />)}</div>
+      <div className="record-slot">{v.art === "picture" && v.picture ? <Pic className="hero-pic" src={v.picture} alt={v.alt} eager sizes="(max-width: 1023px) 100vw, 60vw" /> : v.art === "record" && <Record reduced={reduced} live={mounted} />}</div>
 
       <h1 className="headline">
         <span className="sr-only">{say(v.spoken)}</span>

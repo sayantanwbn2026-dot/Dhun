@@ -8,7 +8,7 @@ import { k, parts, w } from "@/content/say";
 const TEST = SHOP.mode === "test";
 
 const time = (d: Date | string | null) => (d ? new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", ...(new Date(d).toDateString() === new Date().toDateString() ? {} : { day: "numeric", month: "short" }) }).format(new Date(d)) : "");
-const day = (d: Date | string) => new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long", year: "numeric" }).format(new Date(d));
+const day = (d: Date | string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d));
 const REASONS = [k("It hasn't arrived"), k("It doesn't work"), k("I changed my mind")];
 
 /** Everything after paying. The checkout shows it first, and the order page keeps showing it. */
@@ -45,15 +45,17 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
   const asEmail = (f: FormData) => { const v = tidy(String(f.get("email") ?? "")), bad = emailProblem(v); if (bad) setSaid(bad); return bad ? null : v; };
 
   const st = o?.status ?? "pending", back = st === "refunded", wallet = o?.label && !o.label.startsWith("card");
-  const title = !o ? w("Order placed") : back ? w("Your money is on its way back") : st === "delivered" ? w("It's ready") : st === "pending" ? (fresh ? w("Order placed") : w("Checking your payment")) : st === "failed" || st === "expired" ? w("This order wasn't paid") : w("We're preparing your order");
+  const title = !o ? w("Order placed") : back ? w("Your money is on its way back") : st === "delivered" ? w("It's ready") : st === "pending" ? (fresh ? w("Order placed") : w("Checking your payment")) : st === "failed" || st === "expired" ? w("This order wasn't paid") : st === "disputed" ? w("Your bank is looking into this payment") : o.needsAccount ? w("We need one thing from you") : w("We're getting it ready");
   // The provider has confirmed by the time a fresh order shows, so Paid is on even while our own record catches up.
-  const rows: [string, boolean, Date | null | undefined, string | null][] = [[w("Paid"), !!o?.paidAt || fresh, o?.paidAt, ""], [w("Preparing"), !!o?.preparingAt || st === "delivered", o?.preparingAt, ""], [w("Delivered"), st === "delivered", o?.deliveredAt, SHOP.delivery.promise]];
+  const paid = !!o?.paidAt || fresh, out = st === "delivered", H = fresh ? "h3" : "h2";
+  const rows: [name: string, is: "done" | "now" | "next", at: Date | null | undefined][] = [[w("Paid"), paid ? "done" : "now", o?.paidAt], [w("Preparing"), out ? "done" : paid ? "now" : "next", out ? o?.preparingAt : null], [w("Delivered"), out ? "done" : "next", o?.deliveredAt]];
+  const told = { done: w(", done"), now: w(", now"), next: w(", not yet") };
 
   return (
     <div className="os">
-      <h3 className="title" ref={head} tabIndex={-1}>{title}</h3>
+      <H className="title" ref={head} tabIndex={-1}>{title}</H>
       <p className="os-id">{w("Order")} <b>{order.id}</b>{o && <>, {planOf(o.plan).label}, {o.total}</>}</p>
-      {st !== "failed" && st !== "expired" && <ol className="os-steps">{rows.map(([name, on, at, wait]) => <li key={name} data-on={on || undefined}><i aria-hidden="true" /><span>{name}<span className="sr-only">{on ? w(", done") : w(", not yet")}</span></span><span>{on ? time(at ?? null) : wait}</span></li>)}</ol>}
+      {st !== "failed" && st !== "expired" && st !== "disputed" && !back && <ol className="os-steps">{rows.map(([name, is, at], i) => <li key={name} data-is={is}><i aria-hidden="true" /><span>{name}<span className="sr-only">{told[is]}</span></span><span>{is === "done" ? time(at ?? null) : is === "now" ? w("Now") : i === 2 && SHOP.delivery.promise}</span></li>)}</ol>}
       {back && o?.back && <p className="os-say">{w("We sent {total} back to the card or wallet you paid with. Your bank decides how quickly it shows.", { total: o.back })}</p>}
       {o?.held && <p className="os-say">{w("A person is looking at this order. We'll email you.")}</p>}
 
@@ -75,6 +77,7 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
       {st === "delivered" && o?.deliveredBy === "manual" && <p className="os-say">{w("Premium is on. Close Spotify and open it again to see it.")}</p>}
       {o?.endsAt && !back && <p className="os-say">{w("Your plan ends on {date}.", { date: day(o.endsAt) })} {!SHOP.renews && w("It won't renew by itself.")}</p>}
 
+      {o?.paidAt && !out && !back && st !== "disputed" && !o.needsAccount && !o.held && <p className="os-say os-rest">{w("You have nothing left to do. We'll email you when it's ready.")}</p>}
       {o?.paidAt && <p className="os-say">{TEST ? parts(w("This was a preview. Nothing was charged, and no email was sent to {email}."), { email: <b>{o.email}</b> }) : parts(w("Receipt sent to {email}. Your bank statement will say {name}."), { email: <b>{o.email}</b>, name: o.statement })} {o.canFixEmail && !back && <button type="button" className="link" aria-expanded={open === "email"} onClick={() => { setSaid(""); setOpen(open === "email" ? null : "email"); }}>{w("Wrong address?")}</button>}</p>}
       {open === "email" && o?.canFixEmail && (
         <form className="os-form" onSubmit={form(async (f) => { const v = asEmail(f); if (v && (await post("email", { email: v, proof: String(f.get("proof") ?? "") }))) setOpen(null); })} noValidate>

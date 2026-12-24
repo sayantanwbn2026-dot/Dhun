@@ -1,41 +1,51 @@
 /*
   CHECKOUT
-  One column, three steps, top to bottom: the plan, the address, the payment.
-  The total is on the button and nowhere else, so there is one place to look.
-  Yellow is what is chosen or what completes the purchase. White is the
-  fastest way to pay. Peach is a problem. Nothing else has colour.
+  Two halves, meeting on the page's middle rule. The left one has the plan's own
+  colour and says what is being bought, until when, and what happens after. The
+  right one asks for the two things we need: an address and a payment. After
+  paying, the same two halves show the order. On a phone they follow each other.
+  The buttons that pay are the only bright things on the dark half.
+  Peach is a problem.
 */
+@property --flood { syntax: "<color>"; inherits: true; initial-value: #f2fb56; }
 .co-sheet { position: fixed; inset: 0; width: 100%; max-width: none; height: var(--seen, 100dvh); max-height: none; margin: 0; padding: 0; border: 0; color: var(--paper); background: var(--ink); overflow: hidden; translate: 0 var(--from, 0); }
-.co-sheet::backdrop { background: transparent; }
-.co-sheet[data-veil="true"]::backdrop { background: rgb(0 0 0 / 0.7); }
+.co-sheet::backdrop { background: rgb(0 0 0 / 0.7); }
 html:has(.co-sheet[open]) { overflow: hidden; scrollbar-gutter: stable; }
-html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel would cut it in half */
-.co p, .co h2, .co h3, .co h4, .co dl, .co dd, .os p, .os ol { margin: 0; }
+.co p, .co h1, .co h2, .co h3, .co h4, .co dl, .co dd, .co ol, .os p, .os ol { margin: 0; }
 .co [hidden] { display: none !important; }
 .co fieldset, .os fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.co { position: relative; height: 100%; font-size: 1rem; line-height: 1.4; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.co { --pad: 1.25rem; --field: 3.25rem; --gap: 1.75rem; --seam: var(--pad); position: relative; height: 100%; font-size: 1rem; line-height: 1.4; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; background: var(--ink); transition: --flood var(--mid) var(--ease); }
 .co::-webkit-scrollbar { display: none; }
 
-/* ---------- parts, in the order they are used ---------- */
-.co-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; height: 3.5rem; padding: 0 var(--pad); background: var(--ink); touch-action: none; }
-.co { --pad: 1.25rem; --field: 3.25rem; --gap: 1.5rem; }
-.co-bar h2 { font-size: var(--t-lead); font-weight: 500; letter-spacing: -0.03em; }
-.co-close { min-width: 2.75rem; height: 2.75rem; margin-right: -0.75rem; padding: 0 0.75rem; border: 0; background: none; font-size: 1rem; }
-.co-close:hover { color: var(--signal); } .co-close:disabled { color: var(--muted); cursor: default; }
-.co-main { display: grid; align-content: start; gap: var(--gap); padding: 0.5rem var(--pad) calc(1.5rem + env(safe-area-inset-bottom)); }
-.co-step { display: block; padding: 0 0 0.625rem; font-size: 1rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.02em; }
+/* ---------- the coloured half ---------- */
+.co-bar, .co-what, .co-bought { --paper: #0d0d0f; --signal: #0d0d0f; --muted: rgb(13 13 15 / 0.76); --rule: rgb(13 13 15 / 0.6); --rule-soft: rgb(13 13 15 / 0.28); color: var(--paper); background: var(--flood); }
+.co .sunrise { background: none; color: inherit; }
+.co-logo { display: none; margin: 0; color: #0d0d0f; }
+.co-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; height: 3.5rem; padding: 0 var(--pad); touch-action: none; }
+.co-bar :is(h1, h2) { font-size: var(--t-lead); font-weight: 500; line-height: 1.2; letter-spacing: -0.03em; }
+.co-close { display: inline-flex; align-items: center; min-width: 2.75rem; height: 2.75rem; margin-right: -0.75rem; padding: 0 0.75rem; border: 0; background: none; color: inherit; font-size: 1rem; text-decoration: none; }
+.co-close:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; } .co-close:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.co-what { display: grid; gap: 1.25rem; align-content: start; padding: 0.5rem var(--pad) 1.5rem; }
+.co-sleeve { --w: 5.5rem; position: relative; width: var(--w); aspect-ratio: 1; margin-right: calc(var(--w) * 0.31); }
+.co-sleeve .disc { transform: translateX(31%); } .co-cover { position: absolute; inset: 0; overflow: hidden; } .co-cover .cover-pic { width: 100%; height: 100%; object-fit: cover; }
+.co-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s4); }
+.co-item .title { font-size: 1.125rem; font-weight: 500; line-height: 1.2; letter-spacing: -0.03em; text-wrap: balance; }
+.co-total { display: block; margin-top: 0.375rem; font-size: 3rem; }
+.co-plans { font-size: 1rem; } .co .co-plans label { grid-template-columns: 1fr 1fr 4.25rem; min-height: 3rem; white-space: nowrap; }
+.co-plans label span { line-height: 1.2; } .co-plans[disabled] label { cursor: default; } .co-plans[disabled] label:hover { padding-left: var(--s4); }
+.co-until { font-size: 0.9375rem; line-height: 1.4; text-wrap: pretty; }
 
-.co-plans label { position: relative; display: grid; grid-template-columns: 1rem minmax(0, 1fr) auto auto; align-items: center; column-gap: 0.875rem; height: var(--field); padding: 0 1rem; border: 1px solid var(--rule-soft); cursor: pointer; }
-.co-plans label + label { margin-top: -1px; }
-.co-plans label:hover { background: rgb(255 255 255 / 0.04); }
-.co-plans label[data-on] { z-index: 1; border-color: var(--signal); background: rgb(234 250 66 / 0.08); }
-.co-plans input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.co-plans label:has(:focus-visible) { z-index: 2; outline: 2px solid var(--signal); outline-offset: 2px; }
-.co-plans i { width: 1rem; height: 1rem; border: 1px solid var(--muted); }
-.co-plans [data-on] i { border-color: var(--signal); background: var(--signal); box-shadow: inset 0 0 0 3px var(--ink); }
-.co-name { white-space: nowrap; font-size: 1.0625rem; font-weight: 500; letter-spacing: -0.02em; }
-.co-each { font-size: 0.875rem; color: var(--muted); }
-.co-price { grid-column: 4; min-width: 3.75rem; text-align: right; font-size: 1.0625rem; font-weight: 500; letter-spacing: -0.03em; }
+/* What comes next, and everything else a careful buyer wants. */
+.co-after { padding: 0 var(--pad) calc(1.5rem + env(safe-area-inset-bottom)); }
+.co-next { padding: 1.5rem 0; border-top: 1px solid var(--rule-soft); }
+.co-next h3 { font-size: 1rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.02em; }
+.co-next ol { display: grid; gap: 0.5rem; padding: 0.75rem 0 0; list-style: none; counter-reset: n; font-size: 0.9375rem; line-height: 1.4; color: var(--read); }
+.co-next li { counter-increment: n; display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); text-wrap: pretty; } .co-next li::before { content: counter(n); color: var(--muted); }
+
+/* ---------- the dark half ---------- */
+.co-main { display: grid; align-content: start; gap: var(--gap); padding: 1.5rem var(--pad); }
+.co-step { display: block; padding: 0 0 0.625rem; font-size: 1rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.02em; }
+.co-help { padding-top: 0.5rem; font-size: 0.875rem; line-height: 1.4; color: var(--muted); }
 
 .co-field { position: relative; height: 3.625rem; border: 1px solid var(--rule); background: var(--ink-2); }
 .co-field label { position: absolute; left: 0.9375rem; top: 0.5625rem; font-size: 0.8125rem; line-height: 1; color: var(--muted); pointer-events: none; }
@@ -52,7 +62,7 @@ html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel woul
 .co-main .co-field { height: var(--field); } .co-email input { padding-top: 0; }
 /* A card field holds its name and its number, so it is a little taller than a field with one line. */
 .co-fields .co-field { height: calc(var(--field) + 0.5rem); } .co-fields .co-field label { top: calc(50% - 1.0625rem); } .co-fields .co-field input { padding-top: 1.125rem; }
-.co-err { font-size: 0.875rem; line-height: 1.35; color: var(--peach); } .co-err:not(:empty) { padding-top: 0.375rem; }
+.co-err { font-size: 0.875rem; line-height: 1.4; color: var(--peach); } .co-err:not(:empty) { padding-top: 0.5rem; }
 .co-hint { color: var(--paper); } .co .link, .os .link { padding: 0; border: 0; background: none; font-size: inherit; letter-spacing: inherit; }
 
 .co-pay { position: relative; }
@@ -66,11 +76,11 @@ html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel woul
 .co-step:has(.co-sample) { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; } .co-sample { font-size: 0.875rem; font-weight: 400; letter-spacing: -0.01em; text-align: right; color: var(--muted); }
 .co-go { display: flex; align-items: center; justify-content: center; gap: 0.875rem; width: 100%; height: 3.625rem; margin-top: 1rem; padding: 0 1.25rem; border: 0; background: var(--signal); color: var(--ink); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
 .co-go:hover { background: #f4ff7a; } .co-go:active { transform: scale(0.99); } .co-go[aria-disabled="true"] { cursor: default; transform: none; }
-.co-note { padding-top: 0.75rem; text-align: center; font-size: 0.875rem; color: var(--muted); }
+.co-note { padding-top: 0.75rem; font-size: 0.875rem; line-height: 1.4; color: var(--muted); text-wrap: balance; }
 .co-working { display: inline-flex; gap: 4px; height: 14px; }
 .co-working i { width: 9px; background: currentColor; animation: co-fill 1.2s calc(var(--i) * 0.13s) steps(1) infinite; }
 @keyframes co-fill { 0% { opacity: 1; } 55% { opacity: 0.2; } }
-.co-wait { gap: 1rem; padding-top: 1.5rem; }
+.co-wait { gap: 1rem; }
 .co-problem { display: grid; gap: 0.75rem; margin-top: 1rem; padding: 0.875rem 1rem 1rem; border: 1px solid var(--peach); } .co-problem p { color: var(--peach); text-wrap: pretty; }
 .co-problem .btn, .co-soon .btn { min-height: 3rem; }
 .co-soon { display: grid; gap: 0.75rem; } .co-soon p { color: var(--muted); }
@@ -80,7 +90,6 @@ html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel woul
 .co-overs { position: absolute; inset: 0 0 auto; z-index: 4; background: var(--ink); }
 .co-over { display: grid; gap: 8px; padding: 20px; border: 1px solid var(--rule); background: var(--ink-2); } .co-over-title { font-size: 1.25rem; font-weight: 500; letter-spacing: -0.02em; } .co-over .btn { min-height: 48px; } .co-over .btn:first-of-type { margin-top: 8px; }
 
-/* Everything else a careful buyer wants, one press away instead of in the way. */
 .co-more { border-block: 1px solid var(--rule-soft); }
 .co-more summary { display: flex; align-items: center; justify-content: space-between; min-height: 3.25rem; list-style: none; cursor: pointer; } .co-more summary::-webkit-details-marker { display: none; }
 .co-more summary::after { content: ""; width: 0.625rem; height: 0.5rem; margin-right: 0.25rem; background: var(--signal); clip-path: polygon(0 0, 100% 0, 50% 100%); transition: rotate var(--fast) var(--ease); } .co-more[open] summary::after { rotate: 180deg; }
@@ -91,65 +100,93 @@ html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel woul
 
 /* ---------- where it opens ---------- */
 @keyframes co-up { from { transform: translateY(100%); } }
-@keyframes co-side { from { transform: translateX(100%); } }
+@keyframes co-right { from { transform: translateX(100%); } }
+@keyframes co-left { from { transform: translateX(-100%); } }
 .co-sheet { animation: co-up 0.4s var(--ease); }
 .co-sheet[data-closing] { transform: translateY(100%); transition: transform 0.22s cubic-bezier(0.7, 0, 0.84, 0); }
 @media (max-width: 599px) {
   /* The pay button stays above the keyboard while the card is being typed. */
   .co:has(.co-fields input:not([readonly]):focus) .co-go { position: sticky; bottom: 8px; z-index: 3; }
-  .co-field { scroll-margin-top: 5rem; }
+  .co-field { scroll-margin-top: 6.5rem; }
+  /* Tight enough that a tall phone shows everything down to the pay button. */
+  .co { --gap: 1.5rem; } .co-what { gap: 1rem; padding-bottom: 1.25rem; } .co-what .co-sleeve { --w: 5rem; } .co-main { padding-top: 1.25rem; } .co-main > .co-part > .co-step { padding-bottom: 0.5rem; } .co-or { height: 2.25rem; }
 }
-@media (max-width: 599px) and (max-height: 739px) { .co { --gap: 1.125rem; --field: 3rem; } .co-or { height: 2rem; } .co-step { padding-bottom: 0.5rem; } }
-@media (max-width: 379px) { .co-plans label { padding: 0 0.75rem; column-gap: 0.625rem; } .co-each { font-size: 0.8125rem; letter-spacing: -0.02em; } }
-@media (min-width: 600px) {
+@media (max-width: 379px) { .co .co-plans label { grid-template-columns: 1fr 1fr 3.75rem; padding: 0 0.75rem; } .co-total { font-size: 2.5rem; } .co-sleeve { --w: 4.5rem; } }
+@media (min-width: 600px) and (max-width: 999px), (min-width: 1000px) and (max-height: 579px) {
+  /* The sheet reaches the edge of the window, over the place of the scroll bar, and the page keeps its width. */
+  html:has(.co-sheet[open]) { scrollbar-gutter: auto; } html:has(.co-sheet[open]) body { padding-right: var(--bar-w, 0); } html:has(.co-sheet[open]) .now { right: var(--bar-w, 0); }
   .co { --pad: 2rem; }
-  .co-sheet { left: auto; right: 0; width: 30rem; height: 100dvh; translate: none; border-left: 1px solid var(--rule-soft); animation-name: co-side; }
-  .co-sheet::backdrop { background: rgb(0 0 0 / 0.7); }
+  .co-sheet { left: auto; right: 0; width: 30rem; height: 100dvh; translate: none; animation-name: co-right; }
   .co-sheet[data-closing] { transform: translateX(100%); }
+  .co-page .co { --pad: max(2rem, calc((100% - 30rem) / 2)); }
 }
-/* Wide screens: the right half of the page, starting on its middle rule, with the one column in the middle of that. */
-@media (min-width: 1100px) and (min-height: 640px) and (orientation: landscape), (min-width: 1367px) and (min-height: 640px) {
-  .co { --pad: max(var(--gutter), calc((100% - 29rem) / 2)); --gap: clamp(1rem, 2.7svh, 2.25rem); --field: clamp(2.875rem, 5.8svh, 3.75rem); }
-  .co-sheet { left: var(--x2); right: 0; width: auto; }
-  .co-sheet::backdrop { background: transparent; } .co-sheet[data-veil="true"]::backdrop { background: rgb(0 0 0 / 0.7); }
-  .co-bar { height: clamp(3.5rem, 22svh - 5.1rem, 5.25rem); } .co-bar h2 { font-size: var(--t-title); font-weight: 400; }
-  .co-main { padding-block: 0 1rem; }
-  .co-go { height: clamp(3.25rem, 6.4svh, 4rem); } .co-or { height: clamp(2rem, 4.6svh, 2.75rem); }
+/* Room for both halves: they close over the page from the two sides, and meet on its middle rule. */
+@media (min-width: 1000px) and (min-height: 580px) {
+  .co { --field: clamp(2.875rem, 6.6svh, 3.75rem); --gap: clamp(1.5rem, 4.4svh, 3rem); display: grid; grid-template: 5.25rem auto minmax(0, 1fr) / var(--x2) minmax(0, 1fr); isolation: isolate; }
+  /* The halves themselves stay put while what is on them scrolls. */
+  .co::before, .co::after { content: ""; position: fixed; z-index: -1; inset: 0 auto 0 0; width: var(--x2); background: var(--flood); } .co::after { inset: 0 0 0 var(--x2); width: auto; background: var(--ink); }
+  .co-logo { display: inline-flex; grid-area: 1 / 1; align-self: center; justify-self: start; margin-left: var(--margin); }
+  .co-bar { --paper: #fcfcfc; --muted: #a3a3a8; grid-area: 1 / 2; height: 5.25rem; padding: 0 var(--margin) 0 var(--gutter); background: var(--ink); }
+  .co-bar :is(h1, h2) { font-size: var(--t-title); font-weight: 400; }
+  .co-what { grid-area: 2 / 1; gap: clamp(1rem, 3svh, 2rem); padding: clamp(0.25rem, 3svh - 0.75rem, 2rem) var(--gutter) 0 var(--margin); background: none; }
+  .co-sleeve { --w: clamp(6rem, 17svh, 11rem); }
+  .co .co-plans label { min-height: var(--field); }
+  .co-item { gap: var(--gutter); } .co-item .title { font-size: var(--t-title); font-weight: 400; } .co-total { font-size: clamp(3.25rem, min(5.4vw, 11svh), 6.5rem); }
+  .co-after { grid-area: 3 / 1; --paper: #0d0d0f; --read: #0d0d0f; --signal: #0d0d0f; --muted: rgb(13 13 15 / 0.76); --rule-soft: rgb(13 13 15 / 0.28); color: var(--paper); padding: clamp(1rem, 3.4svh, 2.25rem) var(--gutter) 1.5rem var(--margin); }
+  .co-next { padding: clamp(0.875rem, 2.6svh, 1.5rem) 0; } .co-next ol { gap: 0.25rem; padding-top: 0.5rem; }
+  .co-main { grid-area: 2 / 2 / 4 / 3; padding: clamp(0.25rem, 3svh - 0.75rem, 2rem) var(--margin) 1.5rem var(--gutter); }
+  .co-go { height: clamp(3.25rem, 7svh, 4rem); } .co-or { height: clamp(2rem, 4.6svh, 2.75rem); }
+  /* A long order scrolls on the right; the sleeve and the words stay where they are. */
+  .co-bought { grid-area: 2 / 1 / 4 / 2; position: sticky; top: 5.25rem; align-self: start; height: calc(100svh - 5.25rem); background: none; }
+  .co:has(.co-bought) .co-logo { grid-area: 1 / 1 / 4 / 2; position: sticky; top: 0; align-self: start; height: 5.25rem; }
+  .co-sheet { background: none; animation: none; } .co-sheet::backdrop { background: none; } .co-sheet .co { background: none; }
+  .co-sheet :is(.co-logo, .co-what, .co-after, .co-bought), .co-sheet .co::before { animation: co-left 0.5s var(--ease); }
+  .co-sheet :is(.co-bar, .co-main), .co-sheet .co::after { animation: co-right 0.5s var(--ease); }
+  .co-sheet[data-closing] { transform: none; transition: none; }
+  .co-sheet[data-closing] .co > *, .co-sheet[data-closing] .co::before, .co-sheet[data-closing] .co::after { transition: transform 0.22s cubic-bezier(0.7, 0, 0.84, 0); transform: translateX(-100%); }
+  .co-sheet[data-closing] :is(.co-bar, .co-main), .co-sheet[data-closing] .co::after { transform: translateX(100%); }
 }
-@media (prefers-reduced-motion: reduce) { .co-sheet { animation: none; } .co-sheet[data-closing] { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .co-sheet, .co-sheet .co > *, .co-sheet .co::before, .co-sheet .co::after { animation: none !important; transition: none !important; } .co-sheet[data-closing] { transition: none; } .co { transition: none; } }
 
 /* ---------- the checkout and order pages ---------- */
 .co-page { background: var(--ink); }
-.co-page > .hero { display: none; } .co-page > .hero > .corner { display: none; } /* behind the order: nothing here to sign in to */
-.co-panel { min-height: 100svh; }
-.co-panel > .co { height: 100svh; }
+.co-page .co { min-height: 100svh; height: auto; overflow: visible; }
 .co-noscript { padding: 20px; background: var(--signal); color: var(--ink); } .co-noscript a { color: inherit; text-decoration: underline; margin-right: 1em; }
-@media (min-width: 600px) { .co-panel { max-width: 30rem; margin: 0 auto; } }
-@media (min-width: 1100px) and (min-height: 640px) and (orientation: landscape), (min-width: 1367px) and (min-height: 640px) {
-  .co-page > .hero { display: block; } .co-page > .hero > .nav { display: none; } /* one way forward, and Back */
-  .co-panel { position: absolute; z-index: 20; left: var(--x2); right: 0; top: 0; max-width: none; margin: 0; background: var(--ink); }
-  .co-panel > .co { border-left: 1px solid var(--rule-soft); }
-}
 
 /* ---------- after paying ---------- */
 .os { display: grid; gap: var(--s4); line-height: 1.45; }
 .os > .title:focus { outline: 0; }
 .os-id { color: var(--muted); } .os-id b { color: var(--paper); font-weight: 500; letter-spacing: 0.02em; }
-.os-steps { list-style: none; padding: 0; border-top: 1px solid var(--rule-soft); }
-.os-steps li { display: grid; grid-template-columns: 14px auto minmax(0, 1fr); align-items: center; gap: 14px; min-height: 48px; border-bottom: 1px solid var(--rule-soft); color: var(--muted); }
-.os-steps li > :last-child { text-align: right; } .os-steps i { width: 14px; height: 14px; border: 1px solid var(--muted); }
-.os-steps [data-on] { color: var(--paper); } .os-steps [data-on] i { border-color: var(--signal); background: var(--signal); }
-.os-say, .os-none { color: var(--muted); text-wrap: pretty; overflow-wrap: anywhere; } .os-say b { color: var(--paper); font-weight: 500; } .os .link { color: var(--paper); min-height: 1.5rem; }
-.os-form { display: grid; gap: 0.875rem; } .os-form .co-field { margin: 0; } .os-form .co-field:not(.co-area) { height: 4rem; } .os-form .co-area label { top: 0.875rem; } .os-form .co-area textarea { padding: 2.125rem var(--in-side) 0.75rem; } .os-form p { color: var(--muted); font-size: 0.875rem; }
+/* Done, happening now, still to come: one line down the page, like a parcel's. */
+.os-steps { list-style: none; padding: 0; }
+.os-steps li { position: relative; display: grid; grid-template-columns: 1.375rem auto minmax(0, 1fr); align-items: center; gap: var(--s4); min-height: 3.25rem; color: var(--muted); }
+.os-steps li > :last-child { text-align: right; } .os-steps i { position: relative; width: 1.375rem; height: 1.375rem; border: 1px solid var(--muted); background: var(--ink); }
+.os-steps li + li::before { content: ""; position: absolute; left: calc(0.6875rem - 1px); bottom: calc(50% + 0.6875rem); height: calc(3.25rem - 1.375rem); width: 2px; background: var(--rule); }
+.os-steps li[data-is="done"], .os-steps li[data-is="now"] { color: var(--paper); } .os-steps li:is([data-is="done"], [data-is="now"])::before { background: var(--signal); }
+.os-steps [data-is="done"] i { border-color: var(--signal); background: var(--signal); } .os-steps [data-is="done"] i::after { content: ""; position: absolute; left: 0.4375rem; top: 0.1875rem; width: 0.375rem; height: 0.6875rem; border: solid #0d0d0f; border-width: 0 2px 2px 0; rotate: 40deg; }
+.os-steps [data-is="now"] i { border-color: var(--signal); } .os-steps [data-is="now"] i::after { content: ""; position: absolute; inset: 0.3125rem; background: var(--signal); animation: os-now 1.6s ease-in-out infinite alternate; }
+.os-steps [data-is="now"] > :last-child { color: var(--signal); }
+@keyframes os-now { to { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .os-steps i::after { animation: none !important; } }
+.os-rest { color: var(--paper) !important; }
+.os-say { color: var(--muted); text-wrap: pretty; overflow-wrap: anywhere; } .os-say b { color: var(--paper); font-weight: 500; } .os .link { color: var(--paper); min-height: 1.5rem; }
+.os-form { display: grid; gap: 0.875rem; } .os-form .co-field { margin: 0; } .os-form .co-field:not(.co-area) { height: 4rem; } .os-form .co-field.co-area { height: 8rem; } .os-form .co-area label { top: 0.875rem; } .os-form .co-area textarea { padding: 2.125rem var(--in-side) 0.75rem; } .os-form p { color: var(--muted); font-size: 0.875rem; }
 .os-pick legend { padding: 0 0 4px; color: var(--muted); } .os-pick label { display: flex; align-items: center; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--rule-soft); cursor: pointer; }
 .os-pick input { appearance: none; width: 14px; height: 14px; margin: 0; border: 1px solid var(--muted); } .os-pick input:checked { background: var(--signal); border-color: var(--signal); }
-.os-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); } .os-acts .btn { flex: 1 0 100%; }
-.os-got { display: grid; gap: var(--s4); } .os-got ol { list-style: decimal; padding-left: 1.4em; color: var(--muted); } .os-code { font-family: var(--mono); font-size: clamp(1.25rem, 6vw, 1.75rem); font-weight: 600; letter-spacing: 0; overflow-wrap: anywhere; user-select: all; }
-.op { padding: 0 20px 32px; } .op-bar { display: flex; align-items: center; height: 68px; } .op .logo { position: static; transform: none; font-size: 1.875rem; }
-.op-word { margin: 0 0 var(--s8); } .op-word span { display: block; } .op-word .op-thin { font-weight: 300; font-size: 58px; line-height: 1; letter-spacing: -0.035em; } .op-word .sunrise { width: max-content; padding: 0 0.1em 0.14em 0; font-size: 98px; line-height: 0.95; }
-@media (min-width: 1100px) and (min-height: 640px) and (orientation: landscape), (min-width: 1367px) and (min-height: 640px) {
-  .op { height: 100svh; padding: clamp(3rem, 9vh, 7rem) var(--margin) 2rem var(--gutter); overflow-y: auto; border-left: 1px solid var(--rule-soft); } .op-bar, .op-word { display: none; } .op .os { max-width: 34rem; gap: var(--s6); }
+.os-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s6); } .os-acts .btn { flex: 1 0 100%; } .os-acts .link { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: -0.625rem; line-height: 1.4; }
+.os-got { display: grid; gap: var(--s4); } .os-got ol { display: grid; gap: 0.375rem; padding: 0; list-style: none; counter-reset: n; color: var(--read); } .os-got li { counter-increment: n; padding-left: 1.25rem; } .os-got li::before { content: counter(n); float: left; margin-left: -1.25rem; color: var(--muted); } .os-code { font-family: var(--mono); font-size: clamp(1.25rem, 6vw, 1.75rem); font-weight: 600; letter-spacing: 0; overflow-wrap: anywhere; user-select: all; }
+/* The coloured half after paying: two words and the sleeve that was bought. */
+.co-bought { display: grid; align-content: space-between; gap: var(--s6); padding: 0.5rem var(--pad) 1.5rem; }
+.co-words { line-height: 1; } .co-words span, .co-words b { display: block; } .co-words span { font-weight: 300; font-size: 3.25rem; letter-spacing: -0.035em; } .co-words b { margin-left: -0.05em; font-family: var(--mono); font-weight: 700; font-size: calc(6rem / var(--long, 1)); line-height: 0.9; letter-spacing: 0; white-space: nowrap; font-kerning: none; }
+.co-bought .obi { width: 17%; font-size: calc(var(--w) * 0.05); }
+@media (max-width: 999px), (max-height: 579px) { .co-bought > .co-sleeve { display: none; } .co-words b { font-size: calc(min(6rem, (100vw - 2 * var(--pad)) / 3.62) / var(--long, 1)); } }
+@media (min-width: 1000px) and (min-height: 580px) {
+  .co-bought { padding: clamp(0.25rem, 3svh - 0.75rem, 2rem) var(--gutter) clamp(1.5rem, 5svh, 3.5rem) var(--margin); } .co-bought > .co-sleeve { --w: min(25vw, 42svh); }
+  .co-words { --big: min(11vw, 21svh); } .co-words span { font-size: calc(var(--big) * 0.5); } .co-words b { font-size: calc(var(--big) / var(--long, 1)); }
+  .co-order .os, .co .os { gap: var(--s6); }
 }
+/* The two big words, also used on the account pages. */
+.op-word { margin: 0 0 var(--s8); } .op-word span { display: block; } .op-word .op-thin { font-weight: 300; font-size: 58px; line-height: 1; letter-spacing: -0.035em; } .op-word .sunrise { width: max-content; padding: 0 0.1em 0.14em 0; font-size: 98px; line-height: 0.95; }
 
 /* ---------- the desk ---------- */
 .desk { --c: 1px; max-width: 60rem; margin: 0 auto; padding: 20px 20px 80px; } .desk p, .desk h1, .desk h2 { margin: 0; }

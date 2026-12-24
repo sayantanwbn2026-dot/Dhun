@@ -13,7 +13,7 @@ import { k, w } from "@/content/say";
 type List<T> = T[] | null | "down";
 export type BeatsState = { list: List<Beat>; load: () => void; remove: (id: string) => Promise<boolean> };
 const DAY = 86_400_000;
-export const day = (d: string | Date) => new Date(d).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" });
+export const day = (d: string | Date) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const STATUS: Record<string, string> = { paid: k("Paid"), preparing: k("Being prepared"), delivered: k("Delivered"), refunded: k("Refunded"), disputed: k("On hold") };
 const state = (o: MyOrder) => o.status !== "delivered" || !o.endsAt ? w(STATUS[o.status] ?? o.status) : +new Date(o.endsAt) > Date.now() ? w("Until {date}", { date: day(o.endsAt) }) : w("Ended {date}", { date: day(o.endsAt) });
 
