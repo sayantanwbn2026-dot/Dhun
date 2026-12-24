@@ -219,7 +219,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
         </div>
 
         <div className="co-part co-pay">
-          <p className="co-step">{w("Pay")}</p>
+          <p className="co-step">{w("Pay")}{TEST && gate !== "closed" && <span className="co-sample">{w("Preview: sample card, nothing is charged.")}</span>}</p>
           {gate === "closed" ? <div className="co-soon"><p>{w("Payments aren't open yet.")}</p>{writeToMe}</div> : (
             <>
               <div className="co-methods">
@@ -227,7 +227,6 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
                 {wallet !== null && <p className="co-or"><span>{w("or by card")}</span></p>}
                 <div className="co-fields" ref={cardBox} inert={busy} />
                 {err("number")}{err("expiry")}{err("code")}
-                {TEST && <p className="co-sample">{w("Preview: sample card, nothing is charged.")}</p>}
                 {problem && (
                   <div className="co-problem" role="alert">
                     <p>{problem.text}</p>

@@ -50,6 +50,8 @@ html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel woul
 :is(.si-fields, .ac-form, .gb-fields, .os-form) .co-field > input { padding: var(--in-top) var(--in-side) 0; }
 .co-area { height: 6.5rem; } .co-area textarea { resize: none; padding-top: 1.625rem; line-height: 1.4; }
 .co-main .co-field { height: var(--field); } .co-email input { padding-top: 0; }
+/* A card field holds its name and its number, so it is a little taller than a field with one line. */
+.co-fields .co-field { height: calc(var(--field) + 0.5rem); } .co-fields .co-field label { top: calc(50% - 1.0625rem); } .co-fields .co-field input { padding-top: 1.125rem; }
 .co-err { font-size: 0.875rem; line-height: 1.35; color: var(--peach); } .co-err:not(:empty) { padding-top: 0.375rem; }
 .co-hint { color: var(--paper); } .co .link, .os .link { padding: 0; border: 0; background: none; font-size: inherit; letter-spacing: inherit; }
 
@@ -61,7 +63,7 @@ html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel woul
 .co-or::before, .co-or::after { content: ""; flex: 1; height: 1px; background: var(--rule-soft); }
 .co-fields { display: grid; grid-template-columns: 1fr 1fr; } .co-fields > * { margin: 0 0 -1px; } .co-fields > * + * + * { margin-left: -1px; } .co-fields > :focus-within { z-index: 1; }
 .co-number { grid-column: 1 / -1; }
-.co-sample { padding-top: 0.625rem; font-size: 0.875rem; color: var(--muted); }
+.co-step:has(.co-sample) { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; } .co-sample { font-size: 0.875rem; font-weight: 400; letter-spacing: -0.01em; text-align: right; color: var(--muted); }
 .co-go { display: flex; align-items: center; justify-content: center; gap: 0.875rem; width: 100%; height: 3.625rem; margin-top: 1rem; padding: 0 1.25rem; border: 0; background: var(--signal); color: var(--ink); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
 .co-go:hover { background: #f4ff7a; } .co-go:active { transform: scale(0.99); } .co-go[aria-disabled="true"] { cursor: default; transform: none; }
 .co-note { padding-top: 0.75rem; text-align: center; font-size: 0.875rem; color: var(--muted); }
@@ -110,9 +112,9 @@ html:has(.co-sheet[open]) .hero > .nav { visibility: hidden; } /* the panel woul
   .co { --pad: max(var(--gutter), calc((100% - 29rem) / 2)); --gap: clamp(1rem, 2.7svh, 2.25rem); --field: clamp(2.875rem, 5.8svh, 3.75rem); }
   .co-sheet { left: var(--x2); right: 0; width: auto; }
   .co-sheet::backdrop { background: transparent; } .co-sheet[data-veil="true"]::backdrop { background: rgb(0 0 0 / 0.7); }
-  .co-bar { height: clamp(3.5rem, 9.5svh, 7.5rem); } .co-bar h2 { font-size: var(--t-title); font-weight: 400; }
+  .co-bar { height: clamp(3.5rem, 22svh - 5.1rem, 5.25rem); } .co-bar h2 { font-size: var(--t-title); font-weight: 400; }
   .co-main { padding-block: 0 1rem; }
-  .co-go { height: clamp(3.25rem, 6.4svh, 4rem); }
+  .co-go { height: clamp(3.25rem, 6.4svh, 4rem); } .co-or { height: clamp(2rem, 4.6svh, 2.75rem); }
 }
 @media (prefers-reduced-motion: reduce) { .co-sheet { animation: none; } .co-sheet[data-closing] { transition: none; } }
 

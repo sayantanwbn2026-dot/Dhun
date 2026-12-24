@@ -33,7 +33,7 @@
 .v1, .n1 { left: var(--x1); } .v2, .n2 { left: var(--x2); } .v3, .n3 { left: var(--x3); }
 
 /* ---- record ---- */
-.record-wrap { position: absolute; left: 50%; top: 43%; width: calc(961 * var(--u)); height: calc(760 * var(--u)); transform: translate(-50%, -50%); rotate: 2deg; z-index: 6; pointer-events: none; }
+.record-wrap { position: absolute; left: 50%; top: 43%; width: calc(961 * var(--u)); height: calc(760 * var(--u)); translate: -50% -50%; rotate: 2deg; z-index: 6; pointer-events: none; } /* turned about its own middle, so the spindle stands on the middle rule and the still lies exactly under it */
 .record-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .record-still { rotate: none; transition: opacity 0.45s 0.1s; } .record-still[data-gone] { opacity: 0; } .record-still img { position: absolute; left: -1.35%; top: -2.17%; width: 102.7%; max-width: none; height: auto; }
 .streak-canvas { mix-blend-mode: plus-lighter; pointer-events: none; }
