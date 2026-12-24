@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { SHOP, type PlanId } from "@/config";
 import { fill, planOf, price } from "@/shop/money";
 import type { Row } from "./db.server";
-import { DATA, TEST, env, sign, siteUrl } from "./env.server";
+import { DATA, TEST, env, siteUrl } from "./env.server";
+import { linkTo, tokenOf } from "./orders.server";
 import { w } from "@/content/say";
 
 type Mail = { subject: string; lines: string[]; quote?: string; links?: { text: string; href: string }[]; button?: { text: string; href: string }; small?: string[] };
@@ -19,11 +20,11 @@ export function compose(kind: string, o: Row | null, payload: Row): Mail {
   if (kind === "open_again") return { subject: w("{brand} payments are working again", { brand: SHOP.brand }), lines: [w("You asked us to write once when payments were back. They are."), w("This is the only email you will get about it.")], button: { text: w("Go to checkout"), href: `${siteUrl()}/checkout` } };
   if (kind === "links") return {
     subject: w("Your orders at {brand}", { brand: SHOP.brand }), lines: [w("You asked for the links to your orders. Keep them to yourself: whoever has a link can open that order.")],
-    links: (payload.orders as string[]).map((id) => ({ text: w("Order {id}", { id }), href: `${siteUrl()}/order/${id}?t=${sign("order", id)}` })), small: [w("If you didn't ask for this, ignore it. Nobody else got these links."), asks()],
+    links: (payload.orders as Row[]).map((o) => ({ text: w("Order {id}", { id: o.public_id }), href: siteUrl() + linkTo(o) })), small: [w("If you didn't ask for this, ignore it. Nobody else got these links."), asks()],
   };
-  if (kind === "message") return { subject: w("New message: {topic}", { topic: payload.topic || w("no topic") }), lines: [w("Someone wrote on the Help page.")], quote: payload.text, button: { text: w("Read and answer"), href: `${siteUrl()}/desk#messages` } };
-  if (kind === "answer") return { subject: payload.order ? w("Your message about order {id}", { id: payload.order }) : w("Your message to {brand}", { brand: SHOP.brand }), lines: String(payload.text).split(/\n+/), quote: payload.asked, button: { text: w("Write again"), href: `${siteUrl()}/help` }, small: [w("We never ask for your Spotify password. If someone does, it isn't us.")] };
-  const id = o!.public_id, link = `${siteUrl()}/order/${id}?t=${sign("order", id)}`, plan = planOf(o!.plan_id as PlanId), what = `${fill(SHOP.tier, "plan name")}, ${plan.label}`;
+  if (kind === "message") return { subject: w("Someone wrote in the chat"), lines: [w("They get your answer in the chat, and by email if they left one.")], quote: payload.text, button: { text: w("Read and answer"), href: `${siteUrl()}/admin?at=chats` } };
+  if (kind === "answer") return { subject: w("{brand} answered you", { brand: SHOP.brand }), lines: String(payload.text).split(/\n+/), button: { text: w("Open the chat"), href: `${siteUrl()}/help#write` }, small: [w("We never ask for your Spotify password. If someone does, it isn't us.")] };
+  const id = o!.public_id, link = siteUrl() + linkTo(o!), plan = planOf(o!.plan_id as PlanId), what = `${fill(SHOP.tier, "plan name")}, ${plan.label}`;
   const total = price(o!.amount, o!.currency), back = price(o!.sent_back ?? o!.amount, o!.currency), help = asks();
   const never = w("We never ask for your Spotify password. If someone does, it isn't us.");
   switch (kind) {
@@ -33,7 +34,7 @@ export function compose(kind: string, o: Row | null, payload: Row): Mail {
     case "refunded": return { subject: w("Order {id}: refunded {total}", { id, total: back }), lines: [w("We sent {total} back to the card or wallet you paid with.", { total: back }), o!.sent_back && o!.sent_back < o!.amount ? w("That's for the time you didn't get.") : "", w("Your bank decides how quickly it shows up.")].filter(Boolean), button: { text: w("See the order"), href: link }, small: [help] };
     case "refund_asked": return { subject: w("Order {id}: we have your refund request", { id }), lines: [SHOP.support.replyTime ? w("A person will read it and reply {time}.", { time: SHOP.support.replyTime }) : w("A person will read it and answer you by email.")], button: { text: w("See the order"), href: link }, small: [help] };
     case "refund_no": return { subject: w("Order {id}: about your refund request", { id }), lines: String(payload.text).split(/\n+/), button: { text: w("See the order"), href: link }, small: [help] };
-    case "reminder": return { subject: w("Order {id}: your plan ends on {date}", { id, date: day(o!.ends_at) }), lines: [w("Your {plan} plan ends in a week. It won't renew by itself.", { plan: plan.adj }), w("To carry on, get another one. Your plan and email are already filled in.")], button: { text: w("Get {plan} more", { plan: plan.label }), href: `${siteUrl()}/checkout?plan=${plan.id}#renew=${id}.${sign("order", id)}` }, small: [w("No more reminders: {link}", { link: `${link}&stop=1` })] };
+    case "reminder": return { subject: w("Order {id}: your plan ends on {date}", { id, date: day(o!.ends_at) }), lines: [w("Your {plan} plan ends in a week. It won't renew by itself.", { plan: plan.adj }), w("To carry on, get another one. Your plan and email are already filled in.")], button: { text: w("Get {plan} more", { plan: plan.label }), href: `${siteUrl()}/checkout?plan=${plan.id}#renew=${id}.${tokenOf(o!)}` }, small: [w("No more reminders: {link}", { link: `${link}&stop=1` })] };
     default: throw new Error(`No email called ${kind}`);
   }
 }

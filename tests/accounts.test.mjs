@@ -19,7 +19,7 @@ test("the first questions: finding a country and reading a phone number", () => 
 });
 
 test("accounts", { skip: built ? false : "run npm run build first" }, async (t) => {
-  const sb = await fake(), PORT = 4300 + Math.floor(Math.random() * 400), BASE = `http://localhost:${PORT}`;
+  const sb = await fake({ owner: "owner@example.com" }), PORT = 4300 + Math.floor(Math.random() * 400), BASE = `http://localhost:${PORT}`;
   const app = spawn(process.execPath, ["server.mjs"], { env: { ...process.env, DIST_DIR: join(process.cwd(), DIST), PORT: String(PORT), SITE_URL: BASE, SUPABASE_URL: sb.url, DATA_DIR: await room("accounts"), DATABASE_URL: "", IP_HEADER: "x-test-ip" }, stdio: ["ignore", "ignore", "pipe"] });
   let log = ""; app.stderr.on("data", (d) => (log += d));
   t.after(async () => { app.kill(); await sb.close(); });
@@ -90,20 +90,77 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
     assert.ok(ids.includes(one) && ids.includes(two) && !ids.includes(other));
     assert.equal((await ben.get("/api/me?orders=1")).body.orders.length, 0);
   });
-  await t.test("the desk and the customer list are the owner's alone", async () => {
+  const shop = (b, body) => b.post("/api/admin/shop", body), idOf = async (email) => (await sb.db.query("select id from auth.users where email = $1", [email])).rows[0].id;
+  await t.test("the main account signs in anywhere and always lands in its own place, apart from customers", async () => {
+    const m = browser(); await m.signIn("ben@example.com"); await m.post("/api/me", { ...details, name: "Ben" });
+    assert.equal(await m.signIn("owner@example.com", "The Owner", "/account"), "/admin");
+    assert.deepEqual([...m.jar.keys()].sort(), ["dhun_cms_at", "dhun_cms_rt", "dhun_in"], "no customer's cookies are left");
+    assert.ok(m.flags.filter((c) => /cms_[ar]t=[^;]/.test(c)).every((c) => /HttpOnly/.test(c) && /SameSite=Strict/.test(c)));
+    const { me } = (await m.get("/api/me")).body; assert.deepEqual([me.owner, me.complete, me.email], [true, true, "owner@example.com"]);
+    assert.equal((await m.post("/api/me/delete", { sure: true })).status, 403);
+    assert.equal((await browser().post("/api/auth/email", { do: "in", email: "owner@example.com", password: "main-pass-42x", stay: false })).body.to, "/admin");
+    await m.signIn("ben@example.com"); assert.ok(m.jar.has("dhun_rt") && !m.jar.has("dhun_cms_rt")); assert.equal((await m.get("/api/desk")).status, 401);
+    // Someone signed in as the main account before it had its own place carries on there.
+    const o = browser(); await o.signIn("owner@example.com"); o.jar.set("dhun_at", o.jar.get("dhun_cms_at")); o.jar.set("dhun_rt", o.jar.get("dhun_cms_rt")); o.jar.delete("dhun_cms_at"); o.jar.delete("dhun_cms_rt");
+    assert.equal((await o.get("/api/me")).body.me.owner, true); assert.ok(o.jar.has("dhun_cms_rt") && !o.jar.has("dhun_rt"));
+  });
+  await t.test("orders, customers and chats are the main account's alone", async () => {
+    const ASK = [{ do: "count" }, { do: "chats", show: "all" }, { do: "people", show: "all" }, { do: "buyers" }, { do: "person", id: await idOf("ben@example.com") }, { do: "block", id: await idOf("ben@example.com"), on: true }, { do: "erase", id: await idOf("ben@example.com") }];
     for (const b of [browser(), asha]) assert.equal((await b.get("/api/desk")).status, 401);
-    assert.equal((await browser().get("/api/desk/people")).status, 401);
-    assert.equal((await asha.get("/api/desk/people")).status, 403);
-    const ben_id = (await sb.db.query("select id from auth.users where email = 'ben@example.com'")).rows[0].id;
-    assert.equal((await asha.post("/api/desk/people", { id: ben_id, blocked: true })).status, 403);
-    await owner.signIn("owner@example.com", "The Owner", "/desk");
+    // A customer's own pass, put where the main account's belongs, opens nothing either.
+    const sly = browser(); await sly.signIn("asha@example.com"); sly.jar.set("dhun_cms_at", sly.jar.get("dhun_at")); sly.jar.set("dhun_cms_rt", sly.jar.get("dhun_rt"));
+    for (const b of [browser(), asha, sly]) for (const a of ASK) assert.ok([401, 403].includes((await shop(b, a)).status), a.do);
+    assert.equal((await sly.get("/api/desk")).status, 401);
+    await asha.signIn("asha@example.com");
+    assert.equal((await owner.post("/api/admin/login", { email: "owner@example.com", password: "main-pass-42x" })).status, 200);
     assert.equal((await owner.get("/api/desk")).body.owner, true);
-    assert.ok((await owner.get("/api/desk/people?find=pune")).body.people.length >= 2);
-    assert.equal((await owner.post("/api/desk/people", { id: ben_id, blocked: true })).status, 200);
+    assert.equal((await owner.post("/api/admin/shop", { do: "count" }, { origin: "https://evil.example" })).status, 403);
+    const { list } = (await shop(owner, { do: "people", find: "pune", show: "all" })).body; assert.ok(list.people.length >= 2); assert.ok(!list.people.some((p) => p.email === "owner@example.com"));
+    const ben_id = await idOf("ben@example.com"), one = (await shop(owner, { do: "person", id: await idOf("asha@example.com") })).body;
+    assert.deepEqual([one.person.name, one.person.phone, one.person.ways, one.orders.length], ["Asha Rao", "+919812345678", ["google"], 2]); assert.ok(!JSON.stringify(one).includes("#t="), "no keys to their orders");
+    assert.equal((await shop(owner, { do: "note", id: ben_id, note: "Paid twice", labels: ["Regular"] })).status, 200); assert.equal((await shop(owner, { do: "people", find: "paid twice", show: "all" })).body.list.total, 1);
+    assert.ok(!JSON.stringify((await ben.get("/api/me?orders=1")).body).includes("Paid twice"));
+    assert.deepEqual((await shop(owner, { do: "buyers" })).body.buyers.map((b) => b.email), ["someone@example.com", "asha@example.com"]);
+    await ben.signIn("ben@example.com");
+    assert.equal((await shop(owner, { do: "block", id: ben_id, on: true })).status, 200);
     assert.equal((await ben.get("/api/me")).status, 401);
     assert.equal(await ben.signIn("ben@example.com"), "/sign-in?problem=blocked");
-    assert.equal((await owner.post("/api/desk/people", { id: ben_id, blocked: false })).status, 200);
-    assert.equal(await ben.signIn("ben@example.com"), "/account");
+    assert.equal((await shop(owner, { do: "block", id: ben_id, on: false })).status, 200);
+    assert.ok(["/account", "/welcome?next=%2Faccount"].includes(await ben.signIn("ben@example.com")));
+    assert.equal((await shop(owner, { do: "leave", id: ben_id })).status, 200); ben.jar.delete("dhun_at"); assert.equal((await ben.get("/api/me")).status, 401); await ben.signIn("ben@example.com");
+    assert.equal((await shop(owner, { do: "block", id: await idOf("owner@example.com"), on: true })).status, 403); assert.equal((await shop(owner, { do: "erase", id: await idOf("owner@example.com") })).status, 404);
+  });
+  await t.test("a visitor and the main account talk, with and without an account", async () => {
+    const v = browser(), say = (b, text, more) => b.post("/api/chat", { text, page: "/plans", ...more }), read = async (b, q = "") => (await b.get(`/api/chat${q}`)).body.chat;
+    assert.equal(await read(v), null);
+    assert.equal((await say(v, " <b>Is it for me?</b> ")).body.line.text, "<b>Is it for me?</b>"); await say(v, "Hello?");
+    const secret = v.flags.find((c) => /dhun_chat=/.test(c)); assert.match(secret, /HttpOnly/); assert.match(secret, /SameSite=Lax/); assert.ok(v.jar.has("dhun_talk"));
+    for (const [body, want] of [[{ text: "  " }, 400], [{ text: "x".repeat(2001) }, 400], [{ email: "nope" }, 400]]) assert.equal((await v.post("/api/chat", body)).status, want);
+    assert.equal((await v.post("/api/chat", { text: "x" }, { origin: "https://evil.example" })).status, 403);
+    const pushy = []; for (let i = 0; i < 10; i++) { const p = browser(); pushy.push((await p.post("/api/chat", { email: "" }, { "x-test-ip": "203.0.113.77" })).status); } assert.deepEqual([pushy.slice(0, 8).every((x) => x === 200), pushy[8], pushy[9]], [true, 429, 429], "one visitor can't start chat after chat");
+    assert.equal((await v.post("/api/chat", { email: "visitor@example.com" })).status, 200);
+    assert.equal(await read(browser()), null); assert.equal(await read(asha), null);
+    assert.equal((await shop(owner, { do: "count" })).body.unread, 1);
+    const [row] = (await shop(owner, { do: "chats", show: "open" })).body.list.chats; assert.deepEqual([row.email, row.guest, row.unread, row.page], ["visitor@example.com", true, 2, "/plans"]);
+    const open = (await shop(owner, { do: "chat", id: row.id })).body.chat; assert.equal(open.messages.length, 2); assert.equal((await shop(owner, { do: "count" })).body.unread, 0);
+    assert.equal((await shop(owner, { do: "answer", id: row.id, text: "Yes, it is." })).body.line.us, true);
+    const seen = await read(v); assert.deepEqual([seen.unread, seen.messages.at(-1).text, seen.messages.at(-1).us], [1, "Yes, it is.", true]);
+    assert.equal((await read(v, "?look=1")).messages.length, 3); assert.equal((await read(v)).unread, 0); assert.equal((await read(v, `?since=${seen.messages.at(-1).id}`)).messages.length, 0);
+    // Signing in takes the chat along, and this browser forgets the guest's secret.
+    await v.signIn("vik@example.com"); assert.equal((await read(v)).messages.length, 3); assert.ok(!v.jar.has("dhun_chat")); assert.equal((await read(v)).account, true);
+    const vik = await idOf("vik@example.com"); assert.equal((await shop(owner, { do: "with", person: vik })).body.id, row.id);
+    await v.post("/api/auth/out", {}); assert.equal(await read(v), null); assert.ok(!v.jar.has("dhun_talk"));
+    // The main account can write first. It has nobody to write to itself.
+    const { id } = (await shop(owner, { do: "with", person: await idOf("asha@example.com") })).body; await shop(owner, { do: "answer", id, text: "Your code is ready." }); assert.equal((await read(asha)).unread, 1);
+    assert.equal((await say(owner, "me")).status, 403); assert.equal((await owner.get("/api/chat")).body.main, true);
+    assert.equal((await shop(owner, { do: "close", id, done: true })).status, 200); assert.equal((await shop(owner, { do: "chats", show: "done" })).body.list.chats.length, 1);
+    assert.equal((await shop(owner, { do: "drop", id })).status, 200); assert.equal(await read(asha), null); assert.equal((await shop(owner, { do: "chat", id })).status, 404);
+    assert.equal((await shop(owner, { do: "erase", id: vik })).status, 200); assert.equal((await shop(owner, { do: "chat", id: row.id })).status, 404);
+  });
+  await t.test("passwords anyone would guess first are refused before an email goes out", async () => {
+    const refused = ["password1", "Password123!", "qwerty12", "12345678", "aaaaaaaa", "abababab", "spotify2026", "mina.rao99", "mina.rao@example.com"];
+    for (const [i, password] of refused.entries()) assert.equal((await browser().post("/api/auth/email", { do: "up", email: /mina/.test(password) ? "mina.rao@example.com" : `m${i}@example.com`, password })).body.error, "weak", password);
+    assert.ok(!sb.state.inbox.has("signup:mina.rao@example.com"));
   });
   await t.test("an account with an email address works only after the code from the email", async () => {
     const c = browser(), email = "Cara@example.com", pass = "blue-tram-42", at = (o) => c.post("/api/auth/email", { email, stay: true, ...o }), code = (k) => sb.state.inbox.get(`${k}:cara@example.com`);
@@ -116,7 +173,7 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
     assert.equal((await c.get("/api/me")).body.me.email, "cara@example.com");
     await c.post("/api/me", { ...details, name: "Cara" });
     assert.equal((await at({ do: "in", password: pass, next: "/side-b" })).body.to, "/side-b");
-    assert.equal((await c.get("/api/desk/people")).status, 403);
+    assert.ok([401, 403].includes((await shop(c, { do: "people", show: "all" })).status));
   });
   /** Presses the link in an email. Gives back what the page finds behind the #. */
   const press = async (kind, email) => { const r = await fetch(sb.url + sb.state.links.get(`${kind}:${email}`), { redirect: "manual" }), [page, hash] = r.headers.get("location").split("#"); assert.equal(page, `${BASE}/sign-in`); return new URLSearchParams(hash); };
@@ -230,7 +287,7 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
     assert.equal((await asha.post("/api/me/delete", { sure: true })).status, 200);
     assert.equal((await sb.db.query("select 1 from auth.users where email = 'asha@example.com'")).rows.length, 0);
     assert.equal((await asha.get("/api/me")).status, 401);
-    assert.ok((await owner.get("/api/desk?find=gift@example.com")).body.orders.length);
+    assert.ok((await (await owner.go("/api/desk", { headers: { "x-find": encodeURIComponent("gift@example.com") } })).json()).orders.length);
   });
   await t.test("with Google switched off or Supabase away, people are told and shopping goes on", async () => {
     await sb.close();

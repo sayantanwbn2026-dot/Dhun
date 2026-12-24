@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { hash, random, siteUrl } from "./env.server";
+import { hash, plainly, random, siteUrl } from "./env.server";
 import { email, json, z } from "./http.server";
 import { Down, base, supa } from "./supa.server";
 
@@ -18,10 +18,17 @@ const full = (r: Request, name: string) => `${secure(r) ? "__Host-" : ""}dhun_${
 export const write = (r: Request, name: string, value: string, seconds?: number, site: "Lax" | "Strict" = "Lax") => `${full(r, name)}=${value}; Path=/; HttpOnly; SameSite=${site}${seconds === undefined ? "" : `; Max-Age=${seconds}`}${secure(r) ? "; Secure" : ""}`;
 export const readCookie = (r: Request, name: string) => { const want = `${full(r, name)}=`; return (r.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(want))?.slice(want.length) || null; };
 /** Says only that someone is signed in, so pages know whether it is worth asking who. */
-const hint = (on: boolean, stay = true) => `dhun_in=${on ? 1 : ""}; Path=/; SameSite=Lax${on && !stay ? "" : `; Max-Age=${on ? 2_592_000 : 0}`}`;
+const hint = (r: Request, on: boolean, stay = true) => `dhun_in=${on ? 1 : ""}; Path=/; SameSite=Lax${on && !stay ? "" : `; Max-Age=${on ? 2_592_000 : 0}`}${secure(r) ? "; Secure" : ""}`;
+/** Clears the cookies of that name this browser sent. */
+const drop = (r: Request, ...names: string[]) => names.filter((n) => readCookie(r, n)).map((n) => write(r, n, "", 0));
 /** `stay` is "Keep me signed in". The choice sits in its own cookie, so renewing a session doesn't lengthen it. */
-const keep = (r: Request, t: Tokens, stay: boolean) => [write(r, "at", t.access_token, stay ? 3600 : undefined), write(r, "rt", t.refresh_token, stay ? 2_592_000 : undefined), stay ? write(r, "brief", "", 0) : write(r, "brief", "1"), hint(true, stay)];
-export const forget = (r: Request) => [write(r, "at", "", 0), write(r, "rt", "", 0), write(r, "brief", "", 0), hint(false)];
+const keep = (r: Request, t: Tokens, stay: boolean) => [write(r, "at", t.access_token, stay ? 3600 : undefined), write(r, "rt", t.refresh_token, stay ? 2_592_000 : undefined), stay ? write(r, "brief", "", 0) : write(r, "brief", "1"), hint(r, true, stay), ...drop(r, "cms_at", "cms_rt")];
+/**
+ * The main account runs the shop, so it is kept apart from being a customer: two weeks at most, and its cookies are
+ * sent only from this site's own pages. A browser is signed in as one or the other, never both.
+ */
+export const keepMain = (r: Request, t: Tokens) => [write(r, "cms_at", t.access_token, 3600, "Strict"), write(r, "cms_rt", t.refresh_token, 1_209_600, "Strict"), hint(r, true), ...drop(r, "at", "rt", "brief")];
+export const forget = (r: Request) => [write(r, "at", "", 0), write(r, "rt", "", 0), write(r, "brief", "", 0), hint(r, false), ...drop(r, "cms_at", "cms_rt", "desk")];
 export function withCookies(res: Response, set: string[]) { for (const c of set) res.headers.append("set-cookie", c); return res; }
 
 /* ---------- who is asking ---------- */
@@ -48,18 +55,34 @@ const made = (me: Me, token: string, set: string[]): Session => { const c = clai
 
 /** The signed-in visitor, or null. Send `set` back with the answer: it holds renewed cookies. */
 export async function session(r: Request): Promise<Session | null> {
-  const at = readCookie(r, "at"), rt = readCookie(r, "rt");
-  if (at && (claims(at).exp ?? 0) * 1000 > Date.now() + 20_000) { const me = await whoami(at); if (me) return me.blocked ? null : made(me, at, []); }
+  const main = !!(readCookie(r, "cms_rt") ?? readCookie(r, "cms_at")), at = readCookie(r, main ? "cms_at" : "at"), rt = readCookie(r, main ? "cms_rt" : "rt");
+  // From before the main account had its own place: the same sign-in carries on there.
+  const moved = (me: Me) => (me.owner && !main && at && rt ? keepMain(r, { access_token: at, refresh_token: rt }) : []);
+  if (at && (claims(at).exp ?? 0) * 1000 > Date.now() + 20_000) { const me = await whoami(at); if (me) return me.blocked || (main && !me.owner) ? null : made(me, at, moved(me)); }
   if (!rt) return null;
   const t = await refresh(rt), me = t && (await whoami(t.access_token));
-  return t && me && !me.blocked ? made(me, t.access_token, keep(r, t, !readCookie(r, "brief"))) : null;
+  return t && me && !me.blocked && (!main || me.owner) ? made(me, t.access_token, renew(r, me, t)) : null;
 }
+/** This browser's own pass, without asking whose it is. For calls where the database looks at that itself. */
+export async function pass(r: Request): Promise<{ token: string | null; main: boolean; set: string[] }> {
+  const main = !!(readCookie(r, "cms_rt") ?? readCookie(r, "cms_at")), at = readCookie(r, main ? "cms_at" : "at"), rt = readCookie(r, main ? "cms_rt" : "rt");
+  if (at && (claims(at).exp ?? 0) * 1000 > Date.now() + 20_000) return { token: at, main, set: [] };
+  const t = rt ? await refresh(rt) : null;
+  return t ? { token: t.access_token, main, set: main ? keepMain(r, t) : keep(r, t, !readCookie(r, "brief")) } : { token: null, main, set: [] };
+}
+const renew = (r: Request, me: Me, t: Tokens) => (me.owner ? keepMain(r, t) : keep(r, t, !readCookie(r, "brief")));
+/** Where someone goes once they are in, and what their browser keeps. */
+const landed = (r: Request, me: Me, t: Tokens, stay: boolean, next: string | null | undefined) => {
+  if (me.owner) return { to: "/admin", set: keepMain(r, t) };
+  const to = place(next ?? null);
+  return { to: me.completed_at ? to : `/welcome?next=${encodeURIComponent(to)}`, set: keep(r, t, stay) };
+};
 
 /** Runs `work` for someone signed in. Everyone else gets 401 and clean cookies. */
 export async function signedIn(r: Request, work: (s: Session) => Promise<Response>) {
   try {
     const s = await session(r);
-    if (!s) return withCookies(json({ error: "login" }, 401), readCookie(r, "rt") || readCookie(r, "at") ? forget(r) : []);
+    if (!s) return withCookies(json({ error: "login" }, 401), ["rt", "at", "cms_rt", "cms_at"].some((n) => readCookie(r, n)) ? forget(r) : []);
     return withCookies(await work(s), s.set);
   } catch (e) { if (e instanceof Down) { console.error("[auth]", e.message); return json({ error: "down" }, 503); } throw e; }
 }
@@ -74,7 +97,7 @@ async function open() {
   return (ways = { google: b?.external?.google === true, email: b?.external?.email === true && b.mailer_autoconfirm === false, at: Date.now() });
 }
 /** Only pages of this site, by name. Nothing from the address is ever followed as it is. */
-export const PLACES = ["/account", "/side-b", "/studio", "/premium", "/desk", "/"] as const;
+export const PLACES = ["/account", "/side-b", "/studio", "/premium", "/help", "/"] as const;
 export const place = (v: string | null) => PLACES.find((p) => p === v) ?? "/account";
 const go = (to: string, set: string[] = []) => withCookies(new Response(null, { status: 302, headers: { location: to, "cache-control": "no-store" } }), set);
 
@@ -95,12 +118,20 @@ export async function finish(r: Request) {
     if (t.status !== 200 || !t.body?.access_token) return go("/sign-in?problem=expired", [done]);
     const me = await whoami(t.body.access_token);
     if (!me || me.blocked) return go(`/sign-in?problem=${me ? "blocked" : "failed"}`, [done, ...forget(r)]);
-    const to = place(next);
-    return go(me.completed_at ? to : `/welcome?next=${encodeURIComponent(to)}`, [done, ...keep(r, t.body, true)]);
-  } catch (e) { console.error("[auth]", (e as Error).message); return go("/sign-in?problem=down", [done]); }
+    const { to, set } = landed(r, me, t.body, true, next);
+    return go(to, [done, ...set]);
+  } catch (e) { console.error("[auth]", plainly(e)); return go("/sign-in?problem=down", [done]); }
 }
 
 /* ---------- with an email address ---------- */
+const COMMON = "password passwort passw0rd p@ssword p@ssw0rd qwerty qwertyuiop qwertyui asdfghjkl asdfghjk zxcvbnm 1q2w3e4r 1q2w3e4r5t 1qaz2wsx qazwsxedc iloveyou sunshine princess football baseball superman batman pokemon starwars dragon monkey shadow master michael jennifer computer internet whatever trustno1 welcome letmein changeme administrator admin login secret abc123 india cricket krishna sairam bismillah spotify premium music dhun".split(" ");
+/** The first ones anyone would guess: a common word with a few figures or marks around it, one key or a run of keys, or their own address. */
+export function easy(password: string, email: string) {
+  const p = password.toLowerCase(), bare = p.replace(/^[\d\W_]+|[\d\W_]+$/g, ""), own = email.toLowerCase().split("@")[0];
+  if (COMMON.includes(p) || COMMON.includes(bare) || new Set(p).size < 4) return true;
+  if ("01234567890123456789 98765432109876543210 abcdefghijklmnopqrstuvwxyz".includes(p)) return true;
+  return p === email.toLowerCase() || (own.length > 3 && p.replace(own, "").replace(/[\d\W_]/g, "") === "" && p.includes(own));
+}
 // bcrypt reads 72 bytes, so a longer password would only look stronger.
 const password = z.string().min(8).max(72).refine((p) => Buffer.byteLength(p) <= 72), code = z.string().regex(/^\d{6,10}$/), ticket = z.string().regex(/^[\w.-]{8,400}$/), after = { stay: z.boolean(), next: z.string().max(40).nullish() };
 export const EmailAsk = z.discriminatedUnion("do", [
@@ -138,13 +169,15 @@ async function byTicket(r: Request, ticket: string) {
   if (!t || !me) return null;
   if (me.blocked) return withCookies(no("blocked", 403), [done, ...forget(r)]);
   if (who !== hash(me.email.toLowerCase())) { await supa("/auth/v1/logout?scope=local", { token: t.access_token, method: "POST" }).catch(() => {}); return json({ done: true }); }
-  const to = place(next);
-  return withCookies(json({ to: me.completed_at ? to : `/welcome?next=${encodeURIComponent(to)}` }), [done, ...keep(r, t, true)]);
+  const { to, set } = landed(r, me, t, true, next);
+  return withCookies(json({ to }), [done, ...set]);
 }
 export async function byEmail(r: Request, a: z.infer<typeof EmailAsk>) {
   const ask = (path: string, body: unknown, o: { token?: string; method?: string } = {}) => supa<Said | null>(`/auth/v1/${path}`, { body, busy: true, ...o });
   try {
     if (!(await open()).email) return no("off", 503);
+    // Said before anything is sent, so nobody waits for an email that can't come.
+    if ((a.do === "up" || a.do === "reset" || a.do === "new") && easy(a.password, a.do === "new" ? (claims(a.pass).email ?? "") : a.email)) return no("weak");
     if (a.do === "link") return (await byTicket(r, a.ticket)) ?? no("link");
     if (a.do === "new") { // from the link in the password email
       const p = await ask("user", { password: a.password }, { method: "PUT", token: a.pass });
@@ -175,8 +208,8 @@ export async function byEmail(r: Request, a: z.infer<typeof EmailAsk>) {
       if (p.status >= 300 && p.body?.error_code !== "same_password") return why(p);
       await ask("logout?scope=others", undefined, { method: "POST", token: tokens.access_token }).catch(() => {}); // whoever had the old password is out
     }
-    const to = place(a.next ?? null);
-    return withCookies(json({ to: me.completed_at ? to : `/welcome?next=${encodeURIComponent(to)}` }), keep(r, tokens, a.stay));
+    const { to, set } = landed(r, me, tokens, a.stay, a.next);
+    return withCookies(json({ to }), set);
   } catch (e) { if (e instanceof Down) { console.error("[auth]", e.message); return no("down", 503); } throw e; }
 }
 /* ---------- keeping an account safe ---------- */
@@ -187,12 +220,13 @@ export const SafetyAsk = z.discriminatedUnion("do", [
 /** Runs inside `signedIn`. A new password needs the current one, so an unlocked phone is not enough to take an account. */
 export async function safety(r: Request, s: Session, a: z.infer<typeof SafetyAsk>) {
   const ask = (path: string, body: unknown, o: { token?: string; method?: string } = {}) => supa<Said | null>(`/auth/v1/${path}`, { body, busy: true, ...o });
+  if (a.do === "password" && easy(a.password, s.me.email)) return no("weak");
   if (a.do === "others") { const x = await ask("logout?scope=others", undefined, { method: "POST", token: s.token }); return x.status < 300 ? json({ ok: true }) : no("failed"); }
   const t = await ask("token?grant_type=password", { email: s.me.email, password: a.current });
   if (t.status === 429) return no("slow", 429);
   if (!t.body?.access_token || !t.body.refresh_token) return no("wrong");
   const fresh = t.body as Tokens;
-  s.set = keep(r, fresh, !readCookie(r, "brief")); // the check made a new session. It takes over from the old one
+  s.set = renew(r, s.me, fresh); // the check made a new session. It takes over from the old one
   const p = await ask("user", { password: a.password, current_password: a.current }, { method: "PUT", token: fresh.access_token });
   if (p.status >= 300) return p.body?.error_code === "same_password" ? no("same") : why(p);
   await ask("logout?scope=others", undefined, { method: "POST", token: fresh.access_token }).catch(() => {});

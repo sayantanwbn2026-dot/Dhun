@@ -1,3 +1,4 @@
+import { ChatButton } from "@/chat/ChatHost";
 import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { CONFIG, SHOP } from "@/config";
@@ -46,7 +47,7 @@ function SiteMenu() {
 }
 
 /** The top right corner of every page: your account, and the menu where there is no room for links. */
-export const Corner = () => <div className="corner">{useContent().site.signin && <SignButton />}<SiteMenu /></div>;
+export const Corner = () => <div className="corner"><ChatButton />{useContent().site.signin && <SignButton />}<SiteMenu /></div>;
 
 export function SiteBar({ className = "" }: { className?: string }) {
   return (

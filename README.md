@@ -90,7 +90,7 @@ In live mode a single empty value keeps checkout closed, and the server log list
 1. **Fill in Shop and prices at `/admin`:** a price for each plan (the current ones are drafts), then *These prices are final*; the registered business name; delivery; the refund rule; help; policies.
 2. **Connect a payment company** that has approved this business, in two files: `src/server/pay/live.server.ts` and `src/shop/pay/live.ts`. Add its domains to `CSP_PAYMENT` in `server.mjs`. Then set `LIVE_READY = true`.
 3. **Set the environment values** in `.env.example` on the server. Never commit them.
-4. Set `provider: "live"` and `mode: "live"` in `src/config.ts`, build, and open `/api/health`. `payments` should say `up`.
+4. Set `provider: "live"` and `mode: "live"` in `src/config.ts`, build, and ask `/api/health` with `Authorization: Bearer` and your `JOBS_KEY`. `payments` should say `up`. Without the key it says only whether the site works.
 5. Buy one plan yourself, deliver it from the desk, and refund it.
 
 ## Accounts: turn on sign-in
@@ -102,10 +102,7 @@ The tables are already in the Supabase project `dhun` (`supabase/migrations`). T
    Authorised redirect URI: `https://tqjkqhgzcxggsxnumlox.supabase.co/auth/v1/callback`. Publish the consent screen, or only listed test users can sign in.
 2. **Supabase, Authentication, Sign In / Providers, Google.** Switch it on and paste the client ID and secret there. They never go in this code.
 3. **Supabase, Authentication, URL Configuration.** Site URL: your site. Redirect URLs: `https://your-domain/**` and `http://localhost:5174/**`. The links in the emails and Google both come back through these.
-4. **Make yourself the owner.** In the Supabase SQL editor, with your own Gmail in small letters:
-   `insert into private.owners (email) values ('you@gmail.com');`
-   Then sign in on the site and open `/desk`. You get orders and customers; nobody else does.
-
+4. **Make the main account.** In Supabase, Authentication, Users, *Add user*, with *Auto Confirm User* ticked. The first account made this way that signs in at `/admin` runs the shop, and stays the only one. It is never a customer: it can't be blocked, deleted from the website or written to in the chat. Orders, customers, chats and the editor are all under `/admin`. To move it to another address, empty `private.editors` in the SQL editor and sign in at `/admin` with the new account.
 5. **Email and password.** Supabase only sends emails to your own team until you connect an email service. Under Authentication, Emails, SMTP Settings, add one (Resend, Brevo, Postmark or similar).
    The standard emails work as they are: the link in *Confirm signup* signs people in, and the one in *Reset password* lets them choose a new one. In another browser than the one that asked, they confirm or save and then sign in with the password, so nobody can be led into someone else's account.
    If you would rather send a code, put `<p>Your code: <strong>{{ .Token }}</strong></p>` in both templates. People type it under *My email has a code*. (Newer projects on the free plan can only change templates after an email service is connected.)
@@ -113,8 +110,15 @@ The tables are already in the Supabase project `dhun` (`supabase/migrations`). T
 
 Until steps 1 to 3 are done, the Google button says it isn't open yet. Until step 5 is done, new accounts by email can't be made. Buying works either way.
 
-How it is kept safe: tokens stay in cookies that scripts can't read, the database itself decides who sees which row, the owner list can't be reached from the website, the owner's powers need the owner's Google sign-in, and the server holds no secret Supabase key.
+How it is kept safe: tokens stay in cookies that scripts can't read, the database itself decides who sees which row, who runs the shop can't be changed from the website, the main account's cookies are sent from this site's own pages only and end after two weeks, and the server holds no secret Supabase key.
 `/privacy` says what is kept and why. Have it checked against the law where you sell.
+
+## The chat, the customers and the orders
+
+- **The chat** opens from the top bar of every shop page, and is on `/help`. Everything lands under Chats at `/admin`. It lives in Supabase (`private.chats`). Someone signed in has their account's chat. A guest has the one whose secret is in a cookie no script can read, and takes it along when they sign in. The database keeps only a fingerprint of that secret. It can be switched off under Menu and footer.
+- **Customers** are everyone with an account: search, labels, private notes, their orders and chat, block, sign out everywhere, delete, and a download of one person or of the list.
+- **Helpers** listed in `DESK_STAFF` get in at `/desk` with a link by email. They see orders and nothing else.
+- The rules are functions in `supabase/migrations/20261229090000_main_account_and_chat.sql`. Every one that shows more than a visitor's own things asks first whether the main account is calling.
 
 ## Build and serve
 

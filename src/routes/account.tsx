@@ -17,11 +17,11 @@ export const Route = createFileRoute("/account")({
 function Account() {
   const { status, me } = useMe(false), navigate = useNavigate();
   useEffect(() => { void loadMe(true); }, []);
-  useEffect(() => { if (status === "out") void navigate({ to: "/sign-in", replace: true }); if (status === "in" && me && !me.complete) void navigate({ to: "/welcome", replace: true }); }, [status, me, navigate]);
+  useEffect(() => { if (status === "out") void navigate({ to: "/sign-in", replace: true }); if (status === "in" && me?.owner) location.replace("/admin"); else if (status === "in" && me && !me.complete) void navigate({ to: "/welcome", replace: true }); }, [status, me, navigate]);
   return (
     <div className="me">
       <SiteBar className="me-bar" />
-      {me?.complete ? <Inside me={me} /> : (
+      {me?.complete && !me.owner ? <Inside me={me} /> : (
         <main className="me-main me-wait ac">
           {status === "down" ? <><h1 className="title">{w("We couldn't load your account")}</h1><p className="quiet">{w("Nothing is lost. It may be your connection or ours.")}</p><button type="button" className="btn" onClick={() => void loadMe(true)}>{w("Try again")}</button></>
             : <><h1 className="sr-only">{w("Your account")}</h1><p className="quiet" role="status">{w("One moment.")}</p></>}

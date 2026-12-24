@@ -26,6 +26,7 @@ html:has(.menu[open]) { overflow: hidden; }
 .menu .menu-foot .btn { justify-content: space-between; padding: 0 var(--s4); background: var(--paper); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .menu[open] { animation: none; } }
 
+@media (min-width: 1024px) and (max-width: 1199px) { .bar-links { gap: var(--s6); } .bar .who-name { display: none; } }
 @media (max-width: 1023px), (orientation: portrait) and (max-width: 1366px) {
   .menu-btn { display: block; } .bar-links { display: none; }
   .bar { grid-template-columns: 1fr auto; height: 4.75rem; }

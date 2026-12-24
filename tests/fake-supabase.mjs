@@ -8,7 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 export const AUTH = `
 create role anon; create role authenticated;
 create schema auth; grant usage on schema auth to anon, authenticated;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_app_meta_data jsonb, email_confirmed_at timestamptz, password text, encrypted_password text generated always as (password) stored, confirmation_sent_at timestamptz, email_change_sent_at timestamptz, created_at timestamptz not null default now(), is_anonymous boolean not null default false, is_sso_user boolean not null default false);
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_app_meta_data jsonb, email_confirmed_at timestamptz, password text, encrypted_password text generated always as (password) stored, confirmation_sent_at timestamptz, email_change_sent_at timestamptz, last_sign_in_at timestamptz, created_at timestamptz not null default now(), is_anonymous boolean not null default false, is_sso_user boolean not null default false);
 create table auth.identities (user_id uuid references auth.users on delete cascade, provider text, identity_data jsonb);
 create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users on delete cascade);
 create schema storage; grant usage on schema storage to anon, authenticated;
@@ -21,11 +21,10 @@ alter default privileges in schema public grant all on sequences to anon, authen
 alter default privileges in schema public grant execute on functions to anon, authenticated;`;
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
-export async function fake({ port = 0, owner = "owner@example.com", life = 3600 } = {}) {
+export async function fake({ port = 0, owner = null, life = 3600 } = {}) {
   const db = new PGlite(), dir = new URL("../supabase/migrations/", import.meta.url);
   await db.exec(AUTH);
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
-  await db.query("insert into private.owners values ($1)", [owner]);
   /** `next` is who Google says is signing in. */
   const state = { on: true, email: true, autoconfirm: false, mail: true, inbox: new Map(), links: new Map(), files: new Map(), down: false, life, next: { email: "asha@example.com", name: "Asha Rao" }, calls: [] }, codes = new Map(), refresh = new Map(), tokens = new Map();
   let line = Promise.resolve();
@@ -35,7 +34,7 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
   }));
   const session = async (user, sid = randomUUID()) => {
     const access_token = `${b64({ alg: "none" })}.${b64({ sub: user.id, email: user.email, exp: Math.floor(Date.now() / 1000) + state.life, user_metadata: { full_name: user.name }, app_metadata: { providers: [user.raw_app_meta_data?.provider] } })}.${randomBytes(8).toString("hex")}`, refresh_token = randomBytes(12).toString("hex");
-    await db.query("insert into auth.sessions values ($1, $2) on conflict do nothing", [sid, user.id]);
+    await db.query("insert into auth.sessions values ($1, $2) on conflict do nothing", [sid, user.id]); await db.query("update auth.users set last_sign_in_at = now() where id = $1", [user.id]);
     tokens.set(access_token, { user, sid, until: Date.now() + state.life * 1000 }); refresh.set(refresh_token, { user, sid });
     return { access_token, refresh_token };
   };
@@ -45,6 +44,7 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
     const bytes = Buffer.concat(parts), body = bytes.length && /json/.test(req.headers["content-type"] ?? "") ? JSON.parse(bytes.toString()) : {}, send = (s, b) => { res.writeHead(s, { "content-type": "application/json" }).end(b === undefined ? "" : JSON.stringify(b)); };
     state.calls.push(`${req.method} ${url.pathname}`);
     try {
+      if (url.pathname === "/test/add") { await add(body.email, body.password); return send(200, {}); } // only here: fills a copy to look at by hand
       if (url.pathname === "/auth/v1/settings") return send(200, { external: { google: state.on, email: state.email }, mailer_autoconfirm: state.autoconfirm });
       const mail = (kind) => { const code = String(Math.floor(1e5 + Math.random() * 9e5)); state.inbox.set(`${kind}:${body.email.toLowerCase()}`, code); state.links.set(`${kind}:${body.email.toLowerCase()}`, `/auth/v1/verify?token=${code}&type=${kind}&email=${encodeURIComponent(body.email)}&redirect_to=${encodeURIComponent(p.get("redirect_to") ?? "")}`); };
       const person = async () => (await db.query("select * from auth.users where email = $1", [String(body.email).toLowerCase()])).rows[0];
@@ -109,8 +109,8 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
       if (url.pathname === "/storage/v1/object/site" && req.method === "DELETE") { for (const n of body.prefixes) { if ((await as(id, "delete from storage.objects where bucket_id = 'site' and name = $1 returning name", [n])).length) state.files.delete(n); } return send(200, []); }
       if (url.pathname.startsWith("/storage/v1/object/site/")) { const n = decodeURIComponent(url.pathname.slice(24)), type = req.headers["content-type"]; await as(id, "insert into storage.objects (bucket_id, name, metadata) values ('site', $1, $2)", [n, { size: bytes.length, mimetype: type }]); state.files.set(n, { type, bytes }); return send(200, { Key: n }); }
       if (url.pathname === "/rest/v1/rpc/me") return send(200, (await as(id, "select public.me() as m"))[0].m);
-      if (url.pathname === "/rest/v1/rpc/people") return send(200, await as(id, "select * from public.people($1)", [body.find]));
-      if (url.pathname === "/rest/v1/rpc/set_blocked") return send(200, (await as(id, "select public.set_blocked($1, $2) as ok", [body.person, body.on_]))[0].ok);
+      const fn = /^\/rest\/v1\/rpc\/((?:chat|customer)\w*|set_blocked)$/.exec(url.pathname)?.[1];
+      if (fn) { const k = Object.keys(body); return send(200, (await as(id, `select public.${fn}(${k.map((x, i) => `"${x}" => $${i + 1}`)}) as x`, k.map((x) => body[x])))[0].x); }
       if (url.pathname === "/rest/v1/rpc/delete_me") { await as(id, "select public.delete_me()"); return send(204); }
       if (url.pathname === "/rest/v1/profiles") { const k = Object.keys(body); return send(200, await as(id, `update public.profiles set ${k.map((x, i) => `"${x}" = $${i + 2}`)} where id = $1 returning *`, [eq("id"), ...k.map((x) => body[x])])); }
       if (url.pathname === "/rest/v1/beats") {
@@ -123,7 +123,9 @@ export async function fake({ port = 0, owner = "owner@example.com", life = 3600 
   });
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   /** What Supabase's own dashboard does under Users, Add user, with "Auto confirm" ticked. */
-  const add = (email, password) => db.query("insert into auth.users (email, password, raw_app_meta_data, email_confirmed_at) values ($1, $2, $3, now())", [email, password, { provider: "email" }]);
+  const add = async (email, password) => { const { rows: [u] } = await db.query("insert into auth.users (email, password, raw_app_meta_data, email_confirmed_at) values ($1, $2, $3, now()) returning id", [email, password, { provider: "email" }]); await db.query("insert into auth.identities values ($1, 'email', $2)", [u.id, { email }]); };
+  // The main account of a shop that is already running.
+  if (owner) { await add(owner, "main-pass-42x"); await db.query("insert into private.editors (user_id) select id from auth.users where email = $1", [owner]); }
   return { add, url: `http://127.0.0.1:${server.address().port}`, state, db, close: async () => { server.closeAllConnections(); server.close(); if (!db.closed) await db.close(); } };
 }
 // `node tests/fake-supabase.mjs 54329` keeps one running to click through by hand.

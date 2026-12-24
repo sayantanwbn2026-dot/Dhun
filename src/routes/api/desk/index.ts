@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SHOP } from "@/config";
-import { json, read, safely, z } from "@/server/http.server";
+import { APART } from "@/server/env.server";
+import { json, read, safely, wanted, z } from "@/server/http.server";
 import { nudge } from "@/server/jobs.server";
 import { five } from "@/server/measure.server";
 import { deskAct, deskList } from "@/server/orders.server";
@@ -13,7 +14,7 @@ export const Route = createFileRoute("/api/desk/")({
     GET: ({ request }) => safely("desk", async () => {
       const staff = await staffOf(request);
       if (!staff) return json({ error: "login" }, 401);
-      return withCookies(json({ who: staff.who, owner: staff.owner, method: SHOP.delivery.method, orders: await deskList(new URL(request.url).searchParams.get("find") ?? ""), five: await five() }), staff.set);
+      return withCookies(json({ who: staff.who, owner: staff.owner, practice: APART, method: SHOP.delivery.method, orders: await deskList(wanted(request)), five: await five() }), staff.set);
     }),
     POST: ({ request }) => safely("desk", async () => {
       const staff = await staffOf(request);

@@ -41,7 +41,7 @@ test("the owner's editor", { skip: built ? false : "run npm run build first" }, 
     const buyer = browser(), r = await buyer.login("buyer@example.com"); assert.deepEqual([r.status, r.body.error, buyer.set.length], [403, "website", 0]);
     assert.equal((await browser().go("/api/admin/login", { email: "editor@example.com", password: PASSWORD }, { origin: "https://evil.example" })).status, 403);
     assert.equal((await me.login("editor@example.com")).status, 200);
-    assert.equal(me.set.length, 2); for (const c of me.set) assert.match(c, /HttpOnly/i), assert.match(c, /SameSite=Strict/i);
+    assert.deepEqual(me.set.map((c) => c.split("=")[0]), ["dhun_cms_at", "dhun_cms_rt", "dhun_in"]); assert.match(me.set[2], /^dhun_in=1;/); for (const c of me.set.slice(0, 2)) assert.match(c, /HttpOnly/i), assert.match(c, /SameSite=Strict/i);
     assert.deepEqual((await browser().login("second@example.com")).body, { error: "taken" });
   });
 
@@ -93,7 +93,7 @@ test("the owner's editor", { skip: built ? false : "run npm run build first" }, 
     assert.equal((await add("sun-ab12_1x1.png")).status, 200);
     const r = await fetch(`${BASE}/media/sun-ab12_1x1.png`); assert.deepEqual([r.status, r.headers.get("content-type"), r.headers.get("x-content-type-options")], [200, "image/png", "nosniff"]); assert.ok(Buffer.from(await r.arrayBuffer()).equals(PNG)); assert.match(r.headers.get("cache-control"), /immutable/);
     for (const [name, bytes, why] of [["bad_1x1.png", Buffer.from("<svg onload=alert(1)>"), "kind"], ["bad_1x1.webp", PNG, "kind"], ["../x_1x1.png", PNG, "name"], ["x.svg", PNG, "name"], ["", PNG, "name"]]) assert.equal((await add(name, bytes)).body.error, why, name);
-    assert.ok((await add("big_1x1.png", Buffer.concat([PNG, Buffer.alloc(4_600_000)]))).status >= 400);
+    assert.ok((await add("big_1x1.png", Buffer.concat([PNG, Buffer.alloc(4_600_000)]))).status === 413);
     assert.deepEqual((await say({ do: "pictures" })).body.pictures.map((p) => p.name), ["sun-ab12_1x1.png"]); assert.equal((await say({ do: "drop", names: ["sun-ab12_1x1.png"] })).status, 200); assert.equal((await site("/media/sun-ab12_1x1.png")).status, 404);
   });
 

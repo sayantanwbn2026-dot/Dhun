@@ -11,6 +11,7 @@ import { designCss } from "@/content/design";
 import { sayPlain, useSay } from "@/content/say";
 import { content, useContent } from "@/content/store";
 import { SHOP } from "@/config";
+import { ChatHost } from "@/chat/ChatHost";
 import { CheckoutHost } from "@/shop/Host";
 import { validateShopSearch } from "@/lib/shop";
 import css from "@/styles/app.css?url";
@@ -45,7 +46,7 @@ function Site() {
   const { design } = useContent();
   // An emailed link that Supabase sends to the front page instead still ends up where it is understood.
   useEffect(() => { if (location.pathname === "/" && /[#&](refresh_token|error_code)=/.test(location.hash)) location.replace(`/sign-in${location.hash}`); }, []);
-  return <MotionConfig reducedMotion={design.motion ? "user" : "always"}><Outlet /><CheckoutHost /></MotionConfig>;
+  return <MotionConfig reducedMotion={design.motion ? "user" : "always"}><Outlet /><ChatHost /><CheckoutHost /></MotionConfig>;
 }
 function Lost() {
   const { site } = useContent(), say = useSay();

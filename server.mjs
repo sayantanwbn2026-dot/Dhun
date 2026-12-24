@@ -6,7 +6,6 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, relative, sep } from "node:path";
-import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 
@@ -48,7 +47,8 @@ const guard = (path) => ({
   // The key to an order is in its address, so that address is never passed on.
   "referrer-policy": /^\/(order|desk|checkout|account|welcome|sign-in|api|admin|preview)/.test(path) ? "no-referrer" : "strict-origin-when-cross-origin",
   "permissions-policy": `camera=(), geolocation=(), microphone=(${LISTENS.includes(path) ? "self" : ""}), payment=(self${CSP_PAYMENT.frame ? ` "${CSP_PAYMENT.frame}"` : ""})`,
-  ...(path === "/splitter" ? ALONE : /^\/(assets|split)\//.test(path) ? PART : {}),
+  // Other sites can't get hold of this one's windows or read its answers. A bank's own window may still open from here.
+  ...(path === "/splitter" ? ALONE : /^\/(assets|split)\//.test(path) ? PART : { "cross-origin-opener-policy": "same-origin-allow-popups", ...(/\.\w+$/.test(path) ? {} : { "cross-origin-resource-policy": "same-origin" }) }),
   ...(SECURE ? { "strict-transport-security": "max-age=31536000; includeSubDomains" } : {}),
 });
 
@@ -70,8 +70,23 @@ if (existsSync(client)) (function walk(dir) {
 /* The checkout page is the same for everyone who picks the same plan, so one rendering serves the next few seconds of visitors. */
 const kept = new Map();
 const accepts = (req) => { if (VERCEL) return null; /* Vercel packs answers itself */ const a = String(req.headers["accept-encoding"] ?? ""); return a.includes("br") ? "br" : a.includes("gzip") ? "gzip" : null; };
+/** The whole body, or nothing when it is more than `most`. It is counted as it comes in: what the visitor says about its size may not be true. */
+async function take(req, most) {
+  if (Number(req.headers["content-length"] ?? 0) > most) return null;
+  const parts = []; let n = 0;
+  for await (const c of req.iterator({ destroyOnReturn: false })) { if ((n += c.length) > most) return null; parts.push(c); }
+  return Buffer.concat(parts);
+}
+/** Reads a refused body to its end and throws it away, so the answer arrives. Someone who keeps sending is cut off. */
+function runOut(req) {
+  let n = 0; const stop = setTimeout(() => req.destroy(), 10_000).unref();
+  req.on("data", (c) => { if ((n += c.length) > 20_000_000) req.destroy(); }).on("close", () => clearTimeout(stop)).on("error", () => {}).resume();
+}
 export default async function handle(req, res) {
-  const url = new URL(req.url, "http://x"), path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, "") : "/", how = accepts(req), heads = guard(path);
+  let url, host;
+  // An address or a host name that isn't one must not get any further, let alone stop the server.
+  try { url = new URL(req.url, "http://x"); host = new URL(`http://${req.headers.host ?? "localhost"}`).host; } catch { res.writeHead(400, { ...guard("/api"), "content-type": "text/plain", connection: "close" }).end("Bad request"); return; }
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, "") : "/", how = accepts(req), heads = guard(path);
   try {
     const f = (req.method === "GET" || req.method === "HEAD") && files.get(path);
     if (f) {
@@ -89,9 +104,9 @@ export default async function handle(req, res) {
     const h = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && !k.startsWith(":")) h.set(k, Array.isArray(v) ? v.join(", ") : v);
     h.set("x-client-ip", (IP_HEADER && h.get(IP_HEADER)) || req.socket.remoteAddress || "local");
-    const sends = req.method !== "GET" && req.method !== "HEAD";
-    if (Number(h.get("content-length") ?? 0) > (path === "/api/admin/media" ? 4_500_000 : 1_000_000)) { res.writeHead(413, heads).end(); return; }
-    const answer = await app.fetch(new Request(new URL(req.url, `${SECURE ? "https" : "http"}://${req.headers.host ?? "localhost"}`), { method: req.method, headers: h, ...(sends ? { body: Readable.toWeb(req), duplex: "half" } : {}) }));
+    const sends = req.method !== "GET" && req.method !== "HEAD", sent = sends ? await take(req, path === "/api/admin/media" ? 4_500_000 : 1_000_000) : null;
+    if (sends && !sent) { res.writeHead(413, { ...heads, connection: "close" }).end(); runOut(req); return; }
+    const answer = await app.fetch(new Request(new URL(url.pathname + url.search, `${SECURE ? "https" : "http"}://${host}`), { method: req.method, headers: h, ...(sent?.length ? { body: sent } : {}) }));
     answer.headers.forEach((v, k) => { if (k !== "set-cookie") heads[k] = v; });
     const cookies = answer.headers.getSetCookie(); if (cookies.length) heads["set-cookie"] = cookies;
     let body = Buffer.from(await answer.arrayBuffer());

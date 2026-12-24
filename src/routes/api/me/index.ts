@@ -7,7 +7,7 @@ import { ordersOf, under } from "@/server/orders.server";
 import { none, take } from "@/server/practice.server";
 
 /** What the page may know. Order links are only made for the person they belong to. */
-const show = ({ me, suggested, ways }: Pick<Session, "me" | "suggested" | "ways">) => ({ email: me.email, name: me.name, country: me.country, city: me.city, phone: me.phone, complete: !!me.completed_at, owner: me.owner, since: me.created_at, suggested, ways });
+const show = ({ me, suggested, ways }: Pick<Session, "me" | "suggested" | "ways">) => ({ email: me.email, name: me.name, country: me.country, city: me.city, phone: me.phone, complete: !!me.completed_at || me.owner, owner: me.owner, since: me.created_at, suggested, ways });
 export type MeView = ReturnType<typeof show>;
 
 const words = (min: number) => z.string().max(200).transform((s) => s.replace(/\p{C}/gu, "").replace(/\s+/g, " ").trim()).pipe(z.string().min(min).max(80));

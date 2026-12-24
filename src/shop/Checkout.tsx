@@ -1,3 +1,4 @@
+import { Ask } from "@/chat/Ask";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { CONFIG, SHOP, type PlanId } from "@/config";
@@ -173,7 +174,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
   const facts: [string, ReactNode][] = [
     [w("Delivery"), SHOP.delivery.promise && w("{delivery}, by email.", { delivery: SHOP.delivery.promise })],
     [w("Refunds"), (SHOP.refundLine || SHOP.links.refunds) && <>{SHOP.refundLine} {SHOP.links.refunds && <a className="link" href={SHOP.links.refunds} target="_blank" rel="noopener">{w("How refunds work")}</a>}</>],
-    [w("Help"), !SHOP.support.channel ? <a className="link" href="/help" target="_blank" rel="noopener">{w("Write to us")}</a> : <>{SHOP.support.href ? <a className="link" href={SHOP.support.href} target="_blank" rel="noopener">{SHOP.support.channel}</a> : SHOP.support.channel}{SHOP.support.replyTime && `, ${SHOP.support.replyTime}`}.</>],
+    [w("Help"), !SHOP.support.channel ? <Ask>{w("Write to us")}</Ask> : <>{SHOP.support.href ? <a className="link" href={SHOP.support.href} target="_blank" rel="noopener">{SHOP.support.channel}</a> : SHOP.support.channel}{SHOP.support.replyTime && `, ${SHOP.support.replyTime}`}.</>],
     [w("Terms"), SHOP.links.terms && <a className="link" href={SHOP.links.terms} target="_blank" rel="noopener">{w("Read the terms")}</a>],
     [w("Who you're buying from"), w("{name}, an independent reseller. Not affiliated with Spotify.", { name: SHOP.legalName ?? SHOP.brand })],
   ];

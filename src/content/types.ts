@@ -9,7 +9,7 @@ export type LinkRow = { label: string; to: To; where?: "all" | "menu" };
 export type SiteDoc = {
   logo: string; icon: string; share: string;
   links: LinkRow[];
-  signin: boolean;
+  signin: boolean; chat: boolean;
   foot: { line: string; button: string; one: LinkRow[]; two: LinkRow[]; account: boolean; sounds: boolean; word: boolean; legal: string };
   lost: { title: string; link: string };
 };

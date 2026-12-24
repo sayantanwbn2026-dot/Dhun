@@ -27,6 +27,8 @@ function secret() {
 
 export const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 export const sign = (what: string, text: string) => createHmac("sha256", secret()).update(`${what}:${text}`).digest("base64url");
+/** For the log: what went wrong, without anyone's address in it. */
+export const plainly = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/[^\s@"'<>]+@[^\s@"'<>]+/g, "(email)").slice(0, 300);
 export const random = (bytes = 16) => randomBytes(bytes).toString("base64url");
 export function same(a: string, b: string) {
   const x = Buffer.from(a), y = Buffer.from(b);

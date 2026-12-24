@@ -179,11 +179,8 @@ export const KINDS: Record<string, Kind> = {
     make: shopStart("orders", "lookup"),
   },
   contact: {
-    name: "Write to us", tip: "A form for messages. You read and answer them at /desk.", group: "From the shop",
-    fields: {
-      title, text: { ...intro, t: "area" }, about: { t: "line", label: "Question above the choices" }, topics: rows("Choices", "choice", 8, { text: { t: "line", label: "Words", max: 60 } }, "text"),
-      email: { t: "line", label: "Label: email" }, order: { t: "line", label: "Label: order number", tip: "Leave empty to hide it." }, message: { t: "line", label: "Label: message" }, button: { t: "line", label: "Button", max: 60 }, done: { t: "area", label: "What it says after", fill: ["email"] },
-    },
+    name: "The chat", tip: "The same chat as the button on every page, open from the start. You answer it under Chats.", group: "From the shop",
+    fields: { title, text: { ...intro, t: "area" } },
     make: shopStart("help", "contact"),
   },
   studio: { name: "The music maker", tip: "Side B itself. It fills the page.", group: "From the shop", fields: {}, make: () => ({}), whole: true, built: true },
@@ -226,7 +223,7 @@ export const SITE_FIELDS: Fields = {
   logo: { t: "picture", label: "Logo", tip: "Shown instead of the name. A light logo on a clear background works best. Leave empty to show the name." },
   icon: { t: "picture", label: "Icon in browser tabs", tip: "A small square." },
   share: { t: "picture", label: "Picture when links are shared", tip: "Used by every page that has none of its own. 1200 by 630 fits everywhere." },
-  links: LINKS("Menu", true), signin: { t: "switch", label: "Show the sign in button" },
+  links: LINKS("Menu", true), signin: { t: "switch", label: "Show the sign in button" }, chat: { t: "switch", label: "Show the chat button", tip: "Bottom right on every shop page. What people write arrives under Chats." },
   foot: { t: "group", label: "Footer", of: { line: { t: "line", label: "Sentence" }, button: { t: "line", label: "Button", max: 60, tip: "Leave empty to hide it." }, one: LINKS("First list of links"), two: LINKS("Second list of links"), account: { t: "switch", label: "Link to the visitor's account" }, sounds: { t: "switch", label: "Switch for button sounds" }, word: { t: "switch", label: "The shop's name, very large" }, legal: { t: "area", label: "Legal line", tip: "Says you are independent of Spotify. Keep it." } } },
   lost: { t: "group", label: "When a page doesn't exist", of: { title: { t: "line", label: "Heading" }, link: { t: "line", label: "Link words" } } },
 };

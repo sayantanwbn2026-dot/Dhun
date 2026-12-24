@@ -1,4 +1,5 @@
 import { q, type Q, type Row } from "./db.server";
+import { plainly } from "./env.server";
 import { compose, deliver } from "./mail.server";
 
 const WAITS = [1, 5, 30, 120];
@@ -19,8 +20,8 @@ export async function drain() {
       await q("update outbox set sent_at = now(), error = null where id = $1", [m.id]);
     } catch (e) {
       const wait = WAITS[m.attempts - 1];
-      await q(`update outbox set error = $2, next_try_at = ${wait ? "now() + $3 * interval '1 minute'" : "null"} where id = $1`, wait ? [m.id, (e as Error).message, wait] : [m.id, (e as Error).message]);
-      console.error(`[outbox] ${m.kind} failed, try ${m.attempts}:`, (e as Error).message);
+      await q(`update outbox set error = $2, next_try_at = ${wait ? "now() + $3 * interval '1 minute'" : "null"} where id = $1`, wait ? [m.id, plainly(e), wait] : [m.id, plainly(e)]);
+      console.error(`[outbox] ${m.kind} failed, try ${m.attempts}:`, plainly(e));
     }
   }));
   return rows.length;

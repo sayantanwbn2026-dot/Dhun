@@ -90,10 +90,6 @@
 /* ---------- forms: find an order, write to us ---------- */
 .gb-form-say { display: grid; align-content: start; gap: var(--s6); } .gb-form-say .lead { max-width: 24em; }
 .gb-fields { display: grid; gap: 0.875rem; } .gb-fields .co-field { margin: 0; height: 4.25rem; } .gb-fields .co-area { height: 10rem; } .gb-fields .co-area label { top: 0.9375rem; } .gb-fields .co-area textarea { padding: 2.25rem var(--in-side) 0.75rem; } .gb-fields .btn { min-height: 3.5rem; } .gb-fields .co-err:empty { display: none; } .gb-fields .quiet { padding-top: var(--s2); }
-.gb-topics { min-width: 0; margin: 0 0 var(--s2); padding: 0; border: 0; } .gb-topics legend { padding: 0 0 var(--s3); color: var(--muted); } .gb-topics > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 539px) { .gb-topics > div { grid-template-columns: repeat(3, auto); } } /* a long topic takes the room it needs, so it stays on one line */
-.gb-topics label { position: relative; display: grid; place-items: center; min-height: 3rem; margin: 0 0 -1px -1px; padding: var(--s2) var(--s3); border: 1px solid var(--rule); text-align: center; line-height: 1.2; cursor: pointer; } .gb-topics label:first-child { margin-left: 0; }
-.gb-topics input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .gb-topics label:hover { color: var(--signal); } .gb-topics label:has(:checked) { z-index: 1; border-color: var(--signal); background: var(--signal); color: var(--ink); } .gb-topics label:has(:focus-visible) { z-index: 2; outline: 2px solid var(--signal); outline-offset: 3px; }
 .gb-sent { display: grid; justify-items: start; gap: var(--s4); max-width: 36rem; } .gb-sent .btn { padding-inline: var(--s6); }
 /* Under the menu a page starts sooner than one section starts after another. */
 .bar + main > .bk[data-top]:not([data-above]) > :not(.gb-cover, .is-full, .steps) { padding-top: var(--open); }

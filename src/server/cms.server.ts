@@ -1,7 +1,7 @@
 import { FIXED } from "@/content/defaults";
 import { SLUG, TAKEN, cleanDoc, startOf } from "@/content/schema";
 import { goodPicture, smallOf } from "@/content/Pic";
-import { claims, readCookie, refresh, withCookies, write, type Tokens } from "./auth.server";
+import { claims, forget, keepMain, pass, readCookie, withCookies, type Tokens } from "./auth.server";
 import { fresh, stale } from "./content.server";
 import { TEST, env } from "./env.server";
 import { ipOf, json, z } from "./http.server";
@@ -9,27 +9,22 @@ import { under } from "./orders.server";
 import { Down, base, key, supa } from "./supa.server";
 
 /*
-  The owner's side of the content. Signing in here is separate from being a
-  customer: its own cookies, sent only from this site's own pages. The database
-  decides who the editor is and refuses everyone else (supabase/migrations),
+  The main account's side of the site: its content here, its customers and chats in shop.server.ts.
+  Signing in is separate from being a customer: its own cookies, sent only from this site's own pages.
+  The database decides who the main account is and refuses everyone else (supabase/migrations),
   so nothing here is the only lock.
 */
-const HOURS = 60 * 60 * 24 * 14;
-const keep = (r: Request, t: Tokens) => [write(r, "cms_at", t.access_token, 3600, "Strict"), write(r, "cms_rt", t.refresh_token, HOURS, "Strict")];
-export const forgetEditor = (r: Request) => [write(r, "cms_at", "", 0, "Strict"), write(r, "cms_rt", "", 0, "Strict")];
-type Editor = { token: string; set: string[] };
+export type Editor = { token: string; set: string[] };
 async function editor(r: Request): Promise<Editor | null> {
-  const at = readCookie(r, "cms_at"), rt = readCookie(r, "cms_rt");
-  if (at && (claims(at).exp ?? 0) * 1000 > Date.now() + 20_000) return { token: at, set: [] };
-  const t = rt ? await refresh(rt) : null;
-  return t ? { token: t.access_token, set: keep(r, t) } : null;
+  const p = await pass(r);
+  return p.main && p.token ? { token: p.token, set: p.set } : null;
 }
 const no = (error: string, status = 400) => json({ error }, status);
 /** Runs `work` for whoever holds an editor's session. The database checks again that they are the editor. */
 export async function editing(r: Request, work: (e: Editor) => Promise<Response>) {
   try {
     const e = await editor(r);
-    if (!e) return withCookies(no("login", 401), readCookie(r, "cms_rt") ? forgetEditor(r) : []);
+    if (!e) return withCookies(no("login", 401), readCookie(r, "cms_rt") ? forget(r) : []);
     return withCookies(await work(e), e.set);
   } catch (e) { if (e instanceof Down) { console.error("[cms]", e.message); return no("down", 503); } throw e; }
 }
@@ -37,12 +32,12 @@ export async function editing(r: Request, work: (e: Editor) => Promise<Response>
 export const LoginAsk = z.object({ email: z.string().trim().min(3).max(254), password: z.string().min(1).max(200) });
 export async function login(r: Request, a: z.infer<typeof LoginAsk>) {
   try {
-    if (!(TEST && env("RATE_LIMIT") === "off") && !(await under(`cms:${ipOf(r)}`, 10, 15))) return no("slow", 429);
+    if (!(TEST && env("RATE_LIMIT") === "off") && !((await under(`cms:${ipOf(r)}`, 10, 15)) && (await under(`cms-who:${a.email.toLowerCase()}`, 20, 15)))) return no("slow", 429);
     const t = await supa<(Partial<Tokens> & { error_code?: string }) | null>("/auth/v1/token?grant_type=password", { body: a, busy: true });
     if (t.status === 429) return no("slow", 429);
     if (!t.body?.access_token || !t.body.refresh_token) return no(t.body?.error_code === "email_not_confirmed" ? "unconfirmed" : "wrong", 401);
     const tokens = t.body as Tokens, { body: is } = await supa<string>("/rest/v1/rpc/cms_enter", { token: tokens.access_token, body: {} });
-    if (is === "in") return withCookies(json({ ok: true }), keep(r, tokens));
+    if (is === "in") return withCookies(json({ ok: true }), keepMain(r, tokens));
     await supa("/auth/v1/logout?scope=local", { token: tokens.access_token, method: "POST" }).catch(() => {});
     return no(is === "taken" ? "taken" : is === "website" ? "website" : "failed", 403);
   } catch (e) { if (e instanceof Down) { console.error("[cms]", e.message); return no("down", 503); } throw e; }
@@ -78,9 +73,10 @@ export const EditAsk = z.discriminatedUnion("do", [
 ]);
 type Said = { message?: string; code?: string } | null;
 /** The database's refusals, in the few words the page knows. */
-function why(r: { status: number; body: unknown }) {
+export function why(r: { status: number; body: unknown }) {
   const m = (r.body as Said)?.message ?? "";
-  if (r.status === 401 || /not_editor|row-level security|permission denied|JWT/i.test(m)) return no("login", 401);
+  if (r.status === 401 || /not_editor|not_owner|row-level security|permission denied|JWT/i.test(m)) return no("login", 401);
+  if (/not_yourself/.test(m)) return no("main", 403);
   if (/cms_newer/.test(m)) return no("newer", 409);
   if (/cms_fixed/.test(m)) return no("fixed");
   if (/octet_length|check constraint/.test(m)) return no("size", 413);
@@ -157,7 +153,7 @@ export async function edit(r: Request, e: Editor, a: z.infer<typeof EditAsk>): P
     }
     case "out": {
       await supa("/auth/v1/logout?scope=local", { token: e.token, method: "POST" }).catch(() => {});
-      e.set = forgetEditor(r);
+      e.set = forget(r);
       return json({ ok: true });
     }
   }

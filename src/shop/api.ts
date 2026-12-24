@@ -20,7 +20,10 @@ export async function send<T = any>(path: string, body: unknown, ms = 12_000): P
   return { status: r.status, body: (await r.json()) as T };
 }
 export async function getOrder({ id, token }: Ref): Promise<OrderView | null> {
-  const r = await ask(`/api/order/${id}?t=${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(6000) });
+  const r = await ask(`/api/order/${id}`, { headers: { "x-order-key": token }, signal: AbortSignal.timeout(6000) });
   return r.ok ? ((await r.json()) as OrderView) : null;
 }
-export const orderHref = ({ id, token }: Ref) => `/order/${id}?t=${token}`;
+/** The key goes after the #, which browsers never send anywhere, so it can't end up in a log or in another site's statistics. */
+export const orderHref = ({ id, token }: Ref) => `/order/${id}#t=${token}`;
+/** What an order's address carries: its key, and what the link in the email was for. Older emails have it before the #. */
+export const inOrder = (href: string) => { const u = new URL(href, "http://x"), a = new URLSearchParams(u.hash.slice(1)), b = u.searchParams, of = (n: string) => a.get(n) ?? b.get(n) ?? ""; return { token: of("t").slice(0, 100), refund: !!of("refund"), stop: !!of("stop") }; };

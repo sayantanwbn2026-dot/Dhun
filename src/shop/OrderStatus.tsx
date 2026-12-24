@@ -3,6 +3,7 @@ import { SHOP } from "@/config";
 import { getOrder, orderHref, send, type OrderView, type Ref } from "./api";
 import { emailProblem, tidy } from "./email";
 import { planOf } from "./money";
+import { Ask } from "@/chat/Ask";
 import { k, parts, w } from "@/content/say";
 
 const TEST = SHOP.mode === "test";
@@ -12,7 +13,9 @@ const day = (d: Date | string) => new Intl.DateTimeFormat("en-GB", { day: "numer
 const REASONS = [k("It hasn't arrived"), k("It doesn't work"), k("I changed my mind")];
 
 /** Everything after paying. The checkout shows it first, and the order page keeps showing it. */
-export function OrderStatus({ order, fresh = false, onChange, start }: { order: Ref; fresh?: boolean; onChange?: (o: OrderView) => void; start?: OrderView }) {
+export function OrderStatus({ order: given, fresh = false, onChange, start, asked }: { order: Ref; fresh?: boolean; onChange?: (o: OrderView) => void; start?: OrderView; asked?: "refund" | "stop" }) {
+  // Correcting the address changes the key.
+  const [newer, setNewer] = useState<string | null>(null), order = { id: given.id, token: newer ?? given.token };
   const [o, setO] = useState<OrderView | null>(start ?? null), [open, setOpen] = useState<"email" | "refund" | null>(null), [said, setSaid] = useState(""), [copied, setCopied] = useState(false);
   const head = useRef<HTMLHeadingElement>(null);
   const take = useCallback((v: OrderView) => { setO(v); onChange?.(v); }, [onChange]);
@@ -31,12 +34,12 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
     return () => { gone = true; clearTimeout(id); document.removeEventListener("visibilitychange", back); };
   }, [order.id, order.token, take]);
   useEffect(() => { if (fresh) head.current?.focus(); }, [fresh]);
-  useEffect(() => { const q = new URLSearchParams(location.search); if (q.get("refund")) setOpen("refund"); if (q.get("stop")) void post("reminders", { on: false }).then((ok) => ok && setSaid(w("You won't get any more reminders about this order."))); }, []);
+  useEffect(() => { if (asked === "refund") setOpen("refund"); if (asked === "stop") void post("reminders", { on: false }).then((ok) => ok && setSaid(w("You won't get any more reminders about this order."))); }, []);
 
   async function post(act: string, body: object) {
     try {
       const r = await send(`/api/order/${order.id}/${act}`, { token: order.token, ...body });
-      if (r.status === 200) { take(r.body); return true; }
+      if (r.status === 200) { const { token, ...v } = r.body; if (token) { setNewer(token); if (!fresh) history.replaceState(history.state, "", orderHref({ id: given.id, token })); } take(v); return true; }
       setSaid({ proof: w("That doesn't match how this order was paid."), busy: w("That was a lot of tries. Wait an hour."), used: w("This can't be changed any more.") }[r.body.error as string] ?? w("Check the address and try again."));
     } catch { setSaid(w("We couldn't reach the shop. Try again.")); }
     return false;
@@ -44,7 +47,7 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
   const form = (run: (f: FormData) => Promise<unknown>) => (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setSaid(""); void run(new FormData(e.currentTarget)); };
   const asEmail = (f: FormData) => { const v = tidy(String(f.get("email") ?? "")), bad = emailProblem(v); if (bad) setSaid(bad); return bad ? null : v; };
 
-  const st = o?.status ?? "pending", back = st === "refunded", wallet = o?.label && !o.label.startsWith("card");
+  const st = o?.status ?? "pending", back = st === "refunded";
   const title = !o ? w("Order placed") : back ? w("Your money is on its way back") : st === "delivered" ? w("It's ready") : st === "pending" ? (fresh ? w("Order placed") : w("Checking your payment")) : st === "failed" || st === "expired" ? w("This order wasn't paid") : st === "disputed" ? w("Your bank is looking into this payment") : o.needsAccount ? w("We need one thing from you") : w("We're getting it ready");
   // The provider has confirmed by the time a fresh order shows, so Paid is on even while our own record catches up.
   const paid = !!o?.paidAt || fresh, out = st === "delivered", H = fresh ? "h3" : "h2";
@@ -78,12 +81,11 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
       {o?.endsAt && !back && <p className="os-say">{w("Your plan ends on {date}.", { date: day(o.endsAt) })} {!SHOP.renews && w("It won't renew by itself.")}</p>}
 
       {o?.paidAt && !out && !back && st !== "disputed" && !o.needsAccount && !o.held && <p className="os-say os-rest">{w("You have nothing left to do. We'll email you when it's ready.")}</p>}
-      {o?.paidAt && <p className="os-say">{TEST ? parts(w("This was a preview. Nothing was charged, and no email was sent to {email}."), { email: <b>{o.email}</b> }) : parts(w("Receipt sent to {email}. Your bank statement will say {name}."), { email: <b>{o.email}</b>, name: o.statement })} {o.canFixEmail && !back && <button type="button" className="link" aria-expanded={open === "email"} onClick={() => { setSaid(""); setOpen(open === "email" ? null : "email"); }}>{w("Wrong address?")}</button>}</p>}
+      {o?.paidAt && <p className="os-say">{TEST ? parts(w("This was a preview. Nothing was charged, and no email was sent to {email}."), { email: <b>{o.email}</b> }) : parts(w("Receipt sent to {email}. Your bank statement will say {name}."), { email: <b>{o.email}</b>, name: o.statement })} {o.canFixEmail && !back && <button type="button" className="link" aria-expanded={open === "email"} onClick={() => { setSaid(""); setOpen(open === "email" ? null : "email"); }}>{w("Wrong address?")}</button>}{o.wrongEmail && !back && <Ask about={w("My email on order {id} is wrong. It should be: ", { id: order.id })}>{w("Wrong address? Tell us")}</Ask>}</p>}
       {open === "email" && o?.canFixEmail && (
         <form className="os-form" onSubmit={form(async (f) => { const v = asEmail(f); if (v && (await post("email", { email: v, proof: String(f.get("proof") ?? "") }))) setOpen(null); })} noValidate>
           <div className="co-field"><label htmlFor="os-email">{w("Right email address")}</label><input id="os-email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} /></div>
-          {wallet ? <fieldset className="os-pick"><legend>{w("Which wallet did you use?")}</legend>{["Apple Pay", "Google Pay"].map((p) => <label key={p}><input type="radio" name="proof" value={p} />{p}</label>)}</fieldset>
-            : <div className="co-field"><label htmlFor="os-proof">{w("Last four digits of the card")}</label><input id="os-proof" name="proof" inputMode="numeric" maxLength={4} autoComplete="off" /></div>}
+          <div className="co-field"><label htmlFor="os-proof">{w("Last four digits of the card")}</label><input id="os-proof" name="proof" inputMode="numeric" maxLength={4} autoComplete="off" /></div>
           <button className="btn">{w("Change it")}</button>
         </form>
       )}
@@ -93,7 +95,7 @@ export function OrderStatus({ order, fresh = false, onChange, start }: { order: 
         {fresh && <a className="btn" href={orderHref(order)}>{w("Track order")}</a>}
         {!fresh && (st === "failed" || st === "expired") && <a className="btn" href={o ? `/checkout?plan=${o.plan}` : "/checkout"}>{w("Try again")}</a>}
         {!fresh && st === "delivered" && !SHOP.renews && <a className="btn btn-line" href={`/checkout?plan=${o!.plan}#renew=${order.id}.${order.token}`}>{w("Get {plan} more", { plan: planOf(o!.plan).label })}</a>}
-        <a className="link" href={SHOP.support.href ?? "/help"}>{w("Get help")}</a>
+        <Ask about={w("About order {id}: ", { id: order.id })}>{w("Get help")}</Ask>
         {!fresh && o?.paidAt && !back && (!o.refund || o.refund === "declined") && <button type="button" className="link" aria-expanded={open === "refund"} onClick={() => setOpen(open === "refund" ? null : "refund")}>{w("Request a refund")}</button>}
       </div>
       {o?.refund === "requested" && <p className="os-say">{w(SHOP.support.replyTime ? "We have your refund request. A person will reply {time}." : "We have your refund request. A person will reply.", { time: SHOP.support.replyTime ?? "" })}</p>}

@@ -19,6 +19,10 @@ export const st = {
   undo: [] as Step[], redo: [] as Step[],
   pictures: null as Picture[] | null,
   toast: "",
+  /** How many chats have something new in them. */
+  fresh: 0,
+  /** What Orders looks for when it is opened from a customer. Kept out of the address. */
+  seek: "",
 };
 let version = 0;
 const subs = new Set<() => void>();
@@ -35,6 +39,15 @@ async function send<T>(url: string, body?: unknown): Promise<T> {
   return out;
 }
 export const ask = <T,>(body: unknown) => send<T>("/api/admin", body);
+/** Customers and chats. What is asked goes in the body, so no name or address ends up in a log. */
+export const shop = <T,>(body: unknown) => send<T>("/api/admin/shop", body);
+/** The orders, which staff see at /desk too. */
+export async function desk<T>(find: string): Promise<T> {
+  let r: Response;
+  try { r = await fetch("/api/desk", { headers: { "x-find": encodeURIComponent(find) } }); } catch { throw new Refused("down"); }
+  if (!r.ok) throw new Refused(r.status === 401 ? "login" : "down");
+  return (await r.json()) as T;
+}
 let toastTimer = 0;
 export const say = (text: string) => { st.toast = text; clearTimeout(toastTimer); toastTimer = window.setTimeout(() => { st.toast = ""; drew(); }, 4500); drew(); };
 export const REASONS: Record<string, string> = {
@@ -54,6 +67,23 @@ export async function open() {
 }
 export async function login(email: string, password: string) { await send("/api/admin/login", { email, password }); await open(); }
 export async function leave() { await flush(); await ask({ do: "out" }).catch(() => {}); st.phase = "out"; st.pictures = null; drew(); }
+
+/* ---------- new messages ---------- */
+let bell = 0;
+export const setFresh = (n: number) => { if (n !== st.fresh) { st.fresh = n; drew(); } };
+/** Looks for new chats while the editor is open, and says so on the screen's corner if that was asked for. */
+export function listen() {
+  const look = async () => {
+    try {
+      const { unread } = await shop<{ unread: number }>({ do: "count" });
+      if (unread > st.fresh && document.hidden && "Notification" in window && Notification.permission === "granted") new Notification("Someone wrote to you", { body: "Open Chats to answer.", tag: "chat" });
+      setFresh(unread);
+    } catch { /* the next look tries again */ }
+    bell = window.setTimeout(() => void look(), document.hidden ? 60_000 : 20_000);
+  };
+  void look();
+  return () => clearTimeout(bell);
+}
 
 /* ---------- changing ---------- */
 export const isChanged = (id: string) => { const d = st.docs[id]; return !!d && (d.at === null && !FIXED.includes(id.slice(5)) && id.startsWith("page:") ? true : !same(st.now[id], d.live)); };

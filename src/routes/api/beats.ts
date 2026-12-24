@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/beats")({
       const input = await read(request, Shape, 34_000);
       if (input instanceof Response) return input;
       return signedIn(request, async (s) => {
-        if (!s.me.completed_at) return json({ error: "welcome" }, 403);
+        if (!s.me.completed_at && !s.me.owner) return json({ error: "welcome" }, 403);
         if (!(await under(`beats:${s.me.id}`, 60, 10))) return json({ error: "busy" }, 429);
         if ("remove" in input) { await supa(`/rest/v1/beats?id=eq.${input.remove}`, { method: "DELETE", token: s.token }); return json({ ok: true }); }
         const r = await supa<Beat[] & { message?: string }>("/rest/v1/beats?select=id,name,recipe,created_at", { token: s.token, body: input, prefer: "return=representation" });

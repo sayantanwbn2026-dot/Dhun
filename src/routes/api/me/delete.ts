@@ -10,6 +10,7 @@ export const Route = createFileRoute("/api/me/delete")({
     const input = await read(request, z.object({ sure: z.literal(true) }));
     if (input instanceof Response) return input;
     return signedIn(request, async (s) => {
+      if (s.me.owner) return json({ error: "main" }, 403); // only in the Supabase dashboard
       const r = await supa("/rest/v1/rpc/delete_me", { token: s.token, body: {} });
       if (r.status >= 300) return json({ error: "server" }, 500);
       if (!APART) await unlink(s.me.id);

@@ -26,7 +26,7 @@ export const SITE_START: SiteDoc = {
     { label: "Find your order", to: "/orders", where: "menu" },
     { label: "Help", to: "/help", where: "menu" },
   ],
-  signin: true,
+  signin: true, chat: true,
   foot: {
     line: "Dhun is Hindi for a tune. Keep yours playing for {monthly} a month.", button: "Get {plan}",
     one: [
@@ -138,11 +138,11 @@ const privacy = page({
     title: "What we keep and why",
     parts: [
       { title: "When you buy", text: "Your email address, the plan, the price and the country your connection comes from. We need these to deliver the plan, answer you and send money back.\n\nIf your plan is switched on by hand, the email of your Spotify account. We never ask for your Spotify password.\n\nYour card number goes straight to the payment company. It never reaches us." },
-      { title: "When you make an account", text: "With Google: your name and email address. We don't get your Google password, contacts or files.\n\nWith an email address: that address and a password. The password is stored scrambled, so nobody here can read it.\n\nYour country, city and phone number, which you type yourself. We use the phone number only when something about an order needs a call or a message.\n\nPieces you choose to save on Side B. Songs you open there, and anything you record there, stay on your device and are never sent to us." },
-      { title: "When you write to us", text: "Your email address, your message and the order number if you give one. We use them to answer you, and delete them a year after we've answered." },
-      { title: "Who can see it", text: "You, and the people who run this shop. Only the shop's owner can see phone numbers.\n\nAccounts are stored with Supabase, in Mumbai, India. Google handles signing in if you choose it. A payment company handles paying.\n\nWe don't sell your details or show adverts." },
-      { title: "Cookies", text: "Cookies that keep you signed in, and nothing else. There are no advertising or tracking cookies.\n\nWe count visits to checkout without cookies or anything that points to you." },
-      { title: "How long, and how to remove it", text: "Your account stays until you delete it. You can do that under Settings on your account page, and it works at once. You can download a copy of everything first.\n\nWe keep records of paid orders after that. Orders that were never paid are removed after 30 days." },
+      { title: "When you make an account", text: "With Google: your name and email address. We don't get your Google password, contacts or files.\n\nWith an email address: that address and a password. The password is stored scrambled, so nobody here can read it.\n\nYour country, city and phone number, which you type yourself. We use the phone number only when something about an order needs a call or a message.\n\nShort notes we make about your orders, so we can help you faster.\n\nPieces you choose to save on Side B. Songs you open there, and anything you record there, stay on your device and are never sent to us." },
+      { title: "When you write to us", text: "What you write in the chat, the page you wrote from, and your email address if you give it. We use them to answer you.\n\nA chat is deleted a year after its last message, or with your account if you delete that sooner. A guest's chat that never got an answer goes after 90 days." },
+      { title: "Who can see it", text: "You, and the person who runs this shop. Someone who helps with orders sees the order and its email addresses, never your phone number or your chat.\n\nAccounts and chats are stored with Supabase, in Mumbai, India. The website runs on Vercel. Google handles signing in if you choose it. A payment company handles paying, and an email company sends our emails.\n\nWe don't sell your details or show adverts." },
+      { title: "Cookies", text: "One kind keeps you signed in. The other keeps your chat yours, so only this browser can open it. There are no advertising or tracking cookies.\n\nWe count visits to checkout without anything that points to you. To stop abuse, we also count tries per connection for up to a day." },
+      { title: "How long, and how to remove it", text: "Your account stays until you delete it. You can do that under Settings on your account page, and it works at once. You can download a copy of everything first.\n\nWe keep records of paid orders after that. Activation codes and Spotify emails are removed from them 30 days after the plan ends. Orders that were never paid are removed after 30 days." },
       { title: "Ask us", text: "{legal} runs this shop. [Write to us](/help) to see, correct or remove what we hold about you." },
     ],
   })],
@@ -281,12 +281,7 @@ const help = page({
         { title: "Read the answers", text: "The things people ask most.", to: "/questions" },
       ].map((c) => ({ picture: "", alt: "", label: "", ...c })),
     }),
-    block("write", "contact", {
-      title: "Write to us", text: "A person reads every message and answers by email.",
-      about: "What is it about?", topics: ["My order", "A refund", "Something else"].map((text) => ({ text })),
-      email: "Your email", order: "Order number, if you have one", message: "Your message", button: "Send",
-      done: "We have your message. The answer goes to {email}.",
-    }, { anchor: "write" }),
+    block("write", "contact", { title: "Write to us", text: "This chat goes straight to the person who runs the shop. The answer comes back here." }, { anchor: "write" }),
   ],
 });
 

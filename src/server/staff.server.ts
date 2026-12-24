@@ -1,6 +1,6 @@
-import { session } from "./auth.server";
+import { readCookie, session, write } from "./auth.server";
 import { q } from "./db.server";
-import { TEST, env, hash, same, sign, siteUrl } from "./env.server";
+import { env, hash, same, sign, siteUrl } from "./env.server";
 import { enqueue } from "./outbox.server";
 
 export const staffList = () => (env("DESK_STAFF") ?? "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
@@ -15,17 +15,17 @@ function unpack(kind: string, t: string | null | undefined) {
 export async function sendLogin(who: string) {
   if (staffList().includes(who.toLowerCase())) await enqueue(q, "login", null, { to: who.toLowerCase(), href: `${siteUrl()}/desk#enter=${pack("desk-link", who.toLowerCase(), 15)}` });
 }
-export async function enter(link: string) {
+export async function enter(r: Request, link: string) {
   const who = unpack("desk-link", link);
   if (!who) return null;
   const used = await q("insert into limits (key, hits, until) values ($1, 1, now() + interval '20 minutes') on conflict (key) do nothing returning key", [hash(`login:${link}`)]);
-  return used.length ? { who, cookie: `desk=${pack("desk", who, 720)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200${TEST ? "" : "; Secure"}` } : null;
+  return used.length ? { who, cookie: write(r, "desk", pack("desk", who, 720), 43_200, "Strict") } : null;
 }
-/** Staff by sign-in link, or the owner by Google. `set` holds renewed cookies to send back. */
+/** Staff by sign-in link, or the main account. `set` holds renewed cookies to send back. */
 export async function staffOf(r: Request): Promise<{ who: string; owner: boolean; set: string[] } | null> {
   const s = await session(r).catch(() => null);
   if (s?.me.owner) return { who: s.me.email, owner: true, set: s.set };
   const who = whoIs(r);
   return who ? { who, owner: false, set: s?.set ?? [] } : null;
 }
-const whoIs = (r: Request) => unpack("desk", /(?:^|;\s*)desk=([^;]+)/.exec(r.headers.get("cookie") ?? "")?.[1]);
+const whoIs = (r: Request) => unpack("desk", readCookie(r, "desk"));

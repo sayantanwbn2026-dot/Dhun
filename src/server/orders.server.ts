@@ -3,7 +3,7 @@ import { fill, planOf, price } from "@/shop/money";
 import { unusedPart } from "@/shop/unused";
 import { known as pricesKnown } from "./content.server";
 import { q, tx, type Q, type Row } from "./db.server";
-import { APART, hash, open, random, same, seal, sign, unseal } from "./env.server";
+import { APART, hash, open, plainly, random, same, seal, sign, unseal } from "./env.server";
 import { enqueue } from "./outbox.server";
 import { down, pay } from "./pay/index.server";
 import type { PaymentStatus, ProviderEvent } from "./pay/types";
@@ -31,8 +31,13 @@ async function move(q: Q, id: number, to: Status, set: Row = {}) {
   return next;
 }
 
-/** Tokens are made from the order number and the server's secret. Only their hash is stored. */
-export const tokenOf = (publicId: string) => sign("order", publicId);
+/**
+ * The key to an order, made from its number and the server's secret. Only its hash is stored.
+ * Correcting the email address makes another one: the first link may have gone to a stranger.
+ */
+export const tokenOf = (o: Row) => sign("order", o.email_fixed ? `${o.public_id}:fixed` : o.public_id);
+/** Behind the #, so the key never reaches a server or its logs as part of an address. */
+export const linkTo = (o: Row) => `/order/${o.public_id}#t=${tokenOf(o)}`;
 const newId = () => { const abc = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; return [...Buffer.from(random(10), "base64url")].map((b) => abc[b & 31]).join(""); };
 
 const hits = new Map<string, { n: number; until: number }>();
@@ -69,10 +74,10 @@ export async function checkout(input: CheckoutIn, ctx: { ip: string; country: st
   await q(
     `insert into orders (public_id, token_hash, plan_id, months, currency, amount, email, country, session_key, provider, user_id)
      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) on conflict (session_key) do nothing`,
-    [publicId, hash(tokenOf(publicId)), plan.id, plan.months, input.currency, amount, input.email, ctx.country, session, SHOP.provider, ctx.userId ?? null]);
+    [publicId, hash(tokenOf({ public_id: publicId, email_fixed: false })), plan.id, plan.months, input.currency, amount, input.email, ctx.country, session, SHOP.provider, ctx.userId ?? null]);
 
   const [seen] = await q("select * from orders where session_key = $1", [session]);
-  const known = { id: seen.public_id as string, token: tokenOf(seen.public_id) };
+  const known = { id: seen.public_id as string, token: tokenOf(seen) };
   if (isPaid(seen.status)) return { ok: false, error: "paid", ...known };
   if (seen.status === "expired") return { ok: false, error: "restart" };
 
@@ -105,7 +110,7 @@ export async function checkout(input: CheckoutIn, ctx: { ip: string; country: st
     await q("update orders set provider_payment_id = $2 where id = $1 and attempt = $3", [order.id, p.paymentId, order.attempt]);
     return { ok: true, ...known, clientToken: p.clientToken, amount: order.amount, currency: order.currency };
   } catch (e) {
-    console.error("[pay] could not start a payment:", (e as Error).message);
+    console.error("[pay] could not start a payment:", plainly(e));
     return { ok: false, error: "down" };
   }
 }
@@ -159,7 +164,7 @@ export async function work(paymentId?: string) {
       else if (o.status !== "refunded" && o.status !== "disputed") await move(q, o.id, "disputed", { hold_reason: "The buyer disputed this with their bank" });
     }
     await q("update events set processed_at = now(), order_id = $2, error = null where id = $1", [id, o.id]);
-  }).catch((e) => console.error("[events]", e.message));
+  }).catch((e) => console.error("[events]", plainly(e)));
 }
 /** `amount` is what went back: all of it, or the part for the time that wasn't used. */
 async function gotRefund(q: Q, o: Row, amount: number = o.amount) {
@@ -196,18 +201,20 @@ export async function fresh(o: Row) {
   if (o.status !== "pending" || Date.now() - new Date(o.tried_at).getTime() < 2500 || Date.now() - (asked.get(o.id) ?? 0) < 2000) return o;
   asked.set(o.id, Date.now());
   if (asked.size > 5000) asked.clear();
-  await settle(o).catch((e) => console.error("[settle]", e.message));
+  await settle(o).catch((e) => console.error("[settle]", plainly(e)));
   return (await q("select * from orders where id = $1", [o.id]))[0];
 }
+/** Four digits only the buyer knows. "Apple Pay" is too easy to guess, so then a person sorts it out. The page is never told what the answer is. */
+const canFix = (o: Row) => isPaid(o.status) && !o.email_fixed && !o.delivered_at && /^card \d{4}$/.test(o.pay_label ?? "");
 export async function view(o: Row) {
   const [d] = await q("select * from deliveries where order_id = $1", [o.id]), [r] = await q("select status, reason, amount from refunds where order_id = $1 order by id desc limit 1", [o.id]);
   return {
     id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, months: o.months as number,
-    total: price(o.amount, o.currency), email: o.email as string, label: o.pay_label as string | null, reason: o.fail_reason as string | null,
+    total: price(o.amount, o.currency), email: o.email as string, reason: o.fail_reason as string | null,
     paidAt: o.paid_at as Date | null, preparingAt: o.preparing_at as Date | null, deliveredAt: o.delivered_at as Date | null, promiseAt: o.promise_at as Date | null, endsAt: o.ends_at as Date | null,
     held: !!o.hold_reason, statement: fill(SHOP.legalName, "business name"), method: SHOP.delivery.method,
     needsAccount: SHOP.delivery.method === "manual" && isPaid(o.status) && !o.account_email && o.status !== "refunded",
-    canFixEmail: isPaid(o.status) && !o.email_fixed && !!o.pay_label && !o.delivered_at,
+    canFixEmail: canFix(o), wrongEmail: isPaid(o.status) && !o.delivered_at && !canFix(o),
     secret: o.status === "delivered" && d?.secret_encrypted ? unseal(d.secret_encrypted) : null, deliveredBy: d?.method ?? null,
     refund: (r?.status ?? null) as "requested" | "sent" | "declined" | null, back: r?.status === "sent" ? price(r.amount, o.currency) : null, reminders: o.reminders as boolean,
   };
@@ -219,11 +226,10 @@ export async function setAccount(o: Row, email: string) {
 }
 /** Once, and only for someone who knows how the order was paid. */
 export async function fixEmail(o: Row, email: string, proof: string): Promise<"ok" | "proof" | "used" | "busy"> {
-  if (o.email_fixed || !o.pay_label || o.delivered_at) return "used";
-  if (!(await under(`fix:${o.id}`, 5, 60))) return "busy";
-  const want = String(o.pay_label).toLowerCase().replace(/^card /, "");
-  if (proof.trim().toLowerCase() !== want) return "proof";
-  await tx(async (q) => { await q("update orders set email = $2, email_fixed = true where id = $1", [o.id, email]); await enqueue(q, "receipt", o.id, {}, `receipt:${o.id}:fixed`); });
+  if (!canFix(o)) return "used";
+  if (!(await under(`fix:${o.public_id}`, 5, 24 * 60))) return "busy";
+  if (!same(proof.trim(), String(o.pay_label).slice(5))) return "proof";
+  await tx(async (q) => { await q("update orders set email = $2, email_fixed = true, token_hash = $3 where id = $1", [o.id, email, hash(tokenOf({ ...o, email_fixed: true }))]); await enqueue(q, "receipt", o.id, {}, `receipt:${o.id}:fixed`); });
   return "ok";
 }
 export async function askRefund(o: Row, reason: string, note: string) {
@@ -241,13 +247,18 @@ export const setReminders = (o: Row, on: boolean) => q("update orders set remind
 /** Bought while signed in, or with the address Google confirmed is theirs. */
 export async function ordersOf(userId: string, email: string) {
   const rows = await q("select * from orders where (user_id = $1 or lower(email) = lower($2)) and paid_at is not null order by id desc limit 50", [userId, email]);
-  return rows.map((o) => ({ id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, total: price(o.amount, o.currency), paidAt: o.paid_at as Date, startsAt: o.delivered_at as Date | null, endsAt: o.ends_at as Date | null, reminders: o.reminders as boolean, href: `/order/${o.public_id}?t=${tokenOf(o.public_id)}` }));
+  return rows.map((o) => ({ id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, total: price(o.amount, o.currency), paidAt: o.paid_at as Date, startsAt: o.delivered_at as Date | null, endsAt: o.ends_at as Date | null, reminders: o.reminders as boolean, href: linkTo(o) }));
 }
 export type MyOrder = Awaited<ReturnType<typeof ordersOf>>[number];
+/** For the main account: people who bought without signing in, by the address they gave. */
+export async function buyers(find: string) {
+  const rows = await q("select lower(email) as email, count(*)::int as n, max(paid_at) as last, (array_agg(country order by id desc))[1] as country from orders where user_id is null and paid_at is not null and ($1 = '' or strpos(lower(email), lower($1)) > 0) group by 1 order by 3 desc limit 200", [find.trim()]);
+  return rows as { email: string; n: number; last: string; country: string | null }[];
+}
 /** Emails someone the links to their paid orders. Nobody on the page learns whether there were any. */
 export async function sendLinks(email: string) {
-  const rows = await q("select public_id from orders where lower(email) = lower($1) and paid_at is not null order by id desc limit 10", [email]);
-  if (rows.length) await enqueue(q, "links", null, { to: email, orders: rows.map((o) => o.public_id) });
+  const rows = await q("select public_id, email_fixed from orders where lower(email) = lower($1) and paid_at is not null order by id desc limit 10", [email]);
+  if (rows.length) await enqueue(q, "links", null, { to: email, orders: rows.map((o) => ({ public_id: o.public_id, email_fixed: o.email_fixed })) });
 }
 /** The shop keeps its record of the sale, without saying whose account it was. */
 export const unlink = (userId: string) => q("update orders set user_id = null where user_id = $1", [userId]);
@@ -262,7 +273,7 @@ export const deskLog = (who: string, action: string) => log(q, who, action, null
 export async function deskList(find: string) {
   const term = find.trim();
   const rows = term
-    ? await q("select * from orders where public_id = upper($1) or email = lower($1) order by id desc limit 50", [term])
+    ? await q("select * from orders where public_id = upper($1) or lower(email) = lower($1) order by id desc limit 50", [term])
     : await q("select o.* from orders o left join refunds r on r.order_id = o.id and r.status = 'requested' where o.status in ('paid','preparing') or o.hold_reason is not null or r.id is not null order by o.promise_at nulls last, o.paid_at limit 200");
   const ids = rows.map((r) => r.id);
   const asks = ids.length ? await q("select order_id, reason, note from refunds where status = 'requested' and order_id = any($1)", [ids]) : [];

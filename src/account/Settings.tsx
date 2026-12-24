@@ -2,7 +2,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { SHOP } from "@/config";
 import { countryOf } from "@/lib/countries";
 import { signOut, type MeView, type MyOrder } from "@/lib/me";
-import { send } from "@/shop/api";
+import type { Chat } from "@/server/chat.server";
+import { ask, send } from "@/shop/api";
 import type { BeatsState } from "./Dashboard";
 import { Details } from "./parts";
 import { Password } from "./SignIn";
@@ -17,7 +18,7 @@ export function Settings({ me, orders, beats }: { me: MeView; orders: MyOrder[] 
       <Row title={w("Your details")} about={w("We use your phone number only when something about an order needs a call or a message.")}><You me={me} /></Row>
       <Row title={w("Signing in")} about={me.ways.password ? w("Changing your password signs out your other devices.") : undefined}><Way me={me} /></Row>
       <Row title={w("Other devices")} about={w("For when you signed in somewhere and left it open.")}><Others /></Row>
-      <Row title={w("Your data")} about={w("Your details, orders and saved pieces in one file.")}><Copy me={me} orders={orders} beats={beats} /></Row>
+      <Row title={w("Your data")} about={w("Your details, orders, saved pieces and chat in one file.")}><Copy me={me} orders={orders} beats={beats} /></Row>
       <Row title={w("Leave")}><Leave /></Row>
     </div>
   );
@@ -83,16 +84,19 @@ function Others() {
   };
   return <><button type="button" className="link" aria-disabled={busy} onClick={() => void go()}>{busy ? w("One moment") : w("Sign out other devices")}</button><p className={said[0] ? "me-ok" : "co-err"} role="status">{said[1]}</p></>;
 }
-/** Made here from what the page already holds, so nothing new is sent anywhere. Order links are left out: they open the order for anyone. */
+/** Made here in the browser, so nothing is sent anywhere. Order links are left out: they open the order for anyone. */
 function Copy({ me, orders, beats }: { me: MeView; orders: MyOrder[] | null | "down"; beats: BeatsState }) {
-  const ready = Array.isArray(orders) && Array.isArray(beats.list);
-  const save = () => {
+  const ready = Array.isArray(orders) && Array.isArray(beats.list), [bad, setBad] = useState(false);
+  const save = async () => {
     if (!Array.isArray(orders)) return;
-    const file = { shop: SHOP.brand, made: new Date().toISOString(), you: { name: me.name, email: me.email, phone: me.phone, city: me.city, country: me.country, since: me.since }, orders: orders.map((o) => ({ order: o.id, plan: planName(o), total: o.total, paid: o.paidAt, starts: o.startsAt, ends: o.endsAt, status: o.status })), beats: beats.list };
+    const chat = await ask("/api/chat").then(async (r) => (r.ok ? ((await r.json()) as { chat: Chat | null }).chat?.messages ?? [] : null)).catch(() => null);
+    if (!chat) { setBad(true); return; }
+    setBad(false);
+    const file = { shop: SHOP.brand, made: new Date().toISOString(), you: { name: me.name, email: me.email, phone: me.phone, city: me.city, country: me.country, since: me.since }, orders: orders.map((o) => ({ order: o.id, plan: planName(o), total: o.total, paid: o.paidAt, starts: o.startsAt, ends: o.endsAt, status: o.status })), beats: beats.list, chat: chat.map((m) => ({ from: m.us ? SHOP.brand : me.name, at: m.at, text: m.text })) };
     const a = document.createElement("a"), url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
     a.href = url; a.download = `${SHOP.brand.toLowerCase()}-my-data.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
-  return ready ? <button type="button" className="link" onClick={save}>{w("Download a copy")}</button> : <p className="quiet">{orders === "down" || beats.list === "down" ? w("Some of your data didn't load. Reload the page to download a copy.") : w("One moment.")}</p>;
+  return ready ? <button type="button" className="link" onClick={() => void save()}>{bad ? w("That didn't load. Try again") : w("Download a copy")}</button> : <p className="quiet">{orders === "down" || beats.list === "down" ? w("Some of your data didn't load. Reload the page to download a copy.") : w("One moment.")}</p>;
 }
 const planName = (o: MyOrder) => SHOP.plans.find((p) => p.id === o.plan)?.label ?? o.plan;
 function Leave() {

@@ -48,12 +48,12 @@ export function Publish({ onClose, onOpen }: { onClose: () => void; onOpen: (id:
   );
 }
 
-export function Sure({ title, text, action, onYes, onClose }: { title: string; text: string; action: string; onYes: () => Promise<unknown>; onClose: () => void }) {
+export function Sure({ title, text, action, no = "Keep it", onYes, onClose }: { title: string; text: string; action: string; no?: string; onYes: () => Promise<unknown>; onClose: () => void }) {
   const [busy, setBusy] = useState(false), [bad, setBad] = useState("");
   return (
     <Box title={title} onClose={onClose}>
       <p>{text}</p><p className="co-err" role="alert">{bad}</p>
-      <div className="ad-end"><button type="button" className="btn btn-line" onClick={onClose}>Keep it</button><button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); try { await onYes(); onClose(); } catch (e) { setBad(reason(e)); setBusy(false); } }}>{action}</button></div>
+      <div className="ad-end"><button type="button" className="btn btn-line" onClick={onClose}>{no}</button><button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); try { await onYes(); onClose(); } catch (e) { setBad(reason(e)); setBusy(false); } }}>{action}</button></div>
     </Box>
   );
 }

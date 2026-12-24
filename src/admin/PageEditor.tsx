@@ -14,10 +14,10 @@ const some = (f: Fields, keys: string[]) => Object.fromEntries(keys.map((k) => [
 /** The first words a visitor would read in it, so two of the same kind can be told apart. */
 const about = (b: Block) => sayPlain(String([b.v.thin && `${b.v.thin} ${b.v.word}`, b.v.title, b.v.text, b.v.inTitle, b.v.caption, b.v.alt].find((t) => typeof t === "string" && t.trim()) ?? "")).replace(/[*#]|\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").slice(0, 80);
 
-export function Head({ title, back, children }: { title: string; back?: () => void; children?: ReactNode }) {
+export function Head({ title, back, to = "Sections", children }: { title: string; back?: () => void; /** Where Back leads. */ to?: string; children?: ReactNode }) {
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { h.current?.focus({ preventScroll: true }); }, [title]);
-  return <header className="ad-head">{back && <button type="button" className="ad-back" onClick={back}><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M8 1.5L3.5 6 8 10.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>Sections</button>}<h1 ref={h} tabIndex={-1}>{title}</h1>{children}</header>;
+  return <header className="ad-head">{back && <button type="button" className="ad-back" onClick={back}><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M8 1.5L3.5 6 8 10.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>{to}</button>}<h1 ref={h} tabIndex={-1}>{title}</h1>{children}</header>;
 }
 
 /** `sec` is what is open: "" for the list, "page" for the page's own settings, "add" or "add:<id>" for a new section, or a section's id. */

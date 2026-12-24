@@ -4,6 +4,7 @@ import { useHeading } from "@/content/look";
 import { Rich, inline } from "@/content/rich";
 import { useSay, w } from "@/content/say";
 import type { Values } from "@/content/types";
+import { Room } from "@/chat/Room";
 import { useMe } from "@/lib/me";
 import { send } from "./api";
 import { emailProblem, tidy } from "./email";
@@ -11,17 +12,16 @@ import { emailProblem, tidy } from "./email";
 type Sent = { to: string; practice?: boolean; orders?: { id: string; href: string }[] };
 const wrong = (status?: number) => (status === 429 ? w("That was a lot of tries. Wait ten minutes, then try again.") : w("We couldn't reach the shop. Try again."));
 
-/** What both forms share: one email field that fills itself in for someone signed in, one place for what went wrong, and nothing sent twice. */
-function useForm(path: string, more: (f: FormData) => object | string) {
+/** One email field that fills itself in for someone signed in, one place for what went wrong, and nothing sent twice. */
+function useForm(path: string) {
   const { me } = useMe(), [sent, setSent] = useState<Sent | null>(null), [bad, setBad] = useState(""), [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy) return;
-    const form = e.currentTarget, f = new FormData(form), to = tidy(String(f.get("email") ?? "")), no = to ? emailProblem(to) : w("Type your email address."), rest = more(f);
+    const form = e.currentTarget, f = new FormData(form), to = tidy(String(f.get("email") ?? "")), no = to ? emailProblem(to) : w("Type your email address.");
     if (no) { setBad(no); form.querySelector<HTMLElement>("[name=email]")?.focus(); return; }
-    if (typeof rest === "string") { setBad(rest); form.querySelector<HTMLElement>("textarea")?.focus(); return; }
     setBad(""); setBusy(true);
-    const r = await send(path, { email: to, ...rest }).catch(() => null);
+    const r = await send(path, { email: to }).catch(() => null);
     setBusy(false);
     if (r?.status === 200) setSent({ to, practice: r.body.practice, orders: r.body.orders }); else setBad(wrong(r?.status));
   };
@@ -31,7 +31,7 @@ const Email = ({ id, label, value }: { id: string; label: string; value?: string
 
 /** For a lost receipt. The links only ever go to the address itself, so nobody can look up someone else's order. */
 export function Lookup({ v }: { v: Values }) {
-  const H = useHeading(), say = useSay(), id = useId(), { me, sent, bad, busy, submit, again } = useForm("/api/find", () => ({}));
+  const H = useHeading(), say = useSay(), id = useId(), { me, sent, bad, busy, submit, again } = useForm("/api/find");
   return (
     <Frame label={say(v.title)} rules="2" className="gb gb-form">
       <div className="cols">
@@ -58,34 +58,14 @@ export function Lookup({ v }: { v: Values }) {
   );
 }
 
-/** A message to the people who run the shop. They read it at /desk and answer by email. */
+/** The chat, open on the page. */
 export function Contact({ v }: { v: Values }) {
-  const H = useHeading(), say = useSay(), id = useId(), topics = v.topics as { text: string }[];
-  const { me, sent, bad, busy, submit, again } = useForm("/api/message", (f) => {
-    const text = String(f.get("text") ?? "").trim();
-    return text ? { topic: String(f.get("topic") ?? ""), order: String(f.get("order") ?? ""), text } : w("Write your message first.");
-  });
+  const H = useHeading(), say = useSay();
   return (
     <Frame label={say(v.title)} rules="2" className="gb gb-form">
       <div className="cols">
         <div className="ab gb-form-say"><H className="head">{say(v.title)}</H><div className="lead"><Rich text={say(v.text)} /></div></div>
-        <div className="cd">
-          {sent ? (
-            <div className="gb-sent" role="status">
-              <p className="lead">{sent.practice ? w("This is a practice shop, so nobody gets this message yet.") : say(v.done, { email: sent.to })}</p>
-              <p><button type="button" className="link" onClick={again}>{w("Write another")}</button></p>
-            </div>
-          ) : (
-            <form className="gb-fields" onSubmit={submit} noValidate>
-              {topics.length > 0 && <fieldset className="gb-topics"><legend>{say(v.about)}</legend><div>{topics.map((t, i) => <label key={i}><input type="radio" name="topic" value={say(t.text)} defaultChecked={!i} /><span>{say(t.text)}</span></label>)}</div></fieldset>}
-              <Email id={`${id}e`} label={say(v.email)} value={me?.email} />
-              {v.order && <div className="co-field"><label htmlFor={`${id}o`}>{say(v.order)}</label><input id={`${id}o`} name="order" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} /></div>}
-              <div className="co-field co-area"><label htmlFor={`${id}t`}>{say(v.message)}</label><textarea id={`${id}t`} name="text" rows={6} maxLength={4000} /></div>
-              <p className="co-err" role="alert">{bad}</p>
-              <button className="btn" aria-disabled={busy}>{busy ? w("One moment") : say(v.button)}</button>
-            </form>
-          )}
-        </div>
+        <div className="cd"><div className="gb-chat"><Room /></div></div>
       </div>
     </Frame>
   );

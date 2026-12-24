@@ -87,14 +87,15 @@ test("money", opts, async (t) => {
       assert.equal((await buy({ currency: "EUR" })).status, 400);
       const { body } = await buy();
       assert.equal((await fetch(`${BASE}/api/order/${body.id}`)).status, 404);
-      assert.equal((await fetch(`${BASE}/api/order/${body.id}?t=wrong`)).status, 404);
+      assert.equal((await fetch(`${BASE}/api/order/${body.id}`, { headers: { "x-order-key": "wrong" } })).status, 404);
       assert.equal((await fetch(`${BASE}/api/desk`)).status, 401);
     }),
     t.test("a wrong email can be corrected once, by whoever paid", async () => {
       const { body } = await buy(); await confirm(body); await until(async () => (await order(body)).paidAt);
       const to = someone(), fix = (proof) => post(`/api/order/${body.id}/email`, { token: body.token, email: to, proof });
       assert.equal((await fix("1111")).body.error, "proof");
-      assert.equal((await fix("4242")).body.email, to);
+      const done = (await fix("4242")).body; assert.equal(done.email, to); assert.notEqual(done.token, body.token);
+      assert.equal((await fix("4242")).status, 404, "the old link is dead"); body.token = done.token;
       assert.equal((await fix("4242")).body.error, "used");
       await until(() => mails(to).length);
     }),

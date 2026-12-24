@@ -23,14 +23,14 @@ test("a practice shop in two copies", { skip: built ? false : "run npm run build
   /** What src/shop/api.ts does in the browser: keep the newest bag and send it along. */
   const tab = () => {
     const age = (b) => Number.parseInt(b ?? "0", 10) || 0, addr = ip(), me = { bag: null };
-    me.go = async (port, path, body, bag = me.bag) => {
-      const r = await fetch(`http://127.0.0.1:${port}${path}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}`, "x-test-ip": addr, ...(bag ? { "x-practice": bag } : {}) } });
+    me.go = async (port, path, body, bag = me.bag, more = {}) => {
+      const r = await fetch(`http://127.0.0.1:${port}${path}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}`, "x-test-ip": addr, ...(bag ? { "x-practice": bag } : {}), ...more } });
       const got = r.headers.get("x-practice"); if (age(got) > age(me.bag)) me.bag = got;
       return { status: r.status, body: await r.json().catch(() => null), got };
     };
     me.buy = (port, o = {}) => me.go(port, "/api/checkout", { plan: "yearly", currency: "USD", email: someone(), key: key(), ...o });
     me.pay = (port, o, how = "success") => me.go(port, "/api/mock", { token: o.clientToken, how, label: "card 4242" });
-    me.see = (port, o) => me.go(port, `/api/order/${o.id}?t=${o.token}`);
+    me.see = (port, o, bag) => me.go(port, `/api/order/${o.id}`, undefined, bag, { "x-order-key": o.token });
     return me;
   };
 
@@ -38,7 +38,7 @@ test("a practice shop in two copies", { skip: built ? false : "run npm run build
     const me = tab(), { status, body: o } = await me.buy(A);
     assert.equal(status, 200, log); assert.equal(o.amount, 2499);
     assert.equal((await me.pay(B, o)).body.status, "succeeded");
-    for (const at of [A, B, A]) { const r = await me.see(at, o); assert.deepEqual([r.status, r.body.status, r.body.total, r.body.label], [200, "preparing", "$24.99", "card 4242"]); }
+    for (const at of [A, B, A]) { const r = await me.see(at, o); assert.deepEqual([r.status, r.body.status, r.body.total, "label" in r.body, JSON.stringify(r.body).includes("4242")], [200, "preparing", "$24.99", false, false]); }
     assert.equal((await me.see(A, o)).got, null, "an unchanged order is not sent again");
   });
 
@@ -54,7 +54,8 @@ test("a practice shop in two copies", { skip: built ? false : "run npm run build
 
   await t.test("a new address and a refund request travel too", async () => {
     const me = tab(), { body: o } = await me.buy(A), to = someone(); await me.pay(A, o);
-    assert.equal((await me.go(B, `/api/order/${o.id}/email`, { token: o.token, email: to, proof: "4242" })).status, 200);
+    const fixed = await me.go(B, `/api/order/${o.id}/email`, { token: o.token, email: to, proof: "4242" }); assert.equal(fixed.status, 200);
+    assert.equal((await me.see(A, o)).status, 404, "the link that went to the wrong address opens nothing now"); o.token = fixed.body.token;
     assert.equal((await me.see(A, o)).body.email, to);
     assert.equal((await me.go(A, `/api/order/${o.id}/refund`, { token: o.token, reason: "I changed my mind", note: "x".repeat(900) })).status, 200);
     assert.equal((await me.see(B, o)).body.refund, "requested");
@@ -63,15 +64,15 @@ test("a practice shop in two copies", { skip: built ? false : "run npm run build
 
   await t.test("an older bag can't undo what a copy already knows", async () => {
     const me = tab(), { body: o } = await me.buy(A), old = me.bag; await me.pay(B, o);
-    const r = await me.go(B, `/api/order/${o.id}?t=${o.token}`, undefined, old);
+    const r = await me.see(B, o, old);
     assert.equal(r.body.status, "preparing"); assert.ok(r.got, "and the tab gets the newer one");
   });
 
   await t.test("a bag opens nothing without the order's own token, and a changed one is ignored", async () => {
     const me = tab(), { body: o } = await me.buy(A); await me.pay(A, o);
-    assert.equal((await me.go(B, `/api/order/${o.id}?t=${"x".repeat(43)}`)).status, 404);
+    assert.equal((await me.see(B, { ...o, token: "x".repeat(43) })).status, 404);
     const other = tab(), { body: p } = await other.buy(A), bad = other.bag.slice(0, -6) + (other.bag.endsWith("AAAAAA") ? "BBBBBB" : "AAAAAA");
-    for (const bag of [bad, "1.nonsense", "nonsense", "9".repeat(3000), null]) assert.equal((await tab().go(B, `/api/order/${p.id}?t=${p.token}`, undefined, bag)).status, 404, String(bag).slice(0, 20));
+    for (const bag of [bad, "1.nonsense", "nonsense", "9".repeat(3000), null]) assert.equal((await tab().see(B, p, bag)).status, 404, String(bag).slice(0, 20));
     assert.ok(!other.bag.includes("example.com") && !Buffer.from(other.bag.split(".")[1], "base64url").toString("latin1").includes("example.com"), "nobody can read it");
   });
 

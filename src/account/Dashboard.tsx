@@ -6,7 +6,7 @@ import { BuyLink } from "@/components/ui/BuyButton";
 import { SHOP } from "@/config";
 import { changeOrder, loadMe, type MyOrder } from "@/lib/me";
 import type { Beat } from "@/routes/api/beats";
-import { send } from "@/shop/api";
+import { inOrder, send } from "@/shop/api";
 import { planOf } from "@/shop/money";
 import { k, w } from "@/content/say";
 
@@ -70,7 +70,7 @@ function Reminder({ order }: { order: MyOrder }) {
   const flip = async (on: boolean) => {
     const mark = (v: boolean) => changeOrder(order.id, { reminders: v });
     setSaid(""); mark(on);
-    const r = await send(`/api/order/${order.id}/reminders`, { token: new URL(order.href, location.href).searchParams.get("t") ?? "", on }).catch(() => null);
+    const r = await send(`/api/order/${order.id}/reminders`, { token: inOrder(order.href).token, on }).catch(() => null);
     if (r?.status !== 200) { mark(!on); setSaid(w("That didn't save. Try again.")); }
   };
   return <><label className="si-check"><input type="checkbox" checked={order.reminders} onChange={(e) => void flip(e.target.checked)} />{w("Email me a week before it ends")}</label><p className="co-err" role="alert">{said}</p></>;

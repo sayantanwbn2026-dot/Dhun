@@ -36,12 +36,12 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TunerRouteImport } from './routes/tuner'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiBeatsRouteImport } from './routes/api/beats'
+import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiCheckoutRouteImport } from './routes/api/checkout'
 import { Route as ApiFindRouteImport } from './routes/api/find'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiJobsRouteImport } from './routes/api/jobs'
 import { Route as ApiMeasureRouteImport } from './routes/api/measure'
-import { Route as ApiMessageRouteImport } from './routes/api/message'
 import { Route as ApiMockRouteImport } from './routes/api/mock'
 import { Route as ApiNotifyRouteImport } from './routes/api/notify'
 import { Route as ApiShopRouteImport } from './routes/api/shop'
@@ -50,14 +50,13 @@ import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as ApiAdminIndexRouteImport } from './routes/api/admin/index'
 import { Route as ApiAdminLoginRouteImport } from './routes/api/admin/login'
 import { Route as ApiAdminMediaRouteImport } from './routes/api/admin/media'
+import { Route as ApiAdminShopRouteImport } from './routes/api/admin/shop'
 import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
 import { Route as ApiAuthEmailRouteImport } from './routes/api/auth/email'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiAuthOutRouteImport } from './routes/api/auth/out'
 import { Route as ApiDeskIndexRouteImport } from './routes/api/desk/index'
 import { Route as ApiDeskLoginRouteImport } from './routes/api/desk/login'
-import { Route as ApiDeskMessagesRouteImport } from './routes/api/desk/messages'
-import { Route as ApiDeskPeopleRouteImport } from './routes/api/desk/people'
 import { Route as ApiMeIndexRouteImport } from './routes/api/me/index'
 import { Route as ApiMeDeleteRouteImport } from './routes/api/me/delete'
 import { Route as ApiMeSafetyRouteImport } from './routes/api/me/safety'
@@ -200,6 +199,11 @@ const ApiBeatsRoute = ApiBeatsRouteImport.update({
   path: '/api/beats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChatRoute = ApiChatRouteImport.update({
+  id: '/api/chat',
+  path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCheckoutRoute = ApiCheckoutRouteImport.update({
   id: '/api/checkout',
   path: '/api/checkout',
@@ -223,11 +227,6 @@ const ApiJobsRoute = ApiJobsRouteImport.update({
 const ApiMeasureRoute = ApiMeasureRouteImport.update({
   id: '/api/measure',
   path: '/api/measure',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiMessageRoute = ApiMessageRouteImport.update({
-  id: '/api/message',
-  path: '/api/message',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMockRoute = ApiMockRouteImport.update({
@@ -270,6 +269,11 @@ const ApiAdminMediaRoute = ApiAdminMediaRouteImport.update({
   path: '/api/admin/media',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminShopRoute = ApiAdminShopRouteImport.update({
+  id: '/api/admin/shop',
+  path: '/api/admin/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
   id: '/api/auth/callback',
   path: '/api/auth/callback',
@@ -298,16 +302,6 @@ const ApiDeskIndexRoute = ApiDeskIndexRouteImport.update({
 const ApiDeskLoginRoute = ApiDeskLoginRouteImport.update({
   id: '/api/desk/login',
   path: '/api/desk/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiDeskMessagesRoute = ApiDeskMessagesRouteImport.update({
-  id: '/api/desk/messages',
-  path: '/api/desk/messages',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiDeskPeopleRoute = ApiDeskPeopleRouteImport.update({
-  id: '/api/desk/people',
-  path: '/api/desk/people',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMeIndexRoute = ApiMeIndexRouteImport.update({
@@ -369,12 +363,12 @@ export interface FileRoutesByFullPath {
   '/tuner': typeof TunerRoute
   '/welcome': typeof WelcomeRoute
   '/api/beats': typeof ApiBeatsRoute
+  '/api/chat': typeof ApiChatRoute
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/find': typeof ApiFindRoute
   '/api/health': typeof ApiHealthRoute
   '/api/jobs': typeof ApiJobsRoute
   '/api/measure': typeof ApiMeasureRoute
-  '/api/message': typeof ApiMessageRoute
   '/api/mock': typeof ApiMockRoute
   '/api/notify': typeof ApiNotifyRoute
   '/api/shop': typeof ApiShopRoute
@@ -382,13 +376,12 @@ export interface FileRoutesByFullPath {
   '/order/$id': typeof OrderIdRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
+  '/api/admin/shop': typeof ApiAdminShopRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/email': typeof ApiAuthEmailRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
-  '/api/desk/messages': typeof ApiDeskMessagesRoute
-  '/api/desk/people': typeof ApiDeskPeopleRoute
   '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
@@ -426,12 +419,12 @@ export interface FileRoutesByTo {
   '/tuner': typeof TunerRoute
   '/welcome': typeof WelcomeRoute
   '/api/beats': typeof ApiBeatsRoute
+  '/api/chat': typeof ApiChatRoute
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/find': typeof ApiFindRoute
   '/api/health': typeof ApiHealthRoute
   '/api/jobs': typeof ApiJobsRoute
   '/api/measure': typeof ApiMeasureRoute
-  '/api/message': typeof ApiMessageRoute
   '/api/mock': typeof ApiMockRoute
   '/api/notify': typeof ApiNotifyRoute
   '/api/shop': typeof ApiShopRoute
@@ -439,13 +432,12 @@ export interface FileRoutesByTo {
   '/order/$id': typeof OrderIdRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
+  '/api/admin/shop': typeof ApiAdminShopRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/email': typeof ApiAuthEmailRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
-  '/api/desk/messages': typeof ApiDeskMessagesRoute
-  '/api/desk/people': typeof ApiDeskPeopleRoute
   '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
@@ -484,12 +476,12 @@ export interface FileRoutesById {
   '/tuner': typeof TunerRoute
   '/welcome': typeof WelcomeRoute
   '/api/beats': typeof ApiBeatsRoute
+  '/api/chat': typeof ApiChatRoute
   '/api/checkout': typeof ApiCheckoutRoute
   '/api/find': typeof ApiFindRoute
   '/api/health': typeof ApiHealthRoute
   '/api/jobs': typeof ApiJobsRoute
   '/api/measure': typeof ApiMeasureRoute
-  '/api/message': typeof ApiMessageRoute
   '/api/mock': typeof ApiMockRoute
   '/api/notify': typeof ApiNotifyRoute
   '/api/shop': typeof ApiShopRoute
@@ -497,13 +489,12 @@ export interface FileRoutesById {
   '/order/$id': typeof OrderIdRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
+  '/api/admin/shop': typeof ApiAdminShopRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/email': typeof ApiAuthEmailRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
-  '/api/desk/messages': typeof ApiDeskMessagesRoute
-  '/api/desk/people': typeof ApiDeskPeopleRoute
   '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
@@ -543,12 +534,12 @@ export interface FileRouteTypes {
     | '/tuner'
     | '/welcome'
     | '/api/beats'
+    | '/api/chat'
     | '/api/checkout'
     | '/api/find'
     | '/api/health'
     | '/api/jobs'
     | '/api/measure'
-    | '/api/message'
     | '/api/mock'
     | '/api/notify'
     | '/api/shop'
@@ -556,13 +547,12 @@ export interface FileRouteTypes {
     | '/order/$id'
     | '/api/admin/login'
     | '/api/admin/media'
+    | '/api/admin/shop'
     | '/api/auth/callback'
     | '/api/auth/email'
     | '/api/auth/google'
     | '/api/auth/out'
     | '/api/desk/login'
-    | '/api/desk/messages'
-    | '/api/desk/people'
     | '/api/me/delete'
     | '/api/me/safety'
     | '/api/order/$id'
@@ -600,12 +590,12 @@ export interface FileRouteTypes {
     | '/tuner'
     | '/welcome'
     | '/api/beats'
+    | '/api/chat'
     | '/api/checkout'
     | '/api/find'
     | '/api/health'
     | '/api/jobs'
     | '/api/measure'
-    | '/api/message'
     | '/api/mock'
     | '/api/notify'
     | '/api/shop'
@@ -613,13 +603,12 @@ export interface FileRouteTypes {
     | '/order/$id'
     | '/api/admin/login'
     | '/api/admin/media'
+    | '/api/admin/shop'
     | '/api/auth/callback'
     | '/api/auth/email'
     | '/api/auth/google'
     | '/api/auth/out'
     | '/api/desk/login'
-    | '/api/desk/messages'
-    | '/api/desk/people'
     | '/api/me/delete'
     | '/api/me/safety'
     | '/api/order/$id'
@@ -657,12 +646,12 @@ export interface FileRouteTypes {
     | '/tuner'
     | '/welcome'
     | '/api/beats'
+    | '/api/chat'
     | '/api/checkout'
     | '/api/find'
     | '/api/health'
     | '/api/jobs'
     | '/api/measure'
-    | '/api/message'
     | '/api/mock'
     | '/api/notify'
     | '/api/shop'
@@ -670,13 +659,12 @@ export interface FileRouteTypes {
     | '/order/$id'
     | '/api/admin/login'
     | '/api/admin/media'
+    | '/api/admin/shop'
     | '/api/auth/callback'
     | '/api/auth/email'
     | '/api/auth/google'
     | '/api/auth/out'
     | '/api/desk/login'
-    | '/api/desk/messages'
-    | '/api/desk/people'
     | '/api/me/delete'
     | '/api/me/safety'
     | '/api/order/$id'
@@ -715,12 +703,12 @@ export interface RootRouteChildren {
   TunerRoute: typeof TunerRoute
   WelcomeRoute: typeof WelcomeRoute
   ApiBeatsRoute: typeof ApiBeatsRoute
+  ApiChatRoute: typeof ApiChatRoute
   ApiCheckoutRoute: typeof ApiCheckoutRoute
   ApiFindRoute: typeof ApiFindRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiJobsRoute: typeof ApiJobsRoute
   ApiMeasureRoute: typeof ApiMeasureRoute
-  ApiMessageRoute: typeof ApiMessageRoute
   ApiMockRoute: typeof ApiMockRoute
   ApiNotifyRoute: typeof ApiNotifyRoute
   ApiShopRoute: typeof ApiShopRoute
@@ -728,13 +716,12 @@ export interface RootRouteChildren {
   OrderIdRoute: typeof OrderIdRoute
   ApiAdminLoginRoute: typeof ApiAdminLoginRoute
   ApiAdminMediaRoute: typeof ApiAdminMediaRoute
+  ApiAdminShopRoute: typeof ApiAdminShopRoute
   ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
   ApiAuthEmailRoute: typeof ApiAuthEmailRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiAuthOutRoute: typeof ApiAuthOutRoute
   ApiDeskLoginRoute: typeof ApiDeskLoginRoute
-  ApiDeskMessagesRoute: typeof ApiDeskMessagesRoute
-  ApiDeskPeopleRoute: typeof ApiDeskPeopleRoute
   ApiMeDeleteRoute: typeof ApiMeDeleteRoute
   ApiMeSafetyRoute: typeof ApiMeSafetyRoute
   ApiOrderIdRoute: typeof ApiOrderIdRoute
@@ -936,6 +923,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBeatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/chat': {
+      id: '/api/chat'
+      path: '/api/chat'
+      fullPath: '/api/chat'
+      preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/checkout': {
       id: '/api/checkout'
       path: '/api/checkout'
@@ -969,13 +963,6 @@ declare module '@tanstack/react-router' {
       path: '/api/measure'
       fullPath: '/api/measure'
       preLoaderRoute: typeof ApiMeasureRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/message': {
-      id: '/api/message'
-      path: '/api/message'
-      fullPath: '/api/message'
-      preLoaderRoute: typeof ApiMessageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mock': {
@@ -1034,6 +1021,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminMediaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/shop': {
+      id: '/api/admin/shop'
+      path: '/api/admin/shop'
+      fullPath: '/api/admin/shop'
+      preLoaderRoute: typeof ApiAdminShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/callback': {
       id: '/api/auth/callback'
       path: '/api/auth/callback'
@@ -1074,20 +1068,6 @@ declare module '@tanstack/react-router' {
       path: '/api/desk/login'
       fullPath: '/api/desk/login'
       preLoaderRoute: typeof ApiDeskLoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/desk/messages': {
-      id: '/api/desk/messages'
-      path: '/api/desk/messages'
-      fullPath: '/api/desk/messages'
-      preLoaderRoute: typeof ApiDeskMessagesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/desk/people': {
-      id: '/api/desk/people'
-      path: '/api/desk/people'
-      fullPath: '/api/desk/people'
-      preLoaderRoute: typeof ApiDeskPeopleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/me/': {
@@ -1163,12 +1143,12 @@ const rootRouteChildren: RootRouteChildren = {
   TunerRoute: TunerRoute,
   WelcomeRoute: WelcomeRoute,
   ApiBeatsRoute: ApiBeatsRoute,
+  ApiChatRoute: ApiChatRoute,
   ApiCheckoutRoute: ApiCheckoutRoute,
   ApiFindRoute: ApiFindRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiJobsRoute: ApiJobsRoute,
   ApiMeasureRoute: ApiMeasureRoute,
-  ApiMessageRoute: ApiMessageRoute,
   ApiMockRoute: ApiMockRoute,
   ApiNotifyRoute: ApiNotifyRoute,
   ApiShopRoute: ApiShopRoute,
@@ -1176,13 +1156,12 @@ const rootRouteChildren: RootRouteChildren = {
   OrderIdRoute: OrderIdRoute,
   ApiAdminLoginRoute: ApiAdminLoginRoute,
   ApiAdminMediaRoute: ApiAdminMediaRoute,
+  ApiAdminShopRoute: ApiAdminShopRoute,
   ApiAuthCallbackRoute: ApiAuthCallbackRoute,
   ApiAuthEmailRoute: ApiAuthEmailRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiAuthOutRoute: ApiAuthOutRoute,
   ApiDeskLoginRoute: ApiDeskLoginRoute,
-  ApiDeskMessagesRoute: ApiDeskMessagesRoute,
-  ApiDeskPeopleRoute: ApiDeskPeopleRoute,
   ApiMeDeleteRoute: ApiMeDeleteRoute,
   ApiMeSafetyRoute: ApiMeSafetyRoute,
   ApiOrderIdRoute: ApiOrderIdRoute,

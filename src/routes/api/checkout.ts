@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/checkout")({
     // Being signed in only adds the order to their account. If that can't be checked, the sale goes on.
     const s = request.headers.get("cookie")?.includes("dhun_") ? await session(request).catch(() => null) : null;
     await take(request);
-    const out = await checkout(input, { ip: ipOf(request), country: countryOf(request), limited: !(TEST && env("RATE_LIMIT") === "off"), userId: s?.me.id });
+    const out = await checkout(input, { ip: ipOf(request), country: countryOf(request), limited: !(TEST && env("RATE_LIMIT") === "off"), userId: s?.me.owner ? null : s?.me.id });
     return withCookies(json(out, out.ok ? 200 : CODE[out.error], "id" in out ? await give(request, out.id) : {}), s?.set ?? []);
   }) } },
 });
