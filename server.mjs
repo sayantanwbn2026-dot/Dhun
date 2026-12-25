@@ -45,7 +45,7 @@ const policy = (html, path = "") => [
 const guard = (path) => ({
   "x-content-type-options": "nosniff", "x-frame-options": path === "/preview" ? "SAMEORIGIN" : "DENY",
   // The key to an order is in its address, so that address is never passed on.
-  "referrer-policy": /^\/(order|desk|checkout|account|welcome|sign-in|api|admin|preview)/.test(path) ? "no-referrer" : "strict-origin-when-cross-origin",
+  "referrer-policy": /^\/(order|desk|dashboard|checkout|account|welcome|sign-in|api|admin|preview)/.test(path) ? "no-referrer" : "strict-origin-when-cross-origin",
   "permissions-policy": `camera=(), geolocation=(), microphone=(${LISTENS.includes(path) ? "self" : ""}), payment=(self${CSP_PAYMENT.frame ? ` "${CSP_PAYMENT.frame}"` : ""})`,
   // Other sites can't get hold of this one's windows or read its answers. A bank's own window may still open from here.
   ...(path === "/splitter" ? ALONE : /^\/(assets|split)\//.test(path) ? PART : { "cross-origin-opener-policy": "same-origin-allow-popups", ...(/\.\w+$/.test(path) ? {} : { "cross-origin-resource-policy": "same-origin" }) }),
@@ -77,10 +77,10 @@ async function take(req, most) {
   for await (const c of req.iterator({ destroyOnReturn: false })) { if ((n += c.length) > most) return null; parts.push(c); }
   return Buffer.concat(parts);
 }
-/** Reads a refused body to its end and throws it away, so the answer arrives. Someone who keeps sending is cut off. */
-function runOut(req) {
-  let n = 0; const stop = setTimeout(() => req.destroy(), 10_000).unref();
-  req.on("data", (c) => { if ((n += c.length) > 20_000_000) req.destroy(); }).on("close", () => clearTimeout(stop)).on("error", () => {}).resume();
+/** Reads a refused body to its end, throws it away and only then says no: an answer in the middle of an upload gets lost. Someone who keeps sending is cut off. */
+function runOut(req, no) {
+  let n = 0, told = false; const say = () => { clearTimeout(stop); if (!told) { told = true; no(); } }, stop = setTimeout(say, 10_000).unref();
+  req.on("data", (c) => { if ((n += c.length) > 20_000_000) say(); }).on("end", say).on("error", () => clearTimeout(stop)).resume();
 }
 export default async function handle(req, res) {
   let url, host;
@@ -105,7 +105,7 @@ export default async function handle(req, res) {
     for (const [k, v] of Object.entries(req.headers)) if (v !== undefined && !k.startsWith(":")) h.set(k, Array.isArray(v) ? v.join(", ") : v);
     h.set("x-client-ip", (IP_HEADER && h.get(IP_HEADER)) || req.socket.remoteAddress || "local");
     const sends = req.method !== "GET" && req.method !== "HEAD", sent = sends ? await take(req, path === "/api/admin/media" ? 4_500_000 : 1_000_000) : null;
-    if (sends && !sent) { res.writeHead(413, { ...heads, connection: "close" }).end(); runOut(req); return; }
+    if (sends && !sent) { runOut(req, () => res.writeHead(413, { ...heads, connection: "close" }).end()); return; }
     const answer = await app.fetch(new Request(new URL(url.pathname + url.search, `${SECURE ? "https" : "http"}://${host}`), { method: req.method, headers: h, ...(sent?.length ? { body: sent } : {}) }));
     answer.headers.forEach((v, k) => { if (k !== "set-cookie") heads[k] = v; });
     const cookies = answer.headers.getSetCookie(); if (cookies.length) heads["set-cookie"] = cookies;

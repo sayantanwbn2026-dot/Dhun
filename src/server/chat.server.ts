@@ -5,7 +5,7 @@ import { ipOf, json, z, email } from "./http.server";
 import { nudge } from "./jobs.server";
 import { under } from "./orders.server";
 import { enqueue } from "./outbox.server";
-import { staffList } from "./staff.server";
+import { named } from "./staff.server";
 import { Down, supa } from "./supa.server";
 
 /*
@@ -56,7 +56,7 @@ export async function writeChat(r: Request, a: z.infer<typeof ChatAsk>) {
     const x = await supa<Line & { first: boolean }>("/rest/v1/rpc/chat_say", { ...to, body: { words: a.text, secret, from_page: a.page ?? null } });
     if (x.status >= 300) return withCookies(refusal(x.body), s?.set ?? []);
     const { first, ...line } = x.body;
-    if (first && !APART) { for (const who of staffList()) await enqueue(q, "message", null, { to: who, text: a.text.slice(0, 600) }); nudge(); }
+    if (first && !APART) { for (const who of named()) await enqueue(q, "message", null, { to: who }); nudge(); }
     return withCookies(json({ line }), [...(s?.set ?? []), s ? (had ? write(r, "chat", "", 0) : "") : write(r, "chat", secret!, DAYS), talking(r, true)].filter(Boolean));
   } catch (e) { return down(e); }
 }

@@ -23,7 +23,7 @@ test("every kind of section starts out right, and so does every look", () => {
 });
 test("there is nothing outside the parts the site has", () => {
   for (const id of ["users", "", "page:", "page:../desk", "page:A", "page:-a", "constructor", "__proto__", `page:${"a".repeat(61)}`]) assert.equal(cleanDoc(id, {}), null, id);
-  for (const name of ["admin", "api", "checkout", "sign-in", "preview", "media", "home"]) assert.ok(TAKEN.includes(name), name);
+  for (const name of ["admin", "dashboard", "api", "checkout", "sign-in", "preview", "media", "home"]) assert.ok(TAKEN.includes(name), name);
 });
 test("anything of the wrong kind falls back to what was there", () => {
   for (const junk of [null, 7, "x", [], [1, 2], { blocks: "x" }, { blocks: [null, 1, "x", {}, { type: "text" }, { id: "a" }] }, { colours: 5, text: "big" }, { plans: {} }, { rows: [1] }, { said: [] }, JSON.parse('{"__proto__":{"brand":"x"},"constructor":1}')])

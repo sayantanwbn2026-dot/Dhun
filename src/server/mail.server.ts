@@ -7,7 +7,7 @@ import { DATA, TEST, env, siteUrl } from "./env.server";
 import { linkTo, tokenOf } from "./orders.server";
 import { w } from "@/content/say";
 
-type Mail = { subject: string; lines: string[]; quote?: string; links?: { text: string; href: string }[]; button?: { text: string; href: string }; small?: string[] };
+type Mail = { subject: string; lines: string[]; links?: { text: string; href: string }[]; button?: { text: string; href: string }; small?: string[] };
 const day = (d: Date | string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(d));
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -22,7 +22,7 @@ export function compose(kind: string, o: Row | null, payload: Row): Mail {
     subject: w("Your orders at {brand}", { brand: SHOP.brand }), lines: [w("You asked for the links to your orders. Keep them to yourself: whoever has a link can open that order.")],
     links: (payload.orders as Row[]).map((o) => ({ text: w("Order {id}", { id: o.public_id }), href: siteUrl() + linkTo(o) })), small: [w("If you didn't ask for this, ignore it. Nobody else got these links."), asks()],
   };
-  if (kind === "message") return { subject: w("Someone wrote in the chat"), lines: [w("They get your answer in the chat, and by email if they left one.")], quote: payload.text, button: { text: w("Read and answer"), href: `${siteUrl()}/admin?at=chats` } };
+  if (kind === "message") return { subject: w("Someone wrote in the chat"), lines: [w("They get your answer in the chat, and by email if they left one.")], button: { text: w("Read and answer"), href: `${siteUrl()}/dashboard?at=chats` } };
   if (kind === "answer") return { subject: w("{brand} answered you", { brand: SHOP.brand }), lines: String(payload.text).split(/\n+/), button: { text: w("Open the chat"), href: `${siteUrl()}/help#write` }, small: [w("We never ask for your Spotify password. If someone does, it isn't us.")] };
   const id = o!.public_id, link = siteUrl() + linkTo(o!), plan = planOf(o!.plan_id as PlanId), what = `${fill(SHOP.tier, "plan name")}, ${plan.label}`;
   const total = price(o!.amount, o!.currency), back = price(o!.sent_back ?? o!.amount, o!.currency), help = asks();
@@ -34,15 +34,15 @@ export function compose(kind: string, o: Row | null, payload: Row): Mail {
     case "refunded": return { subject: w("Order {id}: refunded {total}", { id, total: back }), lines: [w("We sent {total} back to the card or wallet you paid with.", { total: back }), o!.sent_back && o!.sent_back < o!.amount ? w("That's for the time you didn't get.") : "", w("Your bank decides how quickly it shows up.")].filter(Boolean), button: { text: w("See the order"), href: link }, small: [help] };
     case "refund_asked": return { subject: w("Order {id}: we have your refund request", { id }), lines: [SHOP.support.replyTime ? w("A person will read it and reply {time}.", { time: SHOP.support.replyTime }) : w("A person will read it and answer you by email.")], button: { text: w("See the order"), href: link }, small: [help] };
     case "refund_no": return { subject: w("Order {id}: about your refund request", { id }), lines: String(payload.text).split(/\n+/), button: { text: w("See the order"), href: link }, small: [help] };
-    case "reminder": return { subject: w("Order {id}: your plan ends on {date}", { id, date: day(o!.ends_at) }), lines: [w("Your {plan} plan ends in a week. It won't renew by itself.", { plan: plan.adj }), w("To carry on, get another one. Your plan and email are already filled in.")], button: { text: w("Get {plan} more", { plan: plan.label }), href: `${siteUrl()}/checkout?plan=${plan.id}#renew=${id}.${tokenOf(o!)}` }, small: [w("No more reminders: {link}", { link: `${link}&stop=1` })] };
+    case "reminder": return { subject: w("Order {id}: your plan ends on {date}", { id, date: day(o!.ends_at) }), lines: [w("Your {plan} plan ends on {date}. It won't renew by itself.", { plan: plan.adj, date: day(o!.ends_at) }), w("To carry on, get another one. Your plan and email are already filled in.")], button: { text: w("Get {plan} more", { plan: plan.label }), href: `${siteUrl()}/checkout?plan=${plan.id}#renew=${id}.${tokenOf(o!)}` }, small: [w("No more reminders: {link}", { link: `${link}&stop=1` })] };
     default: throw new Error(`No email called ${kind}`);
   }
 }
-const text = (m: Mail) => [...m.lines, ...(m.quote ? ["", ...m.quote.split("\n").map((l) => `> ${l}`)] : []), ...(m.links ?? []).map((l) => `${l.text}: ${l.href}`), "", m.button ? `${m.button.text}: ${m.button.href}` : "", "", ...(m.small ?? []), "", notThem()].join("\n");
+const text = (m: Mail) => [...m.lines, ...(m.links ?? []).map((l) => `${l.text}: ${l.href}`), "", m.button ? `${m.button.text}: ${m.button.href}` : "", "", ...(m.small ?? []), "", notThem()].join("\n");
 const link = (s: string) => esc(s).replace(/https?:\/\/\S+/g, (u) => `<a href="${u}" style="color:#0d0d0f">this link</a>`);
 const html = (m: Mail) => `<!doctype html><html lang="en"><body style="margin:0;padding:32px 16px;background:#fff;color:#0d0d0f;font:16px/1.5 Arial,sans-serif"><div style="max-width:480px;margin:0 auto">
 <p style="margin:0 0 24px;font:700 24px monospace">${esc(SHOP.brand)}</p>${m.lines.map((l) => `<p style="margin:0 0 12px">${esc(l)}</p>`).join("")}
-${m.quote ? `<p style="margin:16px 0;padding:0 0 0 14px;border-left:3px solid #ddd;color:#555">${esc(m.quote).replace(/\n/g, "<br>")}</p>` : ""}${(m.links ?? []).map((l) => `<p style="margin:0 0 12px"><a href="${esc(l.href)}" style="color:#0d0d0f;font-weight:700">${esc(l.text)}</a></p>`).join("")}
+${(m.links ?? []).map((l) => `<p style="margin:0 0 12px"><a href="${esc(l.href)}" style="color:#0d0d0f;font-weight:700">${esc(l.text)}</a></p>`).join("")}
 ${m.button ? `<p style="margin:24px 0"><a href="${esc(m.button.href)}" style="display:inline-block;padding:14px 22px;background:#0d0d0f;color:#fff;text-decoration:none;font-weight:700">${esc(m.button.text)}</a></p>` : ""}
 ${(m.small ?? []).map((l) => `<p style="margin:0 0 8px;font-size:14px;color:#555">${link(l)}</p>`).join("")}<p style="margin:24px 0 0;font-size:14px;color:#555">${esc(notThem())}</p></div></body></html>`;
 

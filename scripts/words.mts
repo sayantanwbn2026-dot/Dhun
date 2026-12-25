@@ -16,6 +16,6 @@ export function wordsIn(text: string, file = "a.tsx"): string[] {
   look(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
   return [...out];
 }
-export const words = () => readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !f.startsWith(`admin${sep}`) && !f.endsWith(".gen.ts")).sort()
+export const words = () => readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/^(admin|dash)[/\\]/.test(f) && !f.endsWith(".gen.ts")).sort()
   .map((f) => ({ file: relative(".", f).split(sep).join("/"), words: wordsIn(readFileSync(join(SRC, f), "utf8"), f) })).filter((f) => f.words.length);
 export const wordList = (): Plugin => ({ name: "word-list", resolveId: (id) => (id === "virtual:words" ? ID : null), load: (id) => (id === ID ? `export default ${JSON.stringify(words())}` : null) });

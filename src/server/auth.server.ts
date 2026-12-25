@@ -73,7 +73,7 @@ export async function pass(r: Request): Promise<{ token: string | null; main: bo
 const renew = (r: Request, me: Me, t: Tokens) => (me.owner ? keepMain(r, t) : keep(r, t, !readCookie(r, "brief")));
 /** Where someone goes once they are in, and what their browser keeps. */
 const landed = (r: Request, me: Me, t: Tokens, stay: boolean, next: string | null | undefined) => {
-  if (me.owner) return { to: "/admin", set: keepMain(r, t) };
+  if (me.owner) return { to: "/dashboard", set: keepMain(r, t) };
   const to = place(next ?? null);
   return { to: me.completed_at ? to : `/welcome?next=${encodeURIComponent(to)}`, set: keep(r, t, stay) };
 };

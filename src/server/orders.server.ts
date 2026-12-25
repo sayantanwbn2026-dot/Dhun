@@ -131,6 +131,40 @@ async function gotPaid(q: Q, o: Row, p: { amount: number; currency: string; labe
   await enqueue(q, "receipt", o.id, {}, `receipt:${o.id}`);
   if (right) await prepare(q, paid);
 }
+/** What a code or link is known by once it's locked away. */
+export const print = (text: string) => sign("stock", text);
+/** Hands over what was bought. `sealed` is the code or link, already locked away. */
+async function hand(q: Q, o: Row, method: string, sealed: string | null, who: string, mark: string | null = null) {
+  const ends = new Date(); ends.setMonth(ends.getMonth() + o.months);
+  await q("insert into deliveries (order_id, method, secret_encrypted, delivered_by, fingerprint) values ($1,$2,$3,$4,$5)", [o.id, method, sealed, who, mark]);
+  await move(q, o.id, "delivered", { delivered_at: new Date(), ends_at: ends });
+  await enqueue(q, "delivered", o.id, {}, `delivered:${o.id}`);
+  await log(q, who, "Delivered", o.id);
+}
+/** What can wait on the shelf to go out by itself. Null when a person switches each plan on. */
+export const shelf = () => (SHOP.delivery.method === "manual" ? null : SHOP.delivery.method ?? "code");
+export const AUTO = "Automatic delivery";
+/**
+ * Sends waiting codes to paid orders, the oldest first. It runs after a payment is written down and never as part of it,
+ * so nothing that goes wrong here can lose a payment. Held orders and open refund requests wait for a person.
+ */
+export async function serve() {
+  const method = shelf();
+  if (!method) return 0;
+  const ready = await q(
+    `select o.id from orders o where o.status = 'preparing' and o.hold_reason is null and exists (select 1 from stock s where s.plan_id = o.plan_id and s.method = $1 and s.used_at is null)
+     and not exists (select 1 from refunds r where r.order_id = o.id and r.status = 'requested') order by o.paid_at limit 200`, [method]);
+  let sent = 0;
+  for (const { id } of ready) await tx(async (q) => {
+    const [o] = await q("select * from orders where id = $1 and status = 'preparing' and hold_reason is null for update skip locked", [id]);
+    const [c] = o ? await q("select id, secret_encrypted from stock where plan_id = $1 and method = $2 and used_at is null order by id limit 1 for update skip locked", [o.plan_id, method]) : [];
+    if (!c) return;
+    await hand(q, o, method, c.secret_encrypted, AUTO);
+    await q("update stock set used_at = now(), order_id = $2, secret_encrypted = null where id = $1", [c.id, o.id]);
+    sent++;
+  }).catch((e) => console.error("[serve]", plainly(e)));
+  return sent;
+}
 /** Work can start once we know everything we need. */
 async function prepare(q: Q, o: Row) {
   if (o.status !== "paid" || o.hold_reason || (SHOP.delivery.method === "manual" && !o.account_email)) return;
@@ -165,6 +199,7 @@ export async function work(paymentId?: string) {
     }
     await q("update events set processed_at = now(), order_id = $2, error = null where id = $1", [id, o.id]);
   }).catch((e) => console.error("[events]", plainly(e)));
+  if (waiting.length) await serve();
 }
 /** `amount` is what went back: all of it, or the part for the time that wasn't used. */
 async function gotRefund(q: Q, o: Row, amount: number = o.amount) {
@@ -186,6 +221,7 @@ export async function settle(o: Row, giveUp = false) {
     if (now.provider_payment_id !== o.provider_payment_id) return;
     if (s.state === "succeeded") await gotPaid(q, now, s); else if (s.state === "failed") await gotFailed(q, now, s.reason);
   });
+  if (s.state === "succeeded") await serve();
 }
 
 /* ---------- the buyer's own view ---------- */
@@ -223,6 +259,7 @@ export type OrderView = Awaited<ReturnType<typeof view>>;
 
 export async function setAccount(o: Row, email: string) {
   await tx(async (q) => { const [n] = await q("update orders set account_email = $2 where id = $1 and delivered_at is null returning *", [o.id, email]); if (n) await prepare(q, n); });
+  await serve();
 }
 /** Once, and only for someone who knows how the order was paid. */
 export async function fixEmail(o: Row, email: string, proof: string): Promise<"ok" | "proof" | "used" | "busy"> {
@@ -250,10 +287,26 @@ export async function ordersOf(userId: string, email: string) {
   return rows.map((o) => ({ id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, total: price(o.amount, o.currency), paidAt: o.paid_at as Date, startsAt: o.delivered_at as Date | null, endsAt: o.ends_at as Date | null, reminders: o.reminders as boolean, href: linkTo(o) }));
 }
 export type MyOrder = Awaited<ReturnType<typeof ordersOf>>[number];
-/** For the main account: people who bought without signing in, by the address they gave. */
-export async function buyers(find: string) {
-  const rows = await q("select lower(email) as email, count(*)::int as n, max(paid_at) as last, (array_agg(country order by id desc))[1] as country from orders where user_id is null and paid_at is not null and ($1 = '' or strpos(lower(email), lower($1)) > 0) group by 1 order by 3 desc limit 200", [find.trim()]);
-  return rows as { email: string; n: number; last: string; country: string | null }[];
+/** What stayed with the shop from an order called `o`: what was paid, less what went back. */
+export const KEPT = "(o.amount - coalesce((select sum(r.amount) from refunds r where r.order_id = o.id and r.status = 'sent'), 0))";
+/** For the main account: everyone who has bought, with or without an account. The best customers first, or the latest. */
+export async function buyers(find: string, by: "spent" | "last" = "last") {
+  const rows = await q(
+    `with known as (select distinct on (lower(email)) lower(email) as e, user_id as id from orders where user_id is not null and paid_at is not null order by lower(email), id desc)
+     select (array_agg(coalesce(o.user_id, k.id) order by o.id desc))[1] as person, (array_agg(o.email order by o.id desc))[1] as email, count(*)::int as n, max(o.paid_at) as last,
+       (array_agg(o.country order by o.id desc) filter (where o.country is not null))[1] as country, o.currency, sum(${KEPT})::float8 as spent, bool_or(o.status = 'delivered' and o.ends_at > now()) as running
+     from orders o left join known k on k.e = lower(o.email) where o.paid_at is not null and ($1 = '' or strpos(lower(o.email), lower($1)) > 0) group by coalesce(o.user_id::text, k.id::text, lower(o.email)), o.currency order by ${by === "spent" ? "spent" : "last"} desc limit 200`, [find.trim()]);
+  return rows.map(({ spent, currency, ...r }) => ({ ...r, spent: price(spent, currency) })) as { person: string | null; email: string; n: number; last: string; country: string | null; spent: string; running: boolean }[];
+}
+/** How much these people have bought, for the list of customers. By account, or by the address they gave. */
+export async function bought(people: { id: string; email: string }[]) {
+  const out = new Map<string, { n: number; spent: string }>();
+  if (!people.length) return out;
+  const rows = await q(
+    `select p.id, o.currency, count(*)::int as n, sum(${KEPT})::float8 as spent from unnest($1::uuid[], $2::text[]) as p(id, email)
+     join orders o on (o.user_id = p.id or lower(o.email) = p.email) and o.paid_at is not null group by 1, 2 order by 3 desc`, [people.map((p) => p.id), people.map((p) => p.email.toLowerCase())]);
+  for (const r of rows) { const had = out.get(r.id); out.set(r.id, { n: (had?.n ?? 0) + r.n, spent: [had?.spent, price(r.spent, r.currency)].filter(Boolean).join(" + ") }); }
+  return out;
 }
 /** Emails someone the links to their paid orders. Nobody on the page learns whether there were any. */
 export async function sendLinks(email: string) {
@@ -270,11 +323,17 @@ const unused = (o: Row) => (o.status === "delivered" && o.delivered_at && o.ends
 export const log = (q: Q, who: string, action: string, id: number | null) => q("insert into desk_log (who, action, order_id) values ($1,$2,$3)", [who, action, id]);
 export const deskLog = (who: string, action: string) => log(q, who, action, null);
 
+/** Orders a person has to do something about: not delivered yet, held, or with a refund request. A dispute is settled with the bank, so it isn't one of them. */
+export const WAITS = "(o.status in ('paid', 'preparing') or exists (select 1 from refunds r where r.order_id = o.id and r.status = 'requested'))";
 export async function deskList(find: string) {
   const term = find.trim();
-  const rows = term
+  return shown(term
     ? await q("select * from orders where public_id = upper($1) or lower(email) = lower($1) order by id desc limit 50", [term])
-    : await q("select o.* from orders o left join refunds r on r.order_id = o.id and r.status = 'requested' where o.status in ('paid','preparing') or o.hold_reason is not null or r.id is not null order by o.promise_at nulls last, o.paid_at limit 200");
+    : await q(`select o.* from orders o where ${WAITS} order by o.promise_at nulls last, o.paid_at limit 200`));
+}
+export type DeskOrder = Awaited<ReturnType<typeof shown>>[number];
+/** Orders the way the people who handle them see them. */
+export async function shown(rows: Row[]) {
   const ids = rows.map((r) => r.id);
   const asks = ids.length ? await q("select order_id, reason, note from refunds where status = 'requested' and order_id = any($1)", [ids]) : [];
   const logs = ids.length ? await q("select order_id, who, action, at from desk_log where order_id = any($1) order by id desc", [ids]) : [];
@@ -295,12 +354,13 @@ export async function deskAct(who: string, publicId: string, act: "deliver" | "r
     if (o.status !== "preparing") return `An order that is ${o.status} can't be delivered.`;
     if (method !== "manual" && !text) return "Paste the code or link first.";
     if (method === "link" && !/^https:\/\//.test(text)) return "The link has to start with https://";
-    await tx(async (q) => {
-      const ends = new Date(); ends.setMonth(ends.getMonth() + o.months);
-      await q("insert into deliveries (order_id, method, secret_encrypted, delivered_by) values ($1,$2,$3,$4)", [o.id, method, text ? seal(text) : null, who]);
-      await move(q, o.id, "delivered", { delivered_at: new Date(), ends_at: ends });
-      await enqueue(q, "delivered", o.id, {}, `delivered:${o.id}`);
-      await log(q, who, "Delivered", o.id);
+    const mark = text ? print(text) : null;
+    return tx(async (q) => {
+      // A code works once, so it never goes to two buyers: not after someone else had it, and not again from the shelf.
+      if (method === "code" && (await q("select 1 from stock where fingerprint = $1 and used_at is not null union all select 1 from deliveries where fingerprint = $1", [mark])).length) return "This code has already gone to another order.";
+      if (mark) await q("update stock set used_at = now(), order_id = $2, secret_encrypted = null where fingerprint = $1 and used_at is null", [mark, o.id]);
+      await hand(q, o, method, text ? seal(text) : null, who, method === "code" ? mark : null);
+      return null;
     });
   } else if (act === "refund" || act === "part") {
     if (!isPaid(o.status) || o.status === "refunded" || !o.provider_payment_id) return `An order that is ${o.status} can't be refunded here.`;
@@ -317,6 +377,7 @@ export async function deskAct(who: string, publicId: string, act: "deliver" | "r
       return true;
     });
     if (!done) return "Nobody is asking for a refund on this order.";
+    await serve(); // it waited for this answer
   } else if (act === "resend") {
     const kind = o.status === "delivered" ? "delivered" : o.status === "refunded" ? "refunded" : isPaid(o.status) ? "receipt" : null;
     if (!kind) return "There is no email to send yet.";
@@ -324,6 +385,7 @@ export async function deskAct(who: string, publicId: string, act: "deliver" | "r
   } else {
     if (!o.hold_reason || o.status !== "paid") return "This order can't be released.";
     await tx(async (q) => { const [n] = await q("update orders set hold_reason = null where id = $1 returning *", [o.id]); await prepare(q, n); await log(q, who, "Released from hold", o.id); });
+    await serve();
   }
   return null;
 }

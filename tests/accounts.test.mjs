@@ -93,19 +93,19 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
   const shop = (b, body) => b.post("/api/admin/shop", body), idOf = async (email) => (await sb.db.query("select id from auth.users where email = $1", [email])).rows[0].id;
   await t.test("the main account signs in anywhere and always lands in its own place, apart from customers", async () => {
     const m = browser(); await m.signIn("ben@example.com"); await m.post("/api/me", { ...details, name: "Ben" });
-    assert.equal(await m.signIn("owner@example.com", "The Owner", "/account"), "/admin");
+    assert.equal(await m.signIn("owner@example.com", "The Owner", "/account"), "/dashboard");
     assert.deepEqual([...m.jar.keys()].sort(), ["dhun_cms_at", "dhun_cms_rt", "dhun_in"], "no customer's cookies are left");
     assert.ok(m.flags.filter((c) => /cms_[ar]t=[^;]/.test(c)).every((c) => /HttpOnly/.test(c) && /SameSite=Strict/.test(c)));
     const { me } = (await m.get("/api/me")).body; assert.deepEqual([me.owner, me.complete, me.email], [true, true, "owner@example.com"]);
     assert.equal((await m.post("/api/me/delete", { sure: true })).status, 403);
-    assert.equal((await browser().post("/api/auth/email", { do: "in", email: "owner@example.com", password: "main-pass-42x", stay: false })).body.to, "/admin");
+    assert.equal((await browser().post("/api/auth/email", { do: "in", email: "owner@example.com", password: "main-pass-42x", stay: false })).body.to, "/dashboard");
     await m.signIn("ben@example.com"); assert.ok(m.jar.has("dhun_rt") && !m.jar.has("dhun_cms_rt")); assert.equal((await m.get("/api/desk")).status, 401);
     // Someone signed in as the main account before it had its own place carries on there.
     const o = browser(); await o.signIn("owner@example.com"); o.jar.set("dhun_at", o.jar.get("dhun_cms_at")); o.jar.set("dhun_rt", o.jar.get("dhun_cms_rt")); o.jar.delete("dhun_cms_at"); o.jar.delete("dhun_cms_rt");
     assert.equal((await o.get("/api/me")).body.me.owner, true); assert.ok(o.jar.has("dhun_cms_rt") && !o.jar.has("dhun_rt"));
   });
   await t.test("orders, customers and chats are the main account's alone", async () => {
-    const ASK = [{ do: "count" }, { do: "chats", show: "all" }, { do: "people", show: "all" }, { do: "buyers" }, { do: "person", id: await idOf("ben@example.com") }, { do: "block", id: await idOf("ben@example.com"), on: true }, { do: "erase", id: await idOf("ben@example.com") }];
+    const ASK = [{ do: "count" }, { do: "chats", show: "all" }, { do: "people", show: "all" }, { do: "person", id: await idOf("ben@example.com") }, { do: "block", id: await idOf("ben@example.com"), on: true }, { do: "erase", id: await idOf("ben@example.com") }];
     for (const b of [browser(), asha]) assert.equal((await b.get("/api/desk")).status, 401);
     // A customer's own pass, put where the main account's belongs, opens nothing either.
     const sly = browser(); await sly.signIn("asha@example.com"); sly.jar.set("dhun_cms_at", sly.jar.get("dhun_at")); sly.jar.set("dhun_cms_rt", sly.jar.get("dhun_rt"));
@@ -120,7 +120,8 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
     assert.deepEqual([one.person.name, one.person.phone, one.person.ways, one.orders.length], ["Asha Rao", "+919812345678", ["google"], 2]); assert.ok(!JSON.stringify(one).includes("#t="), "no keys to their orders");
     assert.equal((await shop(owner, { do: "note", id: ben_id, note: "Paid twice", labels: ["Regular"] })).status, 200); assert.equal((await shop(owner, { do: "people", find: "paid twice", show: "all" })).body.list.total, 1);
     assert.ok(!JSON.stringify((await ben.get("/api/me?orders=1")).body).includes("Paid twice"));
-    assert.deepEqual((await shop(owner, { do: "buyers" })).body.buyers.map((b) => b.email), ["someone@example.com", "asha@example.com"]);
+    // Everyone who paid, the latest first: two of these without signing in, one for someone else while signed in.
+    assert.deepEqual((await owner.post("/api/admin/dash", { do: "buyers", by: "last" })).body.buyers.map((b) => [b.email, !!b.person]), [["someone@example.com", false], ["asha@example.com", false], ["gift@example.com", true]]);
     await ben.signIn("ben@example.com");
     assert.equal((await shop(owner, { do: "block", id: ben_id, on: true })).status, 200);
     assert.equal((await ben.get("/api/me")).status, 401);

@@ -1,33 +1,14 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { FIXED, LOOK } from "@/content/defaults";
 import { KINDS, SLUG, TAKEN, cleanPage } from "@/content/schema";
 import type { Block, PageDoc, Values } from "@/content/types";
-import { Cross, slugOf } from "./Fields";
+import { slugOf } from "./Fields";
 import { Glyph } from "./Glyph";
+import { Box, Sure, ago } from "./parts";
 import { addPage, ask, change, changed, discard, movePage, own, pageOf, publish, reason, removePage, say, st, useAdmin } from "./state";
 
-export function Box({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
-  const box = useRef<HTMLDialogElement>(null), id = useId();
-  useEffect(() => { const d = box.current!; if (!d.open) d.showModal(); }, []);
-  return (
-    <dialog ref={box} className="ad-box" data-wide={wide || undefined} aria-labelledby={id} onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) box.current!.close(); }}>
-      <div className="ad-box-in">
-        <header><h2 id={id}>{title}</h2><button type="button" className="ad-x" aria-label="Close" onClick={() => box.current!.close()}><Cross /></button></header>
-        {children}
-      </div>
-    </dialog>
-  );
-}
 export const PARTS: Record<string, string> = { site: "Menu and footer", shop: "Shop and prices", countries: "Prices by country", design: "Design", words: "Other words" };
 export const nameOf = (id: string) => PARTS[id] ?? pageOf(id)?.name ?? id;
-const FEW = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-export function ago(at: string) {
-  const s = (Date.parse(at) - Date.now()) / 1000;
-  if (s > -60) return "just now";
-  for (const [unit, n] of [["minute", 60], ["hour", 3600], ["day", 86400]] as const) if (-s < n * (unit === "day" ? 30 : unit === "hour" ? 24 : 60)) return FEW.format(Math.round(s / n), unit);
-  return new Date(at).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" });
-}
-
 export function Publish({ onClose, onOpen }: { onClose: () => void; onOpen: (id: string) => void }) {
   useAdmin();
   const list = changed(), [off, setOff] = useState<string[]>([]), [busy, setBusy] = useState(false), [bad, setBad] = useState(""), picked = list.filter((id) => !off.includes(id));
@@ -44,16 +25,6 @@ export function Publish({ onClose, onOpen }: { onClose: () => void; onOpen: (id:
         <p className="co-err" role="alert">{bad}</p>
         <div className="ad-end"><button type="button" className="btn" disabled={busy || !picked.length} onClick={go}>{busy ? "Publishing" : picked.length === list.length ? "Publish" : `Publish ${picked.length} of ${list.length}`}</button></div>
       </> : <p>There is nothing new to publish. Whatever you change is kept here until you put it on the site.</p>}
-    </Box>
-  );
-}
-
-export function Sure({ title, text, action, no = "Keep it", onYes, onClose }: { title: string; text: string; action: string; no?: string; onYes: () => Promise<unknown>; onClose: () => void }) {
-  const [busy, setBusy] = useState(false), [bad, setBad] = useState("");
-  return (
-    <Box title={title} onClose={onClose}>
-      <p>{text}</p><p className="co-err" role="alert">{bad}</p>
-      <div className="ad-end"><button type="button" className="btn btn-line" onClick={onClose}>{no}</button><button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); try { await onYes(); onClose(); } catch (e) { setBad(reason(e)); setBusy(false); } }}>{action}</button></div>
     </Box>
   );
 }

@@ -7,7 +7,7 @@ import { Room } from "./Room";
 import { begin, closeChat, openChat, useChat } from "./store";
 
 /** Screens with their own full layout. The chat can still be opened there from a link. */
-const BARE = /^\/(admin|desk|checkout|side-b|studio|guitar|splitter|tuner|sign-in|welcome|help)(\/|$)/;
+const BARE = /^\/(admin|dashboard|desk|checkout|side-b|studio|guitar|splitter|tuner|sign-in|welcome|help)(\/|$)/;
 
 /** Whether the button in the top bar can be seen right now. It says so itself, because pages bring their bar at different moments. */
 let top = false; const told = new Set<() => void>();
@@ -40,7 +40,7 @@ function InBar() {
 export function ChatHost() {
   const { site } = useContent(), { open } = useChat(), path = useRouterState({ select: (s) => s.location.pathname }), shown = useShown(), inBar = useTop();
   const preview = path.startsWith("/preview");
-  useEffect(() => { if (site.chat && !preview && !path.startsWith("/admin")) begin(); }, [site.chat, preview, path]);
+  useEffect(() => { if (site.chat && !preview && !/^\/(admin|dashboard)/.test(path)) begin(); }, [site.chat, preview, path]);
   return <>{shown && !inBar && <Button className="ch-btn" />}{open && <Panel />}</>;
 }
 function Panel() {

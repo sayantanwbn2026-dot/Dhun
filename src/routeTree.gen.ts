@@ -15,6 +15,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DeskRouteImport } from './routes/desk'
 import { Route as GuitarRouteImport } from './routes/guitar'
 import { Route as HelpRouteImport } from './routes/help'
@@ -48,6 +49,7 @@ import { Route as ApiShopRouteImport } from './routes/api/shop'
 import { Route as MediaNameRouteImport } from './routes/media.$name'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as ApiAdminIndexRouteImport } from './routes/api/admin/index'
+import { Route as ApiAdminDashRouteImport } from './routes/api/admin/dash'
 import { Route as ApiAdminLoginRouteImport } from './routes/api/admin/login'
 import { Route as ApiAdminMediaRouteImport } from './routes/api/admin/media'
 import { Route as ApiAdminShopRouteImport } from './routes/api/admin/shop'
@@ -92,6 +94,11 @@ const AdminRoute = AdminRouteImport.update({
 const CheckoutRoute = CheckoutRouteImport.update({
   id: '/checkout',
   path: '/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DeskRoute = DeskRouteImport.update({
@@ -259,6 +266,11 @@ const ApiAdminIndexRoute = ApiAdminIndexRouteImport.update({
   path: '/api/admin/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminDashRoute = ApiAdminDashRouteImport.update({
+  id: '/api/admin/dash',
+  path: '/api/admin/dash',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminLoginRoute = ApiAdminLoginRouteImport.update({
   id: '/api/admin/login',
   path: '/api/admin/login',
@@ -342,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/checkout': typeof CheckoutRoute
+  '/dashboard': typeof DashboardRoute
   '/desk': typeof DeskRoute
   '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
@@ -374,6 +387,7 @@ export interface FileRoutesByFullPath {
   '/api/shop': typeof ApiShopRoute
   '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
+  '/api/admin/dash': typeof ApiAdminDashRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
   '/api/admin/shop': typeof ApiAdminShopRoute
@@ -398,6 +412,7 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/checkout': typeof CheckoutRoute
+  '/dashboard': typeof DashboardRoute
   '/desk': typeof DeskRoute
   '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
@@ -430,6 +445,7 @@ export interface FileRoutesByTo {
   '/api/shop': typeof ApiShopRoute
   '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
+  '/api/admin/dash': typeof ApiAdminDashRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
   '/api/admin/shop': typeof ApiAdminShopRoute
@@ -455,6 +471,7 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/checkout': typeof CheckoutRoute
+  '/dashboard': typeof DashboardRoute
   '/desk': typeof DeskRoute
   '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
@@ -487,6 +504,7 @@ export interface FileRoutesById {
   '/api/shop': typeof ApiShopRoute
   '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
+  '/api/admin/dash': typeof ApiAdminDashRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
   '/api/admin/shop': typeof ApiAdminShopRoute
@@ -513,6 +531,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/checkout'
+    | '/dashboard'
     | '/desk'
     | '/guitar'
     | '/help'
@@ -545,6 +564,7 @@ export interface FileRouteTypes {
     | '/api/shop'
     | '/media/$name'
     | '/order/$id'
+    | '/api/admin/dash'
     | '/api/admin/login'
     | '/api/admin/media'
     | '/api/admin/shop'
@@ -569,6 +589,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/checkout'
+    | '/dashboard'
     | '/desk'
     | '/guitar'
     | '/help'
@@ -601,6 +622,7 @@ export interface FileRouteTypes {
     | '/api/shop'
     | '/media/$name'
     | '/order/$id'
+    | '/api/admin/dash'
     | '/api/admin/login'
     | '/api/admin/media'
     | '/api/admin/shop'
@@ -625,6 +647,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/admin'
     | '/checkout'
+    | '/dashboard'
     | '/desk'
     | '/guitar'
     | '/help'
@@ -657,6 +680,7 @@ export interface FileRouteTypes {
     | '/api/shop'
     | '/media/$name'
     | '/order/$id'
+    | '/api/admin/dash'
     | '/api/admin/login'
     | '/api/admin/media'
     | '/api/admin/shop'
@@ -682,6 +706,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   AdminRoute: typeof AdminRoute
   CheckoutRoute: typeof CheckoutRoute
+  DashboardRoute: typeof DashboardRoute
   DeskRoute: typeof DeskRoute
   GuitarRoute: typeof GuitarRoute
   HelpRoute: typeof HelpRoute
@@ -714,6 +739,7 @@ export interface RootRouteChildren {
   ApiShopRoute: typeof ApiShopRoute
   MediaNameRoute: typeof MediaNameRoute
   OrderIdRoute: typeof OrderIdRoute
+  ApiAdminDashRoute: typeof ApiAdminDashRoute
   ApiAdminLoginRoute: typeof ApiAdminLoginRoute
   ApiAdminMediaRoute: typeof ApiAdminMediaRoute
   ApiAdminShopRoute: typeof ApiAdminShopRoute
@@ -774,6 +800,13 @@ declare module '@tanstack/react-router' {
       path: '/checkout'
       fullPath: '/checkout'
       preLoaderRoute: typeof CheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/desk': {
@@ -1007,6 +1040,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/dash': {
+      id: '/api/admin/dash'
+      path: '/api/admin/dash'
+      fullPath: '/api/admin/dash'
+      preLoaderRoute: typeof ApiAdminDashRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/login': {
       id: '/api/admin/login'
       path: '/api/admin/login'
@@ -1122,6 +1162,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   AdminRoute: AdminRoute,
   CheckoutRoute: CheckoutRoute,
+  DashboardRoute: DashboardRoute,
   DeskRoute: DeskRoute,
   GuitarRoute: GuitarRoute,
   HelpRoute: HelpRoute,
@@ -1154,6 +1195,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiShopRoute: ApiShopRoute,
   MediaNameRoute: MediaNameRoute,
   OrderIdRoute: OrderIdRoute,
+  ApiAdminDashRoute: ApiAdminDashRoute,
   ApiAdminLoginRoute: ApiAdminLoginRoute,
   ApiAdminMediaRoute: ApiAdminMediaRoute,
   ApiAdminShopRoute: ApiAdminShopRoute,

@@ -8,13 +8,13 @@ import { w } from "@/content/say";
 /** The way in, or the way to your own page. */
 export function AccountLink({ className }: { className?: string }) {
   const { status, likely, me } = useMe();
-  if (me?.owner) return <a className={className} href="/admin">{w("Run the shop")}</a>;
+  if (me?.owner) return <a className={className} href="/dashboard">{w("Dashboard")}</a>;
   return status === "in" || likely ? <Link className={className} to="/account">{w("Account")}</Link> : <Link className={className} to="/sign-in">{w("Sign in")}</Link>;
 }
 const Face = () => <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="8" r="3.8" /><path d="M4.8 20.5c.6-4.3 3.4-6.5 7.2-6.5s6.6 2.2 7.2 6.5" /></svg>;
 
 /** The main account runs the shop from here instead of having a customer's pages. */
-const MAIN: [to: string, name: () => string][] = [["/admin?at=chats", () => w("Chats")], ["/admin?at=customers", () => w("Customers")], ["/admin?at=orders", () => w("Orders")], ["/admin", () => w("Edit the site")]];
+const MAIN: [to: string, name: () => string][] = [["/dashboard", () => w("Dashboard")], ["/admin", () => w("Edit the site")]];
 
 /** The top right corner of every page: Sign in, or your own button once you have. */
 export function SignButton() {

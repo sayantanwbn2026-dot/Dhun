@@ -150,6 +150,14 @@ test("account rules in the database", async (t) => {
     assert.equal(await one(owner, "public.chat_delete($1)", [id]), true); assert.equal(await read(a), null); assert.equal((await db.query("select count(*)::int as n from private.chat_messages")).rows[0].n, 0);
     await sayAs(a, "Starting over");
   });
+  await t.test("saved replies and costs are the main account's alone", async () => {
+    const keep = (who, name, body) => one(who, "public.main_keep($1, $2)", [name, JSON.stringify(body)]);
+    for (const who of [null, a, b]) { await assert.rejects(keep(who, "costs", {}), /not_owner|permission denied/); await assert.rejects(one(who, "public.main_kept()"), /not_owner|permission denied/); }
+    for (const who of [null, a, owner]) await assert.rejects(as(who, "select * from private.main_kept"), /permission denied/);
+    assert.deepEqual(await one(owner, "public.main_kept()"), {}); await keep(owner, "costs", { USD: { monthly: 1 } }); await keep(owner, "costs", { USD: { monthly: 2 } }); await keep(owner, "replies", []);
+    assert.deepEqual(await one(owner, "public.main_kept()"), { costs: { USD: { monthly: 2 } }, replies: [] });
+    await assert.rejects(keep(owner, "other", {}), /check/); await assert.rejects(keep(owner, "replies", ["x".repeat(70000)]), /check/);
+  });
   await t.test("deleting an account takes everything with it", async () => {
     await as(a, "select public.delete_me()");
     assert.equal((await db.query("select * from public.profiles where id = $1", [a])).rows.length, 0);

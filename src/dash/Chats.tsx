@@ -1,22 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { pathOf } from "@/content/store";
+import { content, pathOf } from "@/content/store";
 import { Lines, Write } from "@/chat/Room";
 import type { Line } from "@/server/chat.server";
 import type { ChatList, ChatRow, OpenChat } from "@/server/shop.server";
-import { Sure, ago } from "./Dialogs";
-import { Head } from "./PageEditor";
-import { pageIds, pageOf, reason, say, setFresh, shop, st } from "./state";
+import { Head, Sure, ago } from "@/admin/parts";
+import { dash, reason, say, shop } from "@/admin/state";
+import { planOf } from "@/shop/money";
+import type { OrderRow } from "@/server/dash.server";
+import { STATUS, type Go } from "./bits";
+import { Replies } from "./Replies";
+import { setUnread } from "./state";
 
+const PLACES = (): Record<string, string> => Object.fromEntries(Object.entries(content.pages).map(([id, p]) => [pathOf(id), p.name]));
 type Show = "open" | "done" | "all";
-/** The page by the name it has in the menu on the left. */
-const placeOf = (path: string | null) => (!path ? "" : path === "/account" ? "their account" : pageOf(pageIds().find((id) => pathOf(id.slice(5)) === path) ?? "")?.name ?? path);
+/** The page by the name it has in the editor. */
+const placeOf = (path: string | null) => (!path ? "" : path === "/account" ? "their account" : PLACES()[path] ?? path);
 const nameOf = (c: { name: string | null; email: string | null }) => c.name ?? c.email ?? "Someone new";
 
 /** Everyone who has written, newest first, with the chat that is open beside them. */
-export function Chats({ id, go }: { id: string; go: (at: string, sec?: string) => void }) {
+export function Chats({ id, go }: { id: string; go: Go }) {
   const [list, setList] = useState<ChatList | null>(null), [show, setShow] = useState<Show>("open"), [find, setFind] = useState(""), [bad, setBad] = useState(""), [bell, setBell] = useState(() => ("Notification" in window ? Notification.permission : "denied"));
   const load = useCallback(async () => {
-    try { const { list } = await shop<{ list: ChatList }>({ do: "chats", find, show }); setList(list); setFresh(list.unread); setBad(""); } catch (e) { setBad(reason(e)); }
+    try { const { list } = await shop<{ list: ChatList }>({ do: "chats", find, show }); setList(list); setUnread(list.unread); setBad(""); } catch (e) { setBad(reason(e)); }
   }, [find, show]);
   useEffect(() => {
     let timer = 0, gone = false;
@@ -27,7 +32,7 @@ export function Chats({ id, go }: { id: string; go: (at: string, sec?: string) =
   return (
     <div className="ad-chats" data-open={id || undefined}>
       <section className="ad-people" aria-label="Everyone who has written">
-        <Head title="Chats">{bell === "default" && <button type="button" className="link" onClick={() => void Notification.requestPermission().then(setBell)}>Tell me about new ones</button>}</Head>
+        <Head title="Chats">{bell === "default" && <button type="button" className="link" onClick={() => void Notification.requestPermission().then(setBell)}>Tell me about new chats</button>}</Head>
         <div className="ad-find-row">
           <div className="co-field ad-find"><label htmlFor="chat-find">Name, email or a word</label><input id="chat-find" type="search" value={find} onChange={(e) => setFind(e.target.value)} autoComplete="off" spellCheck={false} /></div>
           <div className="ad-tabs" role="group" aria-label="Show">{([["open", "Open"], ["done", "Done"], ["all", "All"]] as [Show, string][]).map(([k, name]) => <button key={k} type="button" aria-pressed={!find && show === k} onClick={() => { setFind(""); setShow(k); }}>{name}{k === "open" && list?.open ? ` ${list.open}` : ""}</button>)}</div>
@@ -49,8 +54,8 @@ function Row({ c, on, open }: { c: ChatRow; on: boolean; open: () => void }) {
   );
 }
 
-function Talk({ id, go, changed }: { id: string; go: (at: string, sec?: string) => void; changed: () => void }) {
-  const [c, setC] = useState<OpenChat | null>(null), [bad, setBad] = useState(""), [sure, setSure] = useState(false), last = useRef(0), told = useRef(changed);
+function Talk({ id, go, changed }: { id: string; go: Go; changed: () => void }) {
+  const [c, setC] = useState<OpenChat | null>(null), [bad, setBad] = useState(""), [sure, setSure] = useState(false), [put, setPut] = useState<{ text: string; n: number }>(), last = useRef(0), told = useRef(changed);
   told.current = changed;
   const add = useCallback((more: Line[]) => setC((c) => c && { ...c, messages: [...c.messages, ...more.filter((m) => !c.messages.some((o) => o.id === m.id))] }), []);
   useEffect(() => {
@@ -91,7 +96,7 @@ function Talk({ id, go, changed }: { id: string; go: (at: string, sec?: string) 
         <button type="button" className="ad-back" onClick={() => go("chats")}><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M8 1.5L3.5 6 8 10.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>All chats</button>
         <div><h2>{nameOf(c)}</h2><p>{c.guest ? (c.email ? <>{c.name === null && "Not signed in. "}They typed this email, so check before you tell them about an order.</> : "Not signed in, and left no email.") : `${c.email}. Signed in.${c.blocked ? " Blocked." : ""}`}{from && ` Wrote from ${from}.`}</p></div>
         <div className="ad-acts">
-          {order && <button type="button" className="link" onClick={() => { st.seek = order; go("orders"); }}>Open order</button>}
+          {order && <button type="button" className="link" onClick={() => go("orders", order)}>Open order</button>}
           {c.person && <button type="button" className="link" onClick={() => go("customers", c.person!)}>Open customer</button>}
           <button type="button" className="link" onClick={() => void done()}>{c.done ? "Open again" : "Done"}</button>
           <button type="button" className="link" onClick={() => setSure(true)}>Delete</button>
@@ -99,8 +104,23 @@ function Talk({ id, go, changed }: { id: string; go: (at: string, sec?: string) 
       </header>
       {c.messages.length ? <Lines list={c.messages} mine="us" names={["You", nameOf(c)]} today="Today" before="Yesterday" /> : <p className="ad-none">Nothing written yet. Your message shows up in their chat on the site.</p>}
       {bad && <p className="co-err" role="alert">{bad}</p>}
-      <Write label="Your answer" button="Send" focus send={answer} />
+      <div className="da-beside">
+        <Latest email={c.email} go={go} sure={!c.guest} />
+        <Replies name={c.name} use={(text) => setPut((o) => ({ text, n: (o?.n ?? 0) + 1 }))} />
+      </div>
+      <Write label="Your answer" button="Send" focus put={put} send={answer} />
       {sure && <Sure title="Delete this chat?" text="Every message in it goes away, for them too. This can't be undone." action="Delete it" onYes={async () => { await shop({ do: "drop", id }); go("chats"); told.current(); say("The chat is deleted."); }} onClose={() => setSure(false)} />}
     </>
   );
+}
+/** What they bought last, so an answer doesn't need a second look somewhere else. */
+function Latest({ email, sure, go }: { email: string | null; /** They are signed in, so the address is really theirs. */ sure: boolean; go: Go }) {
+  const [o, setO] = useState<OrderRow | null>(null), [n, setN] = useState(0);
+  useEffect(() => {
+    let gone = false; setO(null);
+    if (email) void dash<{ orders: OrderRow[]; total: number }>({ do: "orders", show: "all", find: email, exact: true, take: 1 }).then((r) => { if (!gone && r.orders[0]) { setO(r.orders[0]); setN(r.total); } }).catch(() => {});
+    return () => { gone = true; };
+  }, [email]);
+  if (!o) return null;
+  return <p className="da-latest"><span>{sure ? "Last order" : "Last order with this email"}: {planOf(o.plan).label}, {o.total}. {STATUS[o.status]}{o.deliveredAt && o.status === "delivered" ? ` ${ago(o.deliveredAt)}` : `, paid ${ago(o.at)}`}.{n > 1 && ` ${n} orders in all.`}</span><button type="button" className="link" onClick={() => go("orders", o.id)}>Open it</button></p>;
 }

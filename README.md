@@ -18,7 +18,8 @@ A shop for 1, 3 and 12 months of Spotify Premium at India's price. "Dhun" is a w
 | `/orders` | A lost order link, sent again to the buyer's own address |
 | `/help` | Ways to get help, and a form that writes to the desk |
 | `/about`, `/terms`, `/privacy` | Who runs the shop, the rules, and what is kept and why |
-| `/admin` | For the owner: change anything on the site |
+| `/admin` | For the owner: change anything on the site. Only words, pictures, prices and design |
+| `/dashboard` | For the owner: orders, chats, customers and how the business is doing |
 | `/desk` | For staff: waiting orders, deliver, refund |
 
 ## Run it
@@ -102,7 +103,7 @@ The tables are already in the Supabase project `dhun` (`supabase/migrations`). T
    Authorised redirect URI: `https://tqjkqhgzcxggsxnumlox.supabase.co/auth/v1/callback`. Publish the consent screen, or only listed test users can sign in.
 2. **Supabase, Authentication, Sign In / Providers, Google.** Switch it on and paste the client ID and secret there. They never go in this code.
 3. **Supabase, Authentication, URL Configuration.** Site URL: your site. Redirect URLs: `https://your-domain/**` and `http://localhost:5174/**`. The links in the emails and Google both come back through these.
-4. **Make the main account.** In Supabase, Authentication, Users, *Add user*, with *Auto Confirm User* ticked. The first account made this way that signs in at `/admin` runs the shop, and stays the only one. It is never a customer: it can't be blocked, deleted from the website or written to in the chat. Orders, customers, chats and the editor are all under `/admin`. To move it to another address, empty `private.editors` in the SQL editor and sign in at `/admin` with the new account.
+4. **Make the main account.** In Supabase, Authentication, Users, *Add user*, with *Auto Confirm User* ticked. The first account made this way that signs in at `/admin` runs the shop, and stays the only one. It is never a customer: it can't be blocked, deleted from the website or written to in the chat. The same sign-in opens `/dashboard` for the business and `/admin` for the website. To move it to another address, empty `private.editors` in the SQL editor and sign in at `/admin` with the new account.
 5. **Email and password.** Supabase only sends emails to your own team until you connect an email service. Under Authentication, Emails, SMTP Settings, add one (Resend, Brevo, Postmark or similar).
    The standard emails work as they are: the link in *Confirm signup* signs people in, and the one in *Reset password* lets them choose a new one. In another browser than the one that asked, they confirm or save and then sign in with the password, so nobody can be led into someone else's account.
    If you would rather send a code, put `<p>Your code: <strong>{{ .Token }}</strong></p>` in both templates. People type it under *My email has a code*. (Newer projects on the free plan can only change templates after an email service is connected.)
@@ -113,11 +114,26 @@ Until steps 1 to 3 are done, the Google button says it isn't open yet. Until ste
 How it is kept safe: tokens stay in cookies that scripts can't read, the database itself decides who sees which row, who runs the shop can't be changed from the website, the main account's cookies are sent from this site's own pages only and end after two weeks, and the server holds no secret Supabase key.
 `/privacy` says what is kept and why. Have it checked against the law where you sell.
 
-## The chat, the customers and the orders
+## Run the shop: `/dashboard`
 
-- **The chat** opens from the top bar of every shop page, and is on `/help`. Everything lands under Chats at `/admin`. It lives in Supabase (`private.chats`). Someone signed in has their account's chat. A guest has the one whose secret is in a cookie no script can read, and takes it along when they sign in. The database keeps only a fingerprint of that secret. It can be switched off under Menu and footer.
+Signing in with the main account lands here. The account menu on the site has a *Dashboard* link too. `/admin` only edits the website.
+
+- **Overview**: what waits for you, then revenue, orders, refunds and disputes against the period before, a chart, and where the money comes from. It can be filtered by time, plan and country, and downloaded. Days follow the clock of the person looking. Money in different currencies is never added together.
+- **Orders**, **Chats**, **Customers**: find anyone, see everything about one order or person on one page, answer with saved replies, deliver, refund.
+- **Renewals**: plans that end soon and people who didn't come back. One reminder a plan, whoever sends it first: you, or the shop a week before. Nobody who switched reminders off gets one.
+- **Checkout**: how many people open the checkout, press pay and finish, and where the rest stop. It is counted without anything that points to a person.
+- **Profit**: what is left after what each plan costs you and what the payment company takes. You type those in, and only you see them.
+- **Automatic delivery**: add codes, and each goes out by itself the moment an order is paid. Held orders and refund requests wait for a person. One code never goes to two buyers.
+- **Team**: people who may help with orders at `/desk`. Taking someone off locks them out at once. **Activity** shows who did what.
+
+The orders are in the shop's own database, so the numbers start when `DATABASE_URL` is set. Until then a practice shop on Vercel says so and shows no numbers.
+How it works: `src/dash` draws it, `src/server/dash.server.ts` answers it. Every question first asks Supabase whether the main account is calling. The tables are in `migrations/005_dashboard.sql` and `supabase/migrations/20261230090000_dashboard.sql`.
+
+## The chat, the customers and the helpers
+
+- **The chat** opens from the top bar of every shop page, and is on `/help`. Everything lands under Chats at `/dashboard`. It lives in Supabase (`private.chats`). Someone signed in has their account's chat. A guest has the one whose secret is in a cookie no script can read, and takes it along when they sign in. The database keeps only a fingerprint of that secret. It can be switched off under Menu and footer.
 - **Customers** are everyone with an account: search, labels, private notes, their orders and chat, block, sign out everywhere, delete, and a download of one person or of the list.
-- **Helpers** listed in `DESK_STAFF` get in at `/desk` with a link by email. They see orders and nothing else.
+- **Helpers** on the team list, or in `DESK_STAFF`, get in at `/desk` with a link by email. They see orders and nothing else.
 - The rules are functions in `supabase/migrations/20261229090000_main_account_and_chat.sql`. Every one that shows more than a visitor's own things asks first whether the main account is calling.
 
 ## Build and serve
@@ -146,7 +162,7 @@ npm run build
 npm test
 ```
 
-The account, editor, content and database tests start everything they need, with a stand-in for Supabase, and never touch the real project. The money and desk tests (`server.test.mjs`, `desk.test.mjs`) use a site that is already running: `BASE`, `DATA_DIR`, `APP_SECRET` and `DESK_STAFF` tell them which one, and have to match its own values. The desk tests are skipped without `DESK_STAFF`.
+The account, dashboard, editor, content and database tests start everything they need, with a stand-in for Supabase, and never touch the real project. The money and desk tests (`server.test.mjs`, `desk.test.mjs`) use a site that is already running: `BASE`, `DATA_DIR`, `APP_SECRET` and `DESK_STAFF` tell them which one, and have to match its own values. The desk tests are skipped without `DESK_STAFF`.
 
 ## How payments stay correct
 

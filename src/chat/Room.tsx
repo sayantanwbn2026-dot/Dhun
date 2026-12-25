@@ -36,9 +36,10 @@ export function Lines({ list, mine, names, today, before }: { list: Line[]; mine
 }
 
 /** One box that grows with what is typed. Enter sends on a keyboard, and starts a new line on a phone. */
-export function Write({ label, button, start = "", focus, send }: { label: string; button: string; start?: string; focus?: boolean; send: (text: string) => Promise<string> }) {
+export function Write({ label, button, start = "", focus, put, send }: { label: string; button: string; start?: string; focus?: boolean; /** Words to add to what is there. A new `n` adds them again. */ put?: { text: string; n: number }; send: (text: string) => Promise<string> }) {
   const [text, setText] = useState(start), [bad, setBad] = useState(""), [busy, setBusy] = useState(false), box = useRef<HTMLTextAreaElement>(null), id = useId();
   useEffect(() => { if (start) setText((t) => t.trim() ? t : start); }, [start]);
+  useEffect(() => { if (put) { setText((t) => (t.trim() ? `${t.trimEnd()}\n${put.text}` : put.text).slice(0, 2000)); box.current?.focus({ preventScroll: true }); } }, [put]);
   useEffect(() => { if (focus) { const el = box.current!; el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); } }, [focus]);
   useLayoutEffect(() => { const el = box.current!; el.style.height = "0"; const h = el.scrollHeight; el.style.height = h ? `${Math.min(h, 168)}px` : ""; /* not on screen yet: the usual height */ }, [text]);
   const go = async (e?: FormEvent) => {
@@ -66,7 +67,7 @@ export function Write({ label, button, start = "", focus, send }: { label: strin
 export function Room({ focus, start }: { focus?: boolean; start?: string }) {
   const { phase, chat } = useChat(), list = chat?.messages ?? [];
   useEffect(() => watch(), []);
-  if (phase === "main") return <div className="ch-room"><div className="ch-empty"><p>{w("You're signed in as the main account. Everyone's chats are in the editor.")}</p><p><a className="btn" href="/admin?at=chats">{w("Open the chats")}</a></p></div></div>;
+  if (phase === "main") return <div className="ch-room"><div className="ch-empty"><p>{w("You're signed in as the main account. Everyone's chats are on your dashboard.")}</p><p><a className="btn" href="/dashboard?at=chats">{w("Open the chats")}</a></p></div></div>;
   return (
     <div className="ch-room">
       {list.length ? <Lines list={list} mine="them" names={[w("You"), SHOP.brand]} today={w("Today")} before={w("Yesterday")} />

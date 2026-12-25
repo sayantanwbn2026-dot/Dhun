@@ -25,12 +25,3 @@ export async function flush() {
     await q(`insert into measures (name, plan, method, device, country, reason, seconds) values ${part.map((_, k) => `(${[1, 2, 3, 4, 5, 6, 7].map((n) => `$${k * 7 + n}`).join()})`).join()}`, v);
   }
 }
-export async function five() {
-  await flush();
-  const [r] = await q(`select count(*) filter (where name = 'plan_opened')::int opened, count(*) filter (where name = 'paid')::int paid,
-    count(*) filter (where name = 'paid' and method = 'wallet')::int wallet, (percentile_cont(0.5) within group (order by seconds) filter (where name = 'paid'))::int seconds
-    from measures where at > now() - interval '30 days'`);
-  const why = await q("select coalesce(reason, 'other') reason, count(*)::int n from measures where name = 'declined' and at > now() - interval '30 days' group by 1 order by 2 desc limit 6");
-  const left = await q("select coalesce(reason, 'nothing') field, count(*)::int n from measures where name = 'closed' and at > now() - interval '30 days' group by 1 order by 2 desc limit 1");
-  return { opened: r.opened as number, paid: r.paid as number, wallet: r.wallet as number, seconds: r.seconds as number | null, declines: why as { reason: string; n: number }[], lastTouched: (left[0]?.field ?? null) as string | null };
-}

@@ -11,7 +11,7 @@ const SAY: Record<string, string> = {
   down: "Sign-in isn't answering right now. Try again in a minute.",
   failed: "That didn't work. Try again.",
 };
-export function Login() {
+export function Login({ title, then }: { title: string; /** What opens once someone is in. */ then: () => Promise<void> }) {
   const id = useId(), [bad, setBad] = useState<{ email?: string; password?: string; all?: string }>({}), [busy, setBusy] = useState(false), [seen, setSeen] = useState(false);
   const go = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -22,11 +22,11 @@ export function Login() {
     const first = (["email", "password"] as const).find((k) => k in b);
     if (first) { (form.elements.namedItem(first) as HTMLElement).focus(); return; }
     setBusy(true);
-    try { await login(email, password); } catch (x) { const why = (x as Refused).why; setBad({ all: SAY[why] ?? SAY.failed }); setBusy(false); if (why === "wrong") (form.elements.namedItem("password") as HTMLInputElement).select(); }
+    try { await login(email, password); await then(); } catch (x) { const why = (x as Refused).why; setBad({ all: SAY[why] ?? SAY.failed }); setBusy(false); if (why === "wrong") (form.elements.namedItem("password") as HTMLInputElement).select(); }
   };
   return (
     <main className="ad-in">
-      <div className="ad-in-say"><p>{SHOP.brand}</p><h1>Run your shop</h1></div>
+      <div className="ad-in-say"><p>{SHOP.brand}</p><h1>{title}</h1></div>
       <form onSubmit={go} noValidate>
         <div className="ad-f"><div className="co-field"><label htmlFor={`${id}e`}>Email address</label><input id={`${id}e`} name="email" type="email" autoComplete="username" autoFocus aria-invalid={!!bad.email || undefined} /></div><p className="co-err ad-err" role="alert">{bad.email}</p></div>
         <div className="ad-f"><div className="co-field ad-pass"><label htmlFor={`${id}p`}>Password</label><input id={`${id}p`} name="password" type={seen ? "text" : "password"} autoComplete="current-password" maxLength={200} aria-invalid={!!bad.password || undefined} /><button type="button" onClick={() => setSeen(!seen)} aria-pressed={seen}>{seen ? "Hide" : "Show"}</button></div><p className="co-err ad-err" role="alert">{bad.password}</p></div>

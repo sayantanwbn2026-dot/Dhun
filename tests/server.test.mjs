@@ -101,3 +101,8 @@ test("money", opts, async (t) => {
     }),
   ]);
 });
+
+test("whoever sends too much hears that it is too much", async () => {
+  const all = await Promise.all(Array.from({ length: 12 }, () => fetch(`${BASE}/api/chat`, { method: "POST", headers: { origin: BASE, "content-type": "application/json", "x-client-ip": ip() }, body: Buffer.alloc(5_000_000, 97) }).then((r) => r.status, () => "lost")));
+  assert.deepEqual(all, Array(12).fill(413));
+});

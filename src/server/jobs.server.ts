@@ -1,6 +1,6 @@
 import { q, tx } from "./db.server";
 import { APART, plainly } from "./env.server";
-import { settle, work } from "./orders.server";
+import { serve, settle, work } from "./orders.server";
 import { drain, enqueue } from "./outbox.server";
 import { down } from "./pay/index.server";
 import { flush } from "./measure.server";
@@ -10,6 +10,7 @@ export async function sweep() {
   await work();
   for (const o of await q("select * from orders where status = 'pending' and tried_at < now() - interval '15 minutes' order by id limit 200"))
     await settle(o, true).catch((e) => console.error("[settle]", plainly(e)));
+  await serve();
   await tx(async (q) => {
     // Declined and never retried: nothing was paid, so close it by letting it age out below.
     for (const o of await q("select id from orders where status in ('paid','preparing') and promise_at < now() + interval '15 minutes'")) await enqueue(q, "delayed", o.id, {}, `delayed:${o.id}`);

@@ -2,67 +2,63 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { SHOP } from "@/config";
 import { countryOf } from "@/lib/countries";
 import { planOf } from "@/shop/money";
-import type { Buyer, People, Person, PersonOrder, PersonRow, Show } from "@/server/shop.server";
-import { Sure, ago } from "./Dialogs";
-import { Head } from "./PageEditor";
-import { reason, say, shop, st } from "./state";
+import type { buyers } from "@/server/orders.server";
+import type { People, Person, PersonOrder, PersonRow, Show } from "@/server/shop.server";
+import { Head, Sure, ago } from "@/admin/parts";
+import { dash, reason, say, shop } from "@/admin/state";
+import { STATUS, Tabs, count, day, save, sheet, type Go } from "./bits";
+import { now } from "./state";
 
 const TAKE = 50;
-const day = (d: string | Date) => new Date(d).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
 const place = (p: { city: string | null; country: string | null }) => [p.city, countryOf(p.country)?.name].filter(Boolean).join(", ");
 const WAYS: Record<string, string> = { email: "Email and password", google: "Google" };
 
-function save(name: string, type: string, text: string) {
-  const a = document.createElement("a"), url = URL.createObjectURL(new Blob([text], { type }));
-  a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-/** A cell that starts like a sum would be worked out by Excel, so it is made plain text first. Phone numbers are checked when they are saved. */
-export const cell = (v: unknown) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t\r]/.test(s) && !/^\+\d{7,15}$/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`; };
-
-type Tab = Show | "guests";
-export function Customers({ id, go }: { id: string; go: (at: string, sec?: string) => void }) {
+type Buyer = Awaited<ReturnType<typeof buyers>>[number];
+type Tab = Show | "buyers";
+export function Customers({ id, go }: { id: string; go: Go }) {
   return id ? <One key={id} id={id} go={go} /> : <List go={go} />;
 }
 /** What was being looked at, so coming back from one customer finds the same list. */
 const was = { tab: "all" as Tab, find: "", label: "" };
-/** Opens the list on one address, from their order. */
-export const find = (email: string) => { Object.assign(was, { tab: "all", find: email, label: "" }); };
 
-function List({ go }: { go: (at: string, sec?: string) => void }) {
-  const [tab, setTab] = useState<Tab>(was.tab), [find, setFind] = useState(was.find), [label, setLabel] = useState(was.label), [take, setTake] = useState(TAKE), [list, setList] = useState<People | null>(null), [guests, setGuests] = useState<{ practice: boolean; buyers: Buyer[] } | null>(null), [bad, setBad] = useState(""), [busy, setBusy] = useState(false);
+function List({ go }: { go: Go }) {
+  const [tab, setTab] = useState<Tab>(was.tab), [find, setFind] = useState(was.find), [label, setLabel] = useState(was.label), [take, setTake] = useState(TAKE), [list, setList] = useState<People | null>(null), [paid, setPaid] = useState<{ practice: boolean; buyers: Buyer[] } | null>(null), [by, setBy] = useState<"spent" | "last">("spent"), [bad, setBad] = useState(""), [busy, setBusy] = useState(false);
   Object.assign(was, { tab, find, label });
   const load = useCallback(async () => {
     try {
-      if (tab === "guests") setGuests(await shop({ do: "buyers", find }));
+      if (tab === "buyers") setPaid(await dash({ do: "buyers", find, by }));
       else setList((await shop<{ list: People }>({ do: "people", find, show: tab, label, take })).list);
       setBad("");
     } catch (e) { setBad(reason(e)); }
-  }, [tab, find, label, take]);
+  }, [tab, find, label, take, by]);
   useEffect(() => { const t = setTimeout(() => void load(), find ? 250 : 0); return () => clearTimeout(t); }, [load, find]);
   const all = async () => {
-    if (busy || tab === "guests") return;
+    if (busy) return;
+    if (tab === "buyers") return sheet("buyers", [["Email", "Orders", "Spent", "Last order", "Country", "Plan running"], ...(paid?.buyers ?? []).map((b) => [b.email, b.n, b.spent, b.last.slice(0, 10), countryOf(b.country)?.name, b.running ? "Yes" : ""])]);
     setBusy(true);
     try {
       const rows: PersonRow[] = [];
       for (;;) { const { list: l } = await shop<{ list: People }>({ do: "people", find, show: tab, label, skip: rows.length, take: 1000 }); rows.push(...l.people); if (!l.people.length || rows.length >= l.total) break; }
-      const head = ["Name", "Email", "Phone", "City", "Country", "Joined", "Last signed in", "Labels", "Blocked"];
-      save(`${SHOP.brand.toLowerCase()}-customers.csv`, "text/csv;charset=utf-8", `\ufeff${[head, ...rows.map((p) => [p.name, p.email, p.phone, p.city, countryOf(p.country)?.name, p.created_at.slice(0, 10), p.last_in?.slice(0, 10), p.labels.join(", "), p.blocked ? "Yes" : ""])].map((r) => r.map(cell).join(",")).join("\r\n")}`);
+      const head = ["Name", "Email", "Phone", "City", "Country", "Joined", "Last signed in", "Orders", "Spent", "Labels", "Blocked"];
+      sheet("customers", [head, ...rows.map((p) => [p.name, p.email, p.phone, p.city, countryOf(p.country)?.name, p.created_at.slice(0, 10), p.last_in?.slice(0, 10), p.bought?.n, p.bought?.spent, p.labels.join(", "), p.blocked ? "Yes" : ""])]);
     } catch (e) { setBad(reason(e)); }
     setBusy(false);
   };
-  const c = list?.counts, tabs: [Tab, string, number?][] = [["all", "All", c?.all], ["new", "New this month", c?.new], ["unfinished", "Not finished", c?.unfinished], ["blocked", "Blocked", c?.blocked], ["guests", "Bought without an account"]];
+  const c = list?.counts, tabs: [Tab, string, number?][] = [["all", "All", c?.all], ["new", "New this month", c?.new], ["unfinished", "Not finished", c?.unfinished], ["blocked", "Blocked", c?.blocked], ["buyers", "Buyers"]];
   return (
     <>
-      <Head title="Customers">{tab !== "guests" && !!list?.total && <button type="button" className="link" disabled={busy} onClick={() => void all()}>{busy ? "Getting the list" : "Download this list"}</button>}</Head>
+      <Head title="Customers">{(tab === "buyers" ? !!paid?.buyers.length : !!list?.total) && <button type="button" className="link" disabled={busy} onClick={() => void all()}>{busy ? "Getting the list" : "Download this list"}</button>}</Head>
       <div className="ad-body ad-list-page">
         <div className="ad-find-row">
-          <div className="co-field ad-find"><label htmlFor="who">{tab === "guests" ? "Email" : "Name, email, phone, city, note or label"}</label><input id="who" type="search" value={find} onChange={(e) => { setTake(TAKE); setFind(e.target.value); }} autoComplete="off" spellCheck={false} /></div>
-          <div className="ad-tabs" role="group" aria-label="Show">{tabs.map(([k, name, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => { setTake(TAKE); setTab(k); }}>{name}{n !== undefined && <span> {n}</span>}</button>)}</div>
+          <div className="co-field ad-find"><label htmlFor="who">{tab === "buyers" ? "Email" : "Name, email, phone, city, note or label"}</label><input id="who" type="search" value={find} onChange={(e) => { setTake(TAKE); setFind(e.target.value); }} autoComplete="off" spellCheck={false} /></div>
+          <Tabs label="Show" of={tabs} v={tab} set={(k) => { setTake(TAKE); setTab(k); }} />
         </div>
-        {tab !== "guests" && !!list?.labels.length && <div className="ad-labels" role="group" aria-label="Label">{list.labels.map((l) => <button key={l} type="button" aria-pressed={label === l} onClick={() => { setTake(TAKE); setLabel(label === l ? "" : l); }}>{l}</button>)}</div>}
+        {tab !== "buyers" && !!list?.labels.length && <div className="ad-labels" role="group" aria-label="Label">{list.labels.map((l) => <button key={l} type="button" aria-pressed={label === l} onClick={() => { setTake(TAKE); setLabel(label === l ? "" : l); }}>{l}</button>)}</div>}
         {bad && <p className="co-err" role="alert">{bad} <button type="button" className="link" onClick={() => void load()}>Try again</button></p>}
-        {tab === "guests" ? guests && (guests.buyers.length ? <ul className="ad-table-list">{guests.buyers.map((b) => <li key={b.email}><button type="button" onClick={() => { st.seek = b.email; go("orders"); }}><b>{b.email}</b><span>{b.n === 1 ? "1 order" : `${b.n} orders`}</span><span>{countryOf(b.country)?.name}</span><span>Last {day(b.last)}</span></button></li>)}</ul>
-          : <p className="ad-none">{guests.practice ? "This is a practice shop, so nobody has really bought anything yet." : find ? "Nobody matches that." : "Everyone who bought has an account."}</p>)
+        {tab === "buyers" ? !paid ? !bad && <p className="ad-none">Loading the buyers</p> : paid.buyers.length ? <>
+            <div className="da-sort"><p className="ad-tip">Everyone who has paid, with or without an account.</p><Tabs label="Order" of={[["spent", "Spent most"], ["last", "Bought last"]]} v={by} set={setBy} /></div>
+            <ul className="ad-table-list">{paid.buyers.map((b) => <li key={b.email + b.spent}><button type="button" onClick={() => { if (b.person) return go("customers", b.person); now.seek = b.email; go("orders", "all"); }}><span><b>{b.email}</b><small>{b.person ? "Has an account" : "Bought without signing in"}</small></span><span>{b.spent}<small>{count(b.n, "order")}</small></span><span>Bought {ago(b.last)}<small>{countryOf(b.country)?.name}</small></span><span className="ad-marks">{b.running && <i>Plan running</i>}</span></button></li>)}</ul></>
+          : <p className="ad-none">{paid.practice ? "This is a practice shop, so nobody has really bought anything yet." : find ? "Nobody matches that." : "Nobody has bought anything yet."}</p>
         : !list ? !bad && <p className="ad-none">Loading the customers</p> : !list.people.length ? <p className="ad-none">{find || label ? "Nobody matches that." : tab === "all" ? "Nobody has made an account yet." : tab === "blocked" ? "Nobody is blocked." : tab === "new" ? "Nobody new in the last 30 days." : "Everyone has finished signing up."}</p>
         : <>
           <ul className="ad-table-list">{list.people.map((p) => (
@@ -70,7 +66,7 @@ function List({ go }: { go: (at: string, sec?: string) => void }) {
               <span><b>{p.name ?? "Hasn't finished signing up"}</b><small>{p.email}</small></span>
               <span>{place(p) || "No place yet"}<small>{p.phone ?? "No phone number yet"}</small></span>
               <span>{p.last_in ? `Seen ${ago(p.last_in)}` : "Never signed in"}<small>Joined {day(p.created_at)}</small></span>
-              <span className="ad-marks">{p.blocked && <i data-bad="">Blocked</i>}{p.labels.map((l) => <i key={l}>{l}</i>)}{p.noted && <i>Note</i>}</span>
+              <span className="ad-marks">{p.blocked && <i data-bad="">Blocked</i>}{p.labels.map((l) => <i key={l}>{l}</i>)}{p.noted && <i>Note</i>}{p.bought && <small>{count(p.bought.n, "order")}, {p.bought.spent}</small>}</span>
             </button></li>))}</ul>
           {list.total > list.people.length && <button type="button" className="ad-add" onClick={() => setTake(Math.min(take + 100, 1000))}>Show more. {list.total - list.people.length} left</button>}
         </>}
@@ -80,7 +76,7 @@ function List({ go }: { go: (at: string, sec?: string) => void }) {
 }
 
 const Fact = ({ name, children }: { name: string; children: ReactNode }) => <div><dt>{name}</dt><dd>{children}</dd></div>;
-function One({ id, go }: { id: string; go: (at: string, sec?: string) => void }) {
+function One({ id, go }: { id: string; go: Go }) {
   const [d, setD] = useState<{ person: Person; orders: PersonOrder[]; practice: boolean } | null>(null), [bad, setBad] = useState(""), [sure, setSure] = useState<"" | "block" | "erase" | "leave">("");
   const load = useCallback(async () => { try { setD(await shop({ do: "person", id })); setBad(""); } catch (e) { setBad(reason(e)); } }, [id]);
   useEffect(() => { void load(); }, [load]);
@@ -110,7 +106,7 @@ function One({ id, go }: { id: string; go: (at: string, sec?: string) => void })
           <Fact name="Signs in with">{p.ways.map((x) => WAYS[x] ?? x).join(" and ") || "Nothing yet"}</Fact>
         </dl>
         <section className="ad-group"><h2>Orders</h2>
-          {d.orders.length ? <ul className="ad-table-list">{d.orders.map((o) => <li key={o.id}><button type="button" onClick={() => { st.seek = o.id; go("orders"); }}><span><b>{o.id}</b><small>{planOf(o.plan).label}, {o.total}</small></span><span>{o.status[0].toUpperCase() + o.status.slice(1)}<small>Paid {day(o.paidAt)}</small></span><span>{o.endsAt ? <>Ends {day(o.endsAt)}</> : ""}</span></button></li>)}</ul>
+          {d.orders.length ? <ul className="ad-table-list">{d.orders.map((o) => <li key={o.id}><button type="button" onClick={() => go("orders", o.id)}><span><b>{o.id}</b><small>{planOf(o.plan).label}, {o.total}</small></span><span>{STATUS[o.status]}<small>Paid {day(o.paidAt)}</small></span><span>{o.endsAt ? <>Ends {day(o.endsAt)}</> : ""}</span></button></li>)}</ul>
             : <p className="ad-tip">{d.practice ? "None. This is a practice shop, so orders stay in the buyer's own browser." : "They haven't bought anything yet."}</p>}
         </section>
         <Notes key={id} p={p} onSaved={(note, labels) => setD({ ...d, person: { ...p, note, labels } })} />

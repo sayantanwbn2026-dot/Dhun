@@ -3,7 +3,6 @@ import { SHOP } from "@/config";
 import { APART } from "@/server/env.server";
 import { json, read, safely, wanted, z } from "@/server/http.server";
 import { nudge } from "@/server/jobs.server";
-import { five } from "@/server/measure.server";
 import { deskAct, deskList } from "@/server/orders.server";
 import { withCookies } from "@/server/auth.server";
 import { staffOf } from "@/server/staff.server";
@@ -14,7 +13,7 @@ export const Route = createFileRoute("/api/desk/")({
     GET: ({ request }) => safely("desk", async () => {
       const staff = await staffOf(request);
       if (!staff) return json({ error: "login" }, 401);
-      return withCookies(json({ who: staff.who, owner: staff.owner, practice: APART, method: SHOP.delivery.method, orders: await deskList(wanted(request)), five: await five() }), staff.set);
+      return withCookies(json({ who: staff.who, owner: staff.owner, practice: APART, method: SHOP.delivery.method, orders: await deskList(wanted(request)) }), staff.set);
     }),
     POST: ({ request }) => safely("desk", async () => {
       const staff = await staffOf(request);

@@ -49,7 +49,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
   const [gate, setGate] = useState<"open" | "closed">("open"), [changed, setChanged] = useState<string | null>(null), [noted, setNoted] = useState(false);
   const [how, setHow] = useState<How>(script.how), [menu, setMenu] = useState(false);
   const root = useRef<HTMLDivElement>(null), walletBox = useRef<HTMLDivElement>(null), cardBox = useRef<HTMLDivElement>(null), over = useRef<HTMLDivElement>(null), email = useRef<HTMLInputElement>(null);
-  const fields = useRef<MountedFields | null>(null), lock = useRef(false), touched = useRef("nothing"), timer = useRef<{ hold(v: boolean): void } | null>(null), alive = useRef(true);
+  const fields = useRef<MountedFields | null>(null), lock = useRef(false), touched = useRef("nothing"), pressed = useRef(false), timer = useRef<{ hold(v: boolean): void } | null>(null), alive = useRef(true);
   const [seen, setSeen] = useState<OrderView | null>(null), until = useLastDay(plan.months);
   const uid = useId(), total = price(amount, CUR), busy = phase === "working" || phase === "checking";
 
@@ -119,7 +119,8 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
     if (lock.current && !again) return;
     lock.current = true; shopUi.set({ locked: true });
     setPhase("working"); setProblem(null); setChanged(null);
-    measure("pay_pressed", { plan: planId, method });
+    // Once a visit, so a second try after a declined card isn't counted as another buyer.
+    if (!pressed.current) { pressed.current = true; measure("pay_pressed", { plan: planId, method }); }
     if (!navigator.onLine) return stop({ text: w("You are offline. Your details are still here.") });
     const kept = memory.patch(method === "card" ? { email: to } : {});
     let r: { status: number; body: any };

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SMALL, mediaUrl, sizeOf, smallOf } from "@/content/Pic";
-import { Box, Sure, nameOf } from "./Dialogs";
+import { nameOf } from "./Dialogs";
+import { Box, Sure } from "./parts";
 import { addPicture, dropPicture, loadPictures, reason, say, usedIn, useAdmin, type Picture } from "./state";
 
 const TYPES = "image/jpeg,image/png,image/webp,image/gif,image/avif";

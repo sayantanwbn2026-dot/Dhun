@@ -109,7 +109,7 @@ export async function fake({ port = 0, owner = null, life = 3600 } = {}) {
       if (url.pathname === "/storage/v1/object/site" && req.method === "DELETE") { for (const n of body.prefixes) { if ((await as(id, "delete from storage.objects where bucket_id = 'site' and name = $1 returning name", [n])).length) state.files.delete(n); } return send(200, []); }
       if (url.pathname.startsWith("/storage/v1/object/site/")) { const n = decodeURIComponent(url.pathname.slice(24)), type = req.headers["content-type"]; await as(id, "insert into storage.objects (bucket_id, name, metadata) values ('site', $1, $2)", [n, { size: bytes.length, mimetype: type }]); state.files.set(n, { type, bytes }); return send(200, { Key: n }); }
       if (url.pathname === "/rest/v1/rpc/me") return send(200, (await as(id, "select public.me() as m"))[0].m);
-      const fn = /^\/rest\/v1\/rpc\/((?:chat|customer)\w*|set_blocked)$/.exec(url.pathname)?.[1];
+      const fn = /^\/rest\/v1\/rpc\/((?:chat|customer|main)\w*|set_blocked)$/.exec(url.pathname)?.[1];
       if (fn) { const k = Object.keys(body); return send(200, (await as(id, `select public.${fn}(${k.map((x, i) => `"${x}" => $${i + 1}`)}) as x`, k.map((x) => body[x])))[0].x); }
       if (url.pathname === "/rest/v1/rpc/delete_me") { await as(id, "select public.delete_me()"); return send(204); }
       if (url.pathname === "/rest/v1/profiles") { const k = Object.keys(body); return send(200, await as(id, `update public.profiles set ${k.map((x, i) => `"${x}" = $${i + 2}`)} where id = $1 returning *`, [eq("id"), ...k.map((x) => body[x])])); }

@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import all from "virtual:words";
 import type { WordsDoc } from "@/content/types";
-import { Head } from "./PageEditor";
+import { Head } from "./parts";
 import { Grow } from "./Fields";
 import { change, useAdmin } from "./state";
 

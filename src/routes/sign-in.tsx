@@ -27,6 +27,6 @@ function SignIn() {
   const { problem, next, make } = Route.useSearch(), { status, me } = useMe(), navigate = useNavigate();
   // Someone with a password link stays here to choose it, even when they are signed in.
   const [choosing] = useState(() => typeof location !== "undefined" && /[#&]type=recovery/.test(location.hash));
-  useEffect(() => { if (status === "in" && !problem && !choosing) if (me?.owner) location.replace("/admin"); else void navigate({ to: me?.complete ? "/account" : "/welcome", replace: true }); }, [status, me, problem, choosing, navigate]);
+  useEffect(() => { if (status === "in" && !problem && !choosing) if (me?.owner) location.replace("/dashboard"); else void navigate({ to: me?.complete ? "/account" : "/welcome", replace: true }); }, [status, me, problem, choosing, navigate]);
   return <SignInPage make={!!make} next={next} problem={problem && w(PROBLEMS[problem])} />;
 }

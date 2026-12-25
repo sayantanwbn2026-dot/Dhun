@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BASE, buy, confirm, ip, look, mails, order, post, someone, until, webhook } from "./lib.mjs";
+import { BASE, buy, confirm, ip, key, look, mails, order, post, someone, until, webhook } from "./lib.mjs";
 
-const STAFF = process.env.DESK_STAFF?.split(",")[0];
+const STAFF = process.env.DESK_STAFF?.split(",")[0], CODE = `CODE-${key()}`;
 test("desk", { skip: STAFF ? false : "Set DESK_STAFF for the server and for this test" }, async (t) => {
   let cookie = "";
   await t.test("only a listed address gets a link, and it works once", async () => {
@@ -25,14 +25,15 @@ test("desk", { skip: STAFF ? false : "Set DESK_STAFF for the server and for this
     t.test("deliver once, and only the buyer's page shows the code", async () => {
       const o = await paid();
       assert.equal((await act(o.id, "deliver", "")).status, 409);
-      const two = await Promise.all([act(o.id, "deliver", "TEST-CODE-123"), act(o.id, "deliver", "TEST-CODE-123")]);
+      const two = await Promise.all([act(o.id, "deliver", CODE), act(o.id, "deliver", CODE)]);
       assert.equal(two.filter((r) => r.status === 200).length, 1);
       const v = await order(o);
-      assert.equal(v.status, "delivered"); assert.equal(v.secret, "TEST-CODE-123"); assert.ok(v.endsAt);
+      assert.equal(v.status, "delivered"); assert.equal(v.secret, CODE); assert.ok(v.endsAt);
       await until(() => mails(o.to).length >= 2);
-      assert.ok(mails(o.to).every((m) => !m.includes("TEST-CODE-123")));
+      assert.ok(mails(o.to).every((m) => !m.includes(CODE)));
       const list = await (await fetch(`${BASE}/api/desk`, { headers: { cookie, "x-find": o.id } })).text();
-      assert.ok(!list.includes("TEST-CODE-123"));
+      assert.ok(!list.includes(CODE));
+      const other = await paid(), again = await act(other.id, "deliver", CODE); assert.equal(again.status, 409, "one code never goes to two buyers"); assert.equal((await order(other)).status, "preparing");
     }),
     t.test("a refund request, then the refund, once", async () => {
       const o = await paid();
@@ -58,7 +59,7 @@ test("desk", { skip: STAFF ? false : "Set DESK_STAFF for the server and for this
     t.test("only time that is left can be refunded in part", async () => {
       const o = await paid();
       assert.equal((await act(o.id, "part")).status, 409);
-      await act(o.id, "deliver", "CODE"); assert.equal((await act(o.id, "part")).status, 409, "nothing used yet, so it's a full refund");
+      assert.equal((await act(o.id, "deliver", `CODE-${key()}`)).status, 200); assert.equal((await act(o.id, "part")).status, 409, "nothing used yet, so it's a full refund");
       assert.equal((await order(o)).status, "delivered");
     }),
     t.test("lost links go to the buyer's own address, and the page never says who bought", async () => {
