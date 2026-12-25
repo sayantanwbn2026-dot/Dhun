@@ -26,7 +26,7 @@ test("desk", { skip: STAFF ? false : "Set DESK_STAFF for the server and for this
       const o = await paid();
       assert.equal((await act(o.id, "deliver", "")).status, 409);
       const two = await Promise.all([act(o.id, "deliver", CODE), act(o.id, "deliver", CODE)]);
-      assert.equal(two.filter((r) => r.status === 200).length, 1);
+      assert.deepEqual(two.map((r) => r.status).sort(), [200, 409], "whoever is second hears why");
       const v = await order(o);
       assert.equal(v.status, "delivered"); assert.equal(v.secret, CODE); assert.ok(v.endsAt);
       await until(() => mails(o.to).length >= 2);
@@ -34,6 +34,8 @@ test("desk", { skip: STAFF ? false : "Set DESK_STAFF for the server and for this
       const list = await (await fetch(`${BASE}/api/desk`, { headers: { cookie, "x-find": o.id } })).text();
       assert.ok(!list.includes(CODE));
       const other = await paid(), again = await act(other.id, "deliver", CODE); assert.equal(again.status, 409, "one code never goes to two buyers"); assert.equal((await order(other)).status, "preparing");
+      const pair = await Promise.all([paid(), paid()]), both = await Promise.all(pair.map((p) => act(p.id, "deliver", `${CODE}-TWICE`)));
+      assert.deepEqual(both.map((r) => r.status).sort(), [200, 409], "not even when both are sent at the same moment");
     }),
     t.test("a refund request, then the refund, once", async () => {
       const o = await paid();

@@ -350,18 +350,21 @@ export async function deskAct(who: string, publicId: string, act: "deliver" | "r
   if (!o) return "No order has this number.";
   if (act === "deliver") {
     const method = SHOP.delivery.method ?? "code";
-    if (o.hold_reason) return "This order is on hold. Release it first.";
-    if (o.status !== "preparing") return `An order that is ${o.status} can't be delivered.`;
+    const stopped = (o: Row) => (o.hold_reason ? "This order is on hold. Release it first." : o.status !== "preparing" ? `An order that is ${o.status} can't be delivered.` : null), no = stopped(o);
+    if (no) return no;
     if (method !== "manual" && !text) return "Paste the code or link first.";
     if (method === "link" && !/^https:\/\//.test(text)) return "The link has to start with https://";
     const mark = text ? print(text) : null;
     return tx(async (q) => {
+      // Someone else may have delivered or refunded it a moment ago.
+      const late = stopped((await q("select * from orders where id = $1 for update", [o.id]))[0]);
+      if (late) return late;
       // A code works once, so it never goes to two buyers: not after someone else had it, and not again from the shelf.
       if (method === "code" && (await q("select 1 from stock where fingerprint = $1 and used_at is not null union all select 1 from deliveries where fingerprint = $1", [mark])).length) return "This code has already gone to another order.";
       if (mark) await q("update stock set used_at = now(), order_id = $2, secret_encrypted = null where fingerprint = $1 and used_at is null", [mark, o.id]);
       await hand(q, o, method, text ? seal(text) : null, who, method === "code" ? mark : null);
       return null;
-    });
+    }).catch((e) => { if (e?.code === "23505" && /fingerprint/.test(e.constraint ?? e.message)) return "This code has already gone to another order."; throw e; });
   } else if (act === "refund" || act === "part") {
     if (!isPaid(o.status) || o.status === "refunded" || !o.provider_payment_id) return `An order that is ${o.status} can't be refunded here.`;
     const amount = act === "part" ? unused(o) : (o.amount as number);

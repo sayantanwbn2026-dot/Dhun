@@ -6,10 +6,13 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import pg from "pg";
 import { fake } from "./fake-supabase.mjs";
 import { ip, key, room, sleep, until } from "./lib.mjs";
 
 const DIST = process.env.DIST_DIR ?? "dist", built = existsSync(join(DIST, "server/server.js")), SECRET = "only-for-this-test-of-the-dashboard", PASS = "main-pass-42x", ZONE = "Asia/Kolkata";
+// TEST_DATABASE_URL runs all of it on a real, empty Postgres instead of the one inside the site: that one hands back dates and numbers in its own way.
+const REAL = process.env.TEST_DATABASE_URL ?? "";
 
 test("dashboard", { skip: built ? false : "run npm run build first" }, async (t) => {
   const sb = await fake({ owner: "owner@example.com" }), PORT = 5400 + Math.floor(Math.random() * 300), DATA = await room("dash"), procs = [];
@@ -17,7 +20,7 @@ test("dashboard", { skip: built ? false : "run npm run build first" }, async (t)
   const began = Date.now(), sent = () => (existsSync(join(DATA, "mail")) ? readdirSync(join(DATA, "mail")) : []).filter((f) => f.endsWith(".txt") && statSync(join(DATA, "mail", f)).mtimeMs >= began);
   let log = "";
   const start = async (port, over = {}) => {
-    const BASE = `http://localhost:${port}`, p = spawn(process.execPath, over.VERCEL ? ["--input-type=module", "-e", `import { createServer } from "node:http"; const { default: handle } = await import("./server.mjs"); createServer(handle).listen(${port});`] : ["server.mjs"], { env: { ...process.env, DIST_DIR: join(process.cwd(), DIST), PORT: String(port), SITE_URL: BASE, SUPABASE_URL: sb.url, DATA_DIR: DATA, DATABASE_URL: "", APP_SECRET: SECRET, DESK_STAFF: "fixed@example.com", IP_HEADER: "x-test-ip", VERCEL: "", ...over }, stdio: ["ignore", "ignore", "pipe"] });
+    const BASE = `http://localhost:${port}`, p = spawn(process.execPath, over.VERCEL ? ["--input-type=module", "-e", `import { createServer } from "node:http"; const { default: handle } = await import("./server.mjs"); createServer(handle).listen(${port});`] : ["server.mjs"], { env: { ...process.env, DIST_DIR: join(process.cwd(), DIST), PORT: String(port), SITE_URL: BASE, SUPABASE_URL: sb.url, DATA_DIR: DATA, DATABASE_URL: REAL, APP_SECRET: SECRET, DESK_STAFF: "fixed@example.com", IP_HEADER: "x-test-ip", VERCEL: "", ...over }, stdio: ["ignore", "ignore", "pipe"] });
     p.stderr.on("data", (d) => (log += d)); procs.push(p);
     for (let i = 0; i < 80; i++) { try { if ((await fetch(`${BASE}/api/order/AAAAAAAAAA`, { headers: { "x-order-key": "x".repeat(43) } })).status === 404) break; } catch { await sleep(100); } }
     return p;
@@ -28,7 +31,7 @@ test("dashboard", { skip: built ? false : "run npm run build first" }, async (t)
   /* A shop with a past. The first start makes the tables, then the orders go in while nothing else has the files open. */
   await stop(await start(PORT));
   {
-    const db = new PGlite(join(DATA, "postgres")); let n = 0;
+    const db = REAL ? new pg.Client(REAL) : new PGlite(join(DATA, "postgres")); let n = 0; if (REAL) await db.connect();
     /** `at` is written the way the owner's clock shows it: d is midnight there today. */
     const add = async (email, plan, at, o = {}) => {
       const [months, amount] = { monthly: [1, 349], quarterly: [3, 899], yearly: [12, 2499] }[plan], id = `PAST${String(++n).padStart(6, "0").replace(/\d/g, (d) => "ABCDEFGHJK"[d])}`;
@@ -51,7 +54,7 @@ test("dashboard", { skip: built ? false : "run npm run build first" }, async (t)
     await add("soon@example.com", "monthly", "n - interval '1 month' + interval '3 days'"); await add("later@example.com", "monthly", "n - interval '1 month' + interval '18 days'"); await add("quiet@example.com", "monthly", "n - interval '1 month' + interval '19 days'", { reminders: false });
     await add("euro@example.com", "yearly", "d - interval '2 days'", { currency: "EUR", amount: 2299, country: "DE" });
     await add("never@example.com", "yearly", "d - interval '1 day'", { paid: false, status: "expired" });
-    await db.close();
+    await (REAL ? db.end() : db.close());
   }
   await start(PORT);
   const BASE = `http://localhost:${PORT}`;
@@ -177,7 +180,7 @@ test("dashboard", { skip: built ? false : "run npm run build first" }, async (t)
     const f = await ask({ do: "flow", days: 7 }); assert.ok(f.paid >= 5 || f.paid === 0); assert.ok(!/@example\.com/.test(JSON.stringify(f)));
   });
   await t.test("a practice shop says so, and never shows a made-up number", async () => {
-    await start(PORT + 1, { VERCEL: "1", DATA_DIR: await room("dash-practice") });
+    await start(PORT + 1, { VERCEL: "1", DATABASE_URL: "", DATA_DIR: await room("dash-practice") });
     const b = browser(`http://localhost:${PORT + 1}`); assert.equal((await b.go("/api/admin/login", { email: "owner@example.com", password: PASS })).status, 200);
     for (const a of ALL.filter((a) => ["todo", "look", "orders", "buyers", "renewals", "flow", "sold", "shelves", "team", "did"].includes(a.do))) { const r = await b.ask(a); assert.deepEqual([r.status, r.body.practice], [200, true], a.do); assert.ok(!/[1-9]\d*\.\d\d/.test(r.text), a.do); }
     for (const a of [{ do: "stock", plan: "monthly", text: "X" }, { do: "join", email: "a@example.com" }]) assert.equal((await b.ask(a)).status, 409, "nothing is taken that would be lost");
