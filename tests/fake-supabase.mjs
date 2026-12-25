@@ -50,6 +50,7 @@ export async function fake({ port = 0, owner = null, life = 3600 } = {}) {
       const person = async () => (await db.query("select * from auth.users where email = $1", [String(body.email).toLowerCase()])).rows[0];
       if (["/auth/v1/signup", "/auth/v1/resend", "/auth/v1/recover"].includes(url.pathname)) {
         if (!state.mail) return send(400, { error_code: "email_address_not_authorized" });
+        if (state.mail !== true) return send(429, { code: 429, error_code: "over_email_send_rate_limit", msg: state.mail }); // what it says tells the two kinds apart
         const u = await person();
         if (url.pathname.endsWith("recover")) { if (u) mail("recovery"); return send(200, {}); }
         if (!u && url.pathname.endsWith("signup")) await db.query("insert into auth.users (email, password, raw_app_meta_data, confirmation_sent_at) values ($1, $2, $3, now())", [body.email.toLowerCase(), body.password, { provider: "email" }]);

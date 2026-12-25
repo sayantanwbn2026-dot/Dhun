@@ -144,13 +144,18 @@ export const EmailAsk = z.discriminatedUnion("do", [
   z.object({ do: z.literal("link"), ticket }),
   z.object({ do: z.literal("new"), pass: z.string().max(6000).regex(/^[\w-]+\.[\w-]+\.[\w-]+$/), ticket, password }),
 ]);
-type Said = Partial<Tokens> & { error_code?: string };
+type Said = Partial<Tokens> & { error_code?: string; msg?: string };
 const no = (error: string, status = 400) => json({ error }, status);
 /** Supabase's reasons, in the few words the page knows. Nothing here tells whether an address has an account. */
 const why = (r: { status: number; body: Said | null }) => {
   const c = r.body?.error_code ?? "";
   if (c === "email_address_not_authorized") { console.error("[auth] Supabase has no email service set up, so it only writes to the project's own team"); return no("mail", 503); }
-  if (r.status === 429) return no("slow", 429);
+  if (c === "over_email_send_rate_limit") {
+    // One code for two things: this person asked a moment ago, or the whole site has used up its emails for the hour and nothing was sent.
+    if (/only request this after/i.test(r.body?.msg ?? "")) return no("slow", 429);
+    console.error("[auth] Supabase sends no more emails this hour. An email service of your own (Authentication, Emails, SMTP Settings) lifts that"); return no("full", 503);
+  }
+  if (r.status === 429) return no("busy", 429);
   if (c === "weak_password") return no("weak");
   if (c === "signup_disabled" || c === "email_provider_disabled") return no("off", 503);
   if (c === "email_address_invalid") return no("email");
@@ -194,10 +199,11 @@ export async function byEmail(r: Request, a: z.infer<typeof EmailAsk>) {
     }
     const t = a.do === "in" ? await ask("token?grant_type=password", { email: a.email, password: a.password }) : await ask("verify", { type: a.do === "code" ? "signup" : "recovery", email: a.email, token: a.code });
     if (!t.body?.access_token || !t.body.refresh_token) {
-      if (t.status === 429) return no("slow", 429);
+      if (t.status === 429) return no("busy", 429);
       if (a.do !== "in") return no("code");
       if (t.body?.error_code !== "email_not_confirmed") return no("wrong");
-      await ask(`resend${back}`, { type: "signup", email: a.email }); // the password was right, so send a fresh email
+      const s = await ask(`resend${back}`, { type: "signup", email: a.email }), stuck = s.status >= 300 ? why(s) : null; // the password was right, so send a fresh email
+      if (stuck?.status === 503) return stuck; // none went out, so the page must not say so
       return withCookies(no("unconfirmed"), [asked(r, a.email, a.next)]);
     }
     const tokens = t.body as Tokens, me = await whoami(tokens.access_token);

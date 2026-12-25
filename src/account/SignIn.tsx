@@ -10,6 +10,7 @@ const SAY: Record<string, string> = {
   busy: k("Too many tries. Wait fifteen minutes."),
   slow: k("We only just sent you an email. Wait a minute, then try again."),
   mail: k("We can't send emails to new addresses yet. You can still buy without an account."),
+  full: k("We can't send emails right now, so none is on its way. Try again in an hour. You can still buy without an account."),
   off: k("Accounts by email aren't open yet. You can still buy without one."),
   down: k("Sign-in isn't answering right now. Try again in a minute."),
   blocked: k("This account has been closed by the shop. Write to us if that's a mistake."),

@@ -269,7 +269,13 @@ test("accounts", { skip: built ? false : "run npm run build first" }, async (t) 
     assert.equal((await browser().post("/api/auth/email", { do: "in", email: "a@example.com", password: "x", stay: true }, { origin: "https://evil.example" })).status, 403);
   });
   await t.test("people are told when the shop cannot send email yet", async () => {
-    sb.state.mail = false; assert.equal((await browser().post("/api/auth/email", { do: "up", email: "z@example.com", password: "blue-tram-42" })).body.error, "mail"); sb.state.mail = true;
+    sb.state.mail = false; assert.equal((await browser().post("/api/auth/email", { do: "up", email: "z@example.com", password: "blue-tram-42" })).body.error, "mail");
+    // Out of emails for the hour: nobody is told to look for one that was never sent. Asked twice in a minute: one is on its way.
+    const early = browser(); sb.state.mail = true; assert.equal((await early.post("/api/auth/email", { do: "up", email: "early@example.com", password: "blue-tram-42" })).body.sent, true);
+    sb.state.mail = "email rate limit exceeded";
+    for (const [i, a] of [{ do: "up", email: "y1@example.com", password: "blue-tram-42" }, { do: "again", email: "early@example.com" }, { do: "forgot", email: "asha@example.com" }, { do: "in", email: "early@example.com", password: "blue-tram-42", stay: true }].entries()) assert.equal((await browser().post("/api/auth/email", a)).body.error, "full", `${i} ${a.do}`);
+    sb.state.mail = "For security purposes, you can only request this after 55 seconds.";
+    assert.equal((await early.post("/api/auth/email", { do: "again", email: "early@example.com" })).body.error, "slow"); assert.equal((await early.post("/api/auth/email", { do: "in", email: "early@example.com", password: "blue-tram-42", stay: true })).body.error, "unconfirmed"); sb.state.mail = true;
   });
   await t.test("a session renews itself once, even with several requests at the same moment", async () => {
     sb.state.life = 1; await asha.signIn("asha@example.com"); await sleep(1100); sb.state.life = 3600;
