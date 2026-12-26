@@ -13,7 +13,7 @@ const day = (d: Date | string) => new Intl.DateTimeFormat("en-GB", { day: "numer
 const REASONS = [k("It hasn't arrived"), k("It doesn't work"), k("I changed my mind")];
 
 /** Everything after paying. The checkout shows it first, and the order page keeps showing it. */
-export function OrderStatus({ order: given, fresh = false, onChange, start, asked }: { order: Ref; fresh?: boolean; onChange?: (o: OrderView) => void; start?: OrderView; asked?: "refund" | "stop" }) {
+export function OrderStatus({ order: given, fresh = false, page = false, onChange, start, asked }: { order: Ref; fresh?: boolean; page?: boolean; onChange?: (o: OrderView) => void; start?: OrderView; asked?: "refund" | "stop" }) {
   // Correcting the address changes the key.
   const [newer, setNewer] = useState<string | null>(null), order = { id: given.id, token: newer ?? given.token };
   const [o, setO] = useState<OrderView | null>(start ?? null), [open, setOpen] = useState<"email" | "refund" | null>(null), [said, setSaid] = useState(""), [copied, setCopied] = useState(false);
@@ -50,7 +50,7 @@ export function OrderStatus({ order: given, fresh = false, onChange, start, aske
   const st = o?.status ?? "pending", back = st === "refunded";
   const title = !o ? w("Order placed") : back ? w("Your money is on its way back") : st === "delivered" ? w("It's ready") : st === "pending" ? (fresh ? w("Order placed") : w("Checking your payment")) : st === "failed" || st === "expired" ? w("This order wasn't paid") : st === "disputed" ? w("Your bank is looking into this payment") : o.needsAccount ? w("We need one thing from you") : w("We're getting it ready");
   // The provider has confirmed by the time a fresh order shows, so Paid is on even while our own record catches up.
-  const paid = !!o?.paidAt || fresh, out = st === "delivered", H = fresh ? "h3" : "h2";
+  const paid = !!o?.paidAt || fresh, out = st === "delivered", H = fresh && !page ? "h3" : "h2";
   const rows: [name: string, is: "done" | "now" | "next", at: Date | null | undefined][] = [[w("Paid"), paid ? "done" : "now", o?.paidAt], [w("Preparing"), out ? "done" : paid ? "now" : "next", out ? o?.preparingAt : null], [w("Delivered"), out ? "done" : "next", o?.deliveredAt]];
   const told = { done: w(", done"), now: w(", now"), next: w(", not yet") };
 

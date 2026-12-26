@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { Go } from "./Go";
+import { useSubheading } from "./look";
 
 /*
   Longer text is kept as plain writing with a few marks: a blank line between
@@ -21,9 +22,10 @@ export function inline(text: string): ReactNode {
 }
 const LIST = /^(- |\d+\. )/;
 export function Rich({ text }: { text: string }) {
+  const S = useSubheading();
   return <>{text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean).map((b, i) => {
     const lines = b.split("\n");
-    if (b.startsWith("## ")) return <h3 key={i} className="title">{inline(b.slice(3))}</h3>;
+    if (b.startsWith("## ")) return <S key={i} className="title">{inline(b.slice(3))}</S>;
     if (lines.every((l) => LIST.test(l))) { const Tag = b.startsWith("- ") ? "ul" : "ol"; return <Tag key={i}>{lines.map((l, j) => <li key={j}>{inline(l.replace(LIST, ""))}</li>)}</Tag>; }
     return <p key={i}>{lines.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{inline(l)}</Fragment>)}</p>;
   })}</>;

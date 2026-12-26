@@ -14,6 +14,8 @@ import { SHOP } from "@/config";
 import { ChatHost } from "@/chat/ChatHost";
 import { CheckoutHost } from "@/shop/Host";
 import { validateShopSearch } from "@/lib/shop";
+import sans from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
+import mono from "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url";
 import css from "@/styles/app.css?url";
 
 /** The server reads what the owner has published before it draws. The browser gets it with the page. */
@@ -34,6 +36,8 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "stylesheet", href: css },
+      // Asked for with the page, not once the styles have been read.
+      ...[sans, mono].map((href) => ({ rel: "preload", as: "font", type: "font/woff2", href, crossOrigin: "anonymous" as const })),
       content.site.icon ? { rel: "icon", href: mediaUrl(content.site.icon) } : { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
     ],
   }),

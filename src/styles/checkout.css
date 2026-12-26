@@ -38,7 +38,7 @@ html:has(.co-sheet[open]) { overflow: hidden; scrollbar-gutter: stable; }
 /* What comes next, and everything else a careful buyer wants. */
 .co-after { padding: 0 var(--pad) calc(1.5rem + env(safe-area-inset-bottom)); }
 .co-next { padding: 1.5rem 0; border-top: 1px solid var(--rule-soft); }
-.co-next h3 { font-size: 1rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.02em; }
+.co-next :is(h2, h3) { font-size: 1rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.02em; }
 .co-next ol { display: grid; gap: 0.5rem; padding: 0.75rem 0 0; list-style: none; counter-reset: n; font-size: 0.9375rem; line-height: 1.4; color: var(--read); }
 .co-next li { counter-increment: n; display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); text-wrap: pretty; } .co-next li::before { content: counter(n); color: var(--muted); }
 

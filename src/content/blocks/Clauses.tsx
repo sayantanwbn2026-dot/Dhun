@@ -1,12 +1,12 @@
 import { Frame } from "@/components/ui/Frame";
-import { useHeading } from "../look";
+import { useHeading, useSubheading } from "../look";
 import { Rich } from "../rich";
 import { useSay } from "../say";
 import type { Values } from "../types";
 
 /** Headings on the left, what each one means on the right. For rules, terms and anything read slowly. */
 export function Clauses({ v }: { v: Values }) {
-  const H = useHeading(), P = H === "h1" ? "h2" : "h3", say = useSay();
+  const H = useHeading(), P = useSubheading(), say = useSay();
   return (
     <Frame label={say(v.title) || "Terms"} rules="2" className="doc">
       {v.title && <H className="head">{say(v.title)}</H>}

@@ -6,7 +6,7 @@ import { useShop } from "@/lib/shop";
 import { Go } from "../Go";
 import { Pic } from "../Pic";
 import { Rich, inline } from "../rich";
-import { useHeading } from "../look";
+import { useHeading, useSubheading } from "../look";
 import { useSay } from "../say";
 import { cardOf, content, pathOf } from "../store";
 import type { Values } from "../types";
@@ -97,19 +97,19 @@ export function Gallery({ v }: { v: Values }) {
 }
 type Card = { picture: string; alt?: string; title: string; text: string; note?: string; label?: string; to: string };
 /** The whole card is the link when it has somewhere to go. */
-const Cards_ = ({ items, columns, r, say }: { items: Card[]; columns: number; r: string; say: Say }) => (
+const Cards_ = ({ items, columns, r, say }: { items: Card[]; columns: number; r: string; say: Say }) => { const S = useSubheading(); return (
   <ul className="gb-grid gb-cards" style={{ "--n": columns, ...ratio(r) } as CSSProperties}>
     {items.map((c, i) => <li key={i} data-cut={r !== "own" || undefined}>
       {c.picture && <Pic src={c.picture} alt={c.alt ?? ""} sizes={`(max-width: 767px) 100vw, ${Math.round(100 / columns)}vw`} />}
-      <h3 className="title">{c.to && !c.label ? <Go to={c.to}>{say(c.title)}</Go> : say(c.title)}</h3>
+      <S className="title">{c.to && !c.label ? <Go to={c.to}>{say(c.title)}</Go> : say(c.title)}</S>
       {c.note && <p className="data quiet">{say(c.note)}</p>}
       {c.text && <p>{inline(say(c.text))}</p>}
       {c.to && c.label && <p><Go className="link" to={c.to}>{say(c.label)}</Go></p>}
     </li>)}
   </ul>
-);
+); };
 export function Cards({ v }: { v: Values }) {
-  const H = useHeading(), say = useSay();
+  const H = useHeading(), S = useSubheading(), say = useSay();
   if (!v.lined) return <Frame label={say(v.title) || "Cards"} rules="" className="gb"><Head v={v} say={say} /><Cards_ items={v.items} columns={v.columns} r={v.ratio} say={say} /></Frame>;
   return (
     <Frame label={say(v.title) || "Cards"} rules="2" className="gb">
@@ -119,7 +119,7 @@ export function Cards({ v }: { v: Values }) {
           {v.items.map((c: Card, i: number) => <li key={i} data-cut={v.ratio !== "own" || undefined} data-go={(c.to && !c.label) || undefined}>
             {c.picture && <Pic src={c.picture} alt={c.alt ?? ""} sizes="8rem" />}
             <div>
-              <h3 className="title">{c.to && !c.label ? <Go to={c.to}>{say(c.title)}</Go> : say(c.title)}</h3>
+              <S className="title">{c.to && !c.label ? <Go to={c.to}>{say(c.title)}</Go> : say(c.title)}</S>
               {c.text && <p>{inline(say(c.text))}</p>}
               {c.to && c.label && <p><Go className="link" to={c.to}>{say(c.label)}</Go></p>}
             </div>
@@ -159,11 +159,11 @@ export function Line({ v }: { v: Values }) {
   return <Frame label="Statement" rules="" className={`gb gb-line is-${v.align}`}><blockquote><p className="head">{lines(say(v.text))}</p>{v.by && <footer className="lead">{say(v.by)}</footer>}</blockquote></Frame>;
 }
 export function Numbered({ v }: { v: Values }) {
-  const H = useHeading(), say = useSay();
+  const H = useHeading(), S = useSubheading(), say = useSay();
   return (
     <Frame label={say(v.title) || "Steps"} rules="2" className="gb">
       <div className="cols">{v.title && <H className="head ab">{lines(say(v.title))}</H>}
-        <ol className="cd gb-num" data-plain={!v.numbers || undefined}>{v.items.map((s: { title: string; text: string }, i: number) => <li key={i}>{v.numbers && <span aria-hidden="true">{i + 1}</span>}<div><h3 className="title">{say(s.title)}</h3>{s.text && <p>{inline(say(s.text))}</p>}</div></li>)}</ol></div>
+        <ol className="cd gb-num" data-plain={!v.numbers || undefined}>{v.items.map((s: { title: string; text: string }, i: number) => <li key={i}>{v.numbers && <span aria-hidden="true">{i + 1}</span>}<div><S className="title">{say(s.title)}</S>{s.text && <p>{inline(say(s.text))}</p>}</div></li>)}</ol></div>
     </Frame>
   );
 }

@@ -22,6 +22,10 @@
   Portrait screens stack the two opening posters; short or narrow landscape
   screens split them down the middle.
 */
+/* What stands in until Geist has arrived, with the measurements of Geist, so no line breaks elsewhere when it does. */
+@font-face { font-family: "Geist Arial"; src: local("Arial"), local("ArialMT"), local("Liberation Sans"); size-adjust: 104.76%; ascent-override: 95.94%; descent-override: 28.16%; line-gap-override: 0%; }
+@font-face { font-family: "Geist Roboto"; src: local("Roboto"), local("Roboto-Regular"); size-adjust: 104.99%; ascent-override: 95.72%; descent-override: 28.1%; line-gap-override: 0%; }
+
 :root {
   /* color */
   --ink: #0d0d0f;
@@ -44,7 +48,7 @@
   --k-text: 1; --k-head: 1; --k-room: 1; --w-head: 300;
 
   /* type */
-  --sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --sans: "Geist Variable", "Geist Arial", "Geist Roboto", ui-sans-serif, system-ui, sans-serif;
   --mono: "Geist Mono Variable", ui-monospace, monospace;
   --t-data: calc(clamp(0.8125rem, 0.76rem + 0.2vw, 0.9375rem) * var(--k-text));
   --t-ui: calc(1rem * var(--k-text));

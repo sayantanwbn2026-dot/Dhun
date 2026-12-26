@@ -142,7 +142,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .questions-side .head { position: sticky; top: 18svh; }
 .track { border-top: 1px solid var(--rule-soft); }
 .track:last-child { border-bottom: 1px solid var(--rule-soft); }
-.track h3 { margin: 0; font: inherit; }
+.track :is(h2, h3) { margin: 0; font: inherit; }
 .track button { display: flex; align-items: center; gap: var(--s4); width: 100%; min-height: 4.75rem; padding: var(--s4) 0; border: 0; background: none; text-align: left; font-size: var(--t-title); line-height: 1.15; letter-spacing: -0.03em; }
 .track button:hover, .track[data-open] button { color: var(--signal); }
 .track-tri { flex: none; width: 0.55em; height: 0.62em; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); transition: transform var(--mid) var(--ease); }

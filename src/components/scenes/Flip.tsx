@@ -1,7 +1,7 @@
 import { useRef, useState, type MouseEvent } from "react";
 import { Frame } from "@/components/ui/Frame";
 import { useProgress } from "@/components/ui/useProgress";
-import { useHeading } from "@/content/look";
+import { useHeading, useSubheading } from "@/content/look";
 import { useSay } from "@/content/say";
 import type { Values } from "@/content/types";
 import { tick } from "@/lib/sound";
@@ -32,7 +32,7 @@ function Art({ kind }: { kind: string }) {
 type Sleeve = { title: string; text: string; colour: string; art: string };
 /** A crate of sleeves, one promise on each. Scrolling flicks through it. */
 export function Flip({ v }: { v: Values }) {
-  const H = useHeading(), say = useSay(), box = useRef<HTMLDivElement>(null), list: Sleeve[] = v.items, turns = Math.max(1, list.length - 1);
+  const H = useHeading(), S = useSubheading(), say = useSay(), box = useRef<HTMLDivElement>(null), list: Sleeve[] = v.items, turns = Math.max(1, list.length - 1);
   const [at, setAt] = useState(0), now = useRef(0);
   useProgress(box, { draw: (p) => { const i = Math.min(turns, Math.floor(p * turns * 1.12 + 0.45)); if (i !== now.current) { now.current = i; tick(0.7); setAt(i); } } });
   // A spine is a link to its own sleeve: the page scrolls to where that one is in front.
@@ -54,7 +54,7 @@ export function Flip({ v }: { v: Values }) {
           <ol className="flip-crate">
             {list.map((s, i) => (
               <li key={i} id={`sleeve-${i + 1}`} className="flip-card" style={{ "--i": i, "--ink-of": INK[s.colour] } as React.CSSProperties}>
-                <Art kind={s.art} /><h3 className="head">{say(s.title)}</h3><p>{say(s.text)}</p>
+                <Art kind={s.art} /><S className="head">{say(s.title)}</S><p>{say(s.text)}</p>
               </li>
             ))}
           </ol>

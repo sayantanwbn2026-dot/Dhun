@@ -50,6 +50,14 @@ Whether real money can move (`mode`, `provider`, `LIVE_READY`) stays in the code
 
 How it works: `src/content/schema.ts` lists every field and cleans whatever is saved, `src/content/blocks` draws the sections, and the database decides who may change what (`supabase/migrations/*_cms.sql`). The starting content came from the code, through `node scripts/seed.mjs`. If the database can't be reached, the site shows the last content it had, or what is in the code.
 
+## The sections that move with the page
+
+Eight sections tell their story as the visitor scrolls past: the falling price and the crate of sleeves (front page), the years and the receipt (plans), the ads cut out (what you get), the delivery email (how it works), the map of prices and the words that light up (about). The buying bar and the large name at the foot move too, on every page. All of them are edited at `/admin` like any other section, and the last two have a switch under *Menu and footer*.
+
+One file each in `src/components/scenes`, with their styles in `src/styles/scenes.css`. `src/components/ui/useProgress.ts` measures how far the page is through a section and hands it to the styles as `--p`, from 0 to 1. Without scripts, and for people who ask for less motion, a section stands still, takes no extra height and shows its finished picture: keep it so in any new one.
+
+The numbers in them are never typed. Values such as `{keep}` or `{years}` are worked out in `src/content/say.tsx` from the prices in *Shop and prices* and *Prices by country*, and `src/content/values.ts` holds what the editor calls them.
+
 ## Side B
 
 Four music tools in the browser, with a start page of their own at `/side-b` and one bar and menu for all of them (`src/side`). Nothing a visitor loads, plays or records ever leaves their device.
@@ -162,7 +170,7 @@ npm run build
 npm test
 ```
 
-The account, dashboard, editor, content and database tests start everything they need, with a stand-in for Supabase, and never touch the real project. The money and desk tests (`server.test.mjs`, `desk.test.mjs`) use a site that is already running: `BASE`, `DATA_DIR`, `APP_SECRET` and `DESK_STAFF` tell them which one, and have to match its own values. The desk tests are skipped without `DESK_STAFF`.
+The account, dashboard, editor, content and database tests start everything they need, with a stand-in for Supabase, and never touch the real project. The money and desk tests (`server.test.mjs`, `desk.test.mjs`) use a site that is already running: `BASE`, `DATA_DIR`, `APP_SECRET` and `DESK_STAFF` tell them which one, and have to match its own values. The desk tests are skipped without `DESK_STAFF`. `pages.test.mjs` uses it too: start it with `SUPABASE_URL=http://127.0.0.1:9`, so it shows what it ships with and not what the owner has published.
 
 ## How payments stay correct
 

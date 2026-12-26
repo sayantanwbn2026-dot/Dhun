@@ -186,22 +186,23 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
     w("You press play on your own Spotify account. We never ask for its password."),
   ];
   const done = phase === "placed" && order, waiting = phase === "checking" || (phase === "long" && order);
+  const T = page ? "h1" : "h2", S = page ? "h2" : "h3";
 
   return (
     <div className="co" ref={root} data-phase={phase} style={floodOf(done && seen ? seen.plan : planId)}
       onFocus={(e) => { const t = e.target as HTMLElement; if (t.matches("input:not([type=radio])")) touched.current = t.id.replace(/^card-|.*-email$/, (m) => (m === "card-" ? "" : "email")); }}>
       <Link className="bar-logo co-logo" to="/" aria-label={w("{brand}, front page", { brand: CONFIG.brand })}><Name /></Link>
       <header className="co-bar">
-        <h2 id="co-title">{done ? w("Your order") : w("Checkout")}</h2>
+        <T id="co-title">{done ? w("Your order") : w("Checkout")}</T>
         <button type="button" className="co-close" onClick={close} disabled={busy}>{page && !done ? w("Back") : w("Close")}</button>
       </header>
 
-      {done ? <><Bought plan={seen?.plan ?? planId} words={wordsFor(seen, true)} /><div className="co-main"><OrderStatus order={order} fresh onChange={setSeen} /></div></> : (
+      {done ? <><Bought plan={seen?.plan ?? planId} words={wordsFor(seen, true)} /><div className="co-main"><OrderStatus order={order} fresh page={page} onChange={setSeen} /></div></> : (
         <section className="co-what" aria-label={w("What you're buying")}>
           <div className="co-item">
             <Sleeve plan={planId} />
             <div>
-              <h3 className="title">{w("Spotify Premium, {plan}", { plan: plan.label })}</h3>
+              <S className="title">{w("Spotify Premium, {plan}", { plan: plan.label })}</S>
               <Odometer value={total} className="price co-total" />
             </div>
           </div>
@@ -276,7 +277,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
       {!done && (
         <section className="co-after">
           <div className="co-next">
-            <h3>{w("What happens next")}</h3>
+            <S>{w("What happens next")}</S>
             <ol>{after.map((t, i) => <li key={i}>{t}</li>)}</ol>
           </div>
           <details className="co-more">

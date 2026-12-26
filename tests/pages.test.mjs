@@ -34,7 +34,7 @@ test("pages", { skip: process.env.BASE ? false : "Set BASE to a running site" },
     assert.equal(new Set(s.links.map((l) => l.to)).size, s.links.length);
   });
   await t.test("the sections that move with the page are there before any script runs, finished and with the right prices", async () => {
-    const text = (html, part) => { const at = html.indexOf(`class="frame ${part}"`); assert.ok(at > 0, part); return html.slice(at, html.indexOf("</section>", at)).replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " "); };
+    const text = (html, part) => { const at = html.indexOf(`class="frame ${part}"`); assert.ok(at > 0, `no ${part} section. Start the site with SUPABASE_URL=http://127.0.0.1:9, so it shows what it ships with and not what the owner has published`); return html.slice(at, html.indexOf("</section>", at)).replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " "); };
     const shop = startOf("shop").plans.find((p) => p.months === 12).price.USD, rows = startOf("countries"), $ = (cents) => `$${(cents / 100).toFixed(2)}`;
     for (const code of ["US", "GB"]) {
       const c = rows.rows.find((r) => r.code === code), rate = rows.rates.find((r) => r.currency === c.currency)?.rate ?? 1, year = (c.monthly * 12) / rate, n = Math.floor(year / (shop / 100)), words = ["", "", "two", "three", "four", "five", "six", "seven", "eight"];

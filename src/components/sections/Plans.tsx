@@ -1,6 +1,6 @@
 import { CONFIG, PLAN_IDS } from "@/config";
 import { Go } from "@/content/Go";
-import { useHeading } from "@/content/look";
+import { useHeading, useSubheading } from "@/content/look";
 import { useSay, w } from "@/content/say";
 import type { Values } from "@/content/types";
 import { BuyLink } from "@/components/ui/BuyButton";
@@ -12,7 +12,7 @@ import { useShop } from "@/lib/shop";
 
 /** Three terms side by side, each with its own button. Nothing to work out first. */
 export function Plans({ v }: { v: Values }) {
-  const H = useHeading();
+  const H = useHeading(), S = useSubheading();
   const { region, setRegion } = useShop(), say = useSay();
   return (
     <Frame label={w("Plans and pricing")} rules="" className="plans">
@@ -26,7 +26,7 @@ export function Plans({ v }: { v: Values }) {
 
       <div className="cols terms">
         <div className="a terms-all">
-          <h3 className="title">{say(v.listTitle)}</h3>
+          <S className="title">{say(v.listTitle)}</S>
           <ul>{v.list.map((t: { text: string }, i: number) => <li key={i}>{say(t.text)}</li>)}</ul>
           {v.link && <Go className="link" to={v.to}>{say(v.link)}</Go>}
         </div>
@@ -34,7 +34,7 @@ export function Plans({ v }: { v: Values }) {
           const p = CONFIG.plans[id], q = quote(id, region), best = id === v.best;
           return (
             <article key={id} className="term-card" data-best={best || undefined} aria-label={p.label}>
-              <h3 className="title">{p.label}</h3>
+              <S className="title">{p.label}</S>
               <div className="term-months" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} data-on={i < p.months || undefined} />)}</div>
               <p className="term-price">{usd(p.usd)}</p>
               <dl>
