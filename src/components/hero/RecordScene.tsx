@@ -393,8 +393,8 @@ export default function RecordScene({ reduced, onReady }: Props) {
     hit?.addEventListener("pointerup", drop);
     hit?.addEventListener("pointercancel", drop);
 
-    const io = new IntersectionObserver(([entry]) => {
-      onScreen = entry.isIntersecting;
+    const io = new IntersectionObserver((all) => {
+      onScreen = all[all.length - 1].isIntersecting;
       if (!onScreen) scratch(0);
     });
     io.observe(wrap);

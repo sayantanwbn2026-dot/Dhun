@@ -1,6 +1,6 @@
 import { Fragment, useCallback, type ReactNode } from "react";
 import { CONFIG, SHOP, type PlanId } from "@/config";
-import { DEFAULT_REGION, INDIA, PRICES_CHECKED, aMonth, money, percent, quote, regionByCode, usd } from "@/lib/pricing";
+import { DEFAULT_REGION, INDIA, PRICES_CHECKED, aMonth, money, percent, quote, regionByCode, usd, yearsFor } from "@/lib/pricing";
 import { useShop } from "@/lib/shop";
 import { fill } from "@/shop/money";
 import { content } from "./store";
@@ -17,7 +17,13 @@ export function w(text: string, with_?: Fill): string {
 export const k = (text: string) => text;
 
 const cost = (id: PlanId) => usd(CONFIG.plans[id].usd);
+/** "the United States", but "Denmark". */
+export const theCountry = (name: string) => (/^(United|Netherlands|UAE|Philippines|Czech Republic|Dominican Republic|Bahamas|Maldives|Gambia|Seychelles|Marshall|Solomon|Comoros)/.test(name) ? `the ${name}` : name);
 type Quote = ReturnType<typeof quote>;
+const NUMBERS = [k("zero"), k("one"), k("two"), k("three"), k("four"), k("five"), k("six"), k("seven"), k("eight"), k("nine"), k("ten")];
+const about = (money: string) => w("about {money}", { money });
+/** We charge dollars, so what that is in another currency is a close figure. */
+const near = (q: Quote, n: number) => (q.region.currency === "USD" ? q.fmt(n) : about(q.fmt(n)));
 function known(k: string, q: Quote): string | number | undefined {
   switch (k) {
     case "brand": return SHOP.brand;
@@ -31,6 +37,7 @@ function known(k: string, q: Quote): string | number | undefined {
     case "price": return usd(q.plan.usd);
     case "monthly": return usd(q.perMonthUsd);
     case "country": return q.region.name;
+    case "the_country": return theCountry(q.region.name);
     case "home": return q.fmt(q.home);
     case "saved": return q.fmt(q.saved);
     case "percent": return percent(q.savedPercent);
@@ -39,6 +46,17 @@ function known(k: string, q: Quote): string | number | undefined {
     case "india_usd": return usd(INDIA.usd);
     case "price_1": return cost("monthly"); case "price_3": return cost("quarterly"); case "price_12": return cost("yearly");
     case "monthly_12": return usd(aMonth(CONFIG.plans.yearly.usd, 12));
+    case "home_month": return q.fmt(q.region.monthly);
+    case "here_month": return near(q, q.hereMonth);
+    case "keep": return near(q, q.region.monthly - q.hereMonth);
+    case "india_here": return about(q.fmt(q.indiaMonth));
+    case "home_year": return q.fmt(q.region.monthly * 12);
+    case "home_usd": return usd(q.region.usd * 12);
+    case "years": return yearsFor(q.region).n;
+    case "years_word": return w(NUMBERS[yearsFor(q.region).n]);
+    case "years_cost": return usd(yearsFor(q.region).cost);
+    case "year_price": return cost("yearly");
+    case "spare": return usd(yearsFor(q.region).spare);
   }
 }
 /** Fills the curly brackets for whoever has picked nothing yet. For titles and search engines. */

@@ -42,7 +42,7 @@ export default function ColorField({ reduced }: { reduced: boolean }) {
     let lastPaint = 0;
 
     let onScreen = true;
-    const io = new IntersectionObserver(([e]) => (onScreen = e.isIntersecting));
+    const io = new IntersectionObserver((all) => (onScreen = all[all.length - 1].isIntersecting));
     io.observe(canvas);
 
     const draw = (now: number) => {

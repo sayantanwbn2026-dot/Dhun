@@ -78,7 +78,7 @@ export function DotScreen({ art, months, reduced }: { art: string; months: numbe
       mouse.y = (e.clientY - r.top - r.height / 2) / cell + H / 2;
     };
     const out = () => (mouse.x = mouse.y = -99);
-    const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
+    const io = new IntersectionObserver((all) => (seen = all[all.length - 1].isIntersecting));
     io.observe(canvas);
 
     const frame = (now: number) => {

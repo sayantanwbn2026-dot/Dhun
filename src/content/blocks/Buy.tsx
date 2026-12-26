@@ -25,10 +25,10 @@ export function Buy({ v, bar, first }: { v: Values; bar: boolean; first: boolean
   const [past, setPast] = useState(false), [foot, setFoot] = useState(false), [body, setBody] = useState<HTMLElement | null>(null);
   useEffect(() => {
     setBody(document.body);
-    const io = new IntersectionObserver(([e]) => setPast(e.intersectionRatio < 0.5), { threshold: [0, 0.5, 1] });
+    const io = new IntersectionObserver((all) => setPast(all[all.length - 1].intersectionRatio < 0.5), { threshold: [0, 0.5, 1] });
     io.observe(buy.current!);
     // The footer has its own button, so the bar steps aside for it.
-    const end = document.querySelector("footer"), at = new IntersectionObserver(([e]) => setFoot(e.isIntersecting), { rootMargin: "0px 0px -30% 0px" });
+    const end = document.querySelector("footer"), at = new IntersectionObserver((all) => setFoot(all[all.length - 1].isIntersecting), { rootMargin: "0px 0px -30% 0px" });
     if (end) at.observe(end);
     return () => { io.disconnect(); at.disconnect(); };
   }, []);

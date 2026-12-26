@@ -153,7 +153,7 @@
 @media (max-width: 539px), (max-width: 639px) and (orientation: portrait) {
   :root { --t-price: calc(min(25vw, 7rem) * var(--k-head)); --section: calc(4rem * var(--k-room)); }
 
-  .now-track > :not(.now-month) { display: none; } .now-month { color: var(--paper); font-size: var(--t-data); }
+  .now-track > :not(.now-month, .now-disc) { display: none; } .now-month { color: var(--paper); font-size: var(--t-data); }
 
   /* the grid: one column by default, the centre rule where two sides compare */
   .frame-rules i { display: none; }
@@ -221,7 +221,7 @@
 
   /* footer links pair up on the same two columns */
   .end-in > :is(.ab, .cd) { display: contents; } .end-in > .ab > *, .end-in > .cd > :is(.end-nav, .end-legal) { grid-column: 1; margin-inline: var(--margin); padding-inline: 0; }
-  .end-in { row-gap: var(--s8); } .end-say { order: 1; } .end-nav { order: 2; } .end-name { order: 3; margin-top: var(--s4); } .end-legal { order: 4; }
+  .end-in { row-gap: var(--s8); } .end-say { order: 1; } .end-nav { order: 2; } .end-name { order: 3; margin-top: var(--s4); } .end-in > .cd > .end-legal { order: 4; padding-right: 4.5rem; }
   .end-nav { grid-template-columns: calc(49.9vw - var(--margin)) 1fr; column-gap: 0; } .end-nav > div { padding-left: 0; } .end-nav > div + div { padding-left: var(--gutter); } .end-say .btn { width: 100%; }
 
   /* product page */

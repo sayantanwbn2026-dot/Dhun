@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { schema } from "../scripts/schema.mjs";
 
-const { DOCS, FIXED, KINDS, LOOK_FIELDS, MOST_BLOCKS, TAKEN, blank, cleanDoc, same, startOf } = await schema();
+const { COUNTRY_FIELDS, DOCS, FIXED, KINDS, LOOK_FIELDS, MOST_BLOCKS, PAGE_FIELDS, SHOP_FIELDS, SITE_FIELDS, TAKEN, VALUES, VALUE_NAMES, blank, cleanDoc, same, startOf } = await schema();
 const block = (id, type, v = {}, more = {}) => ({ id, type, on: true, look: {}, v, ...more });
 const page = (blocks, more = {}) => cleanDoc("page:x", { name: "X", blocks, ...more });
 const link = (to) => page([block("a", "action", { buttons: [{ label: "Go", to, style: "solid" }] })]).blocks[0].v.buttons[0].to;
@@ -15,11 +15,29 @@ test("the site as it ships passes its own rules unchanged", () => {
 test("so does every row that filled the database", () => {
   const sql = readFileSync(new URL("../supabase/migrations/20261225090100_cms_seed.sql", import.meta.url), "utf8"), rows = [...sql.matchAll(/\('([a-z:-]+)', \$seed\$(.*?)\$seed\$\)/gs)];
   assert.equal(rows.length, 9);
-  for (const [, id, body] of rows) { const b = JSON.parse(body), now = cleanDoc(id, b); if (id === "site") { assert.equal(now.chat, true, "newer than that file, and on until it is switched off"); delete now.chat; } assert.ok(same(now, b), id); }
+  for (const [, id, body] of rows) { const b = JSON.parse(body), now = cleanDoc(id, b); if (id === "site") { assert.deepEqual([now.chat, now.player, now.foot.rise], [true, true, true], "newer than that file, and on until they are switched off"); delete now.chat; delete now.player; delete now.foot.rise; } assert.ok(same(now, b), id); }
   assert.ok(!/@(?!example\.com)[a-z0-9-]+\.[a-z]/i.test(sql), "no email address in it");
 });
 test("every kind of section starts out right, and so does every look", () => {
   for (const [type, k] of Object.entries(KINDS)) if (!k.built) { const v = k.make(), got = page([block("a", type, v)]).blocks[0]; assert.ok(got && same(got.v, v), type); assert.deepEqual(Object.keys(got.look), Object.keys(LOOK_FIELDS)); }
+});
+test("every value a sentence can fill in has a plain name, and the site only uses values its sections know", () => {
+  const look = (fields, v, where) => {
+    for (const [key, f] of Object.entries(fields)) {
+      const at = `${where}.${key}`, x = v?.[key];
+      for (const name of f.fill ?? []) assert.ok(VALUE_NAMES[name], `${at} offers {${name}}, which has no name in the editor`);
+      if (f.t === "list") (Array.isArray(x) ? x : [{}]).forEach((row, i) => look(f.of, row, `${at}.${i}`));
+      else if (f.t === "group") look(f.of, x, at);
+      else if (typeof x === "string") for (const [, name] of x.matchAll(/\{(\w+)\}/g)) assert.ok(VALUES.includes(name) || f.fill?.includes(name), `${at} says {${name}}, and nothing fills that in`);
+    }
+  };
+  for (const n of FIXED) { const p = startOf(`page:${n}`); look(PAGE_FIELDS, p, n); for (const b of p.blocks) look(KINDS[b.type].fields, b.v, `${n}.${b.id}`); }
+  for (const [id, fields] of [["site", SITE_FIELDS], ["shop", SHOP_FIELDS], ["countries", COUNTRY_FIELDS]]) look(fields, startOf(id), id);
+  for (const [type, k] of Object.entries(KINDS)) look(k.fields, k.built ? undefined : k.make(), type);
+});
+test("the site as it ships never claims to be Spotify's own, and never hurries anyone", () => {
+  const all = [...DOCS, ...FIXED.map((f) => `page:${f}`)].map((id) => JSON.stringify(startOf(id))).join("\n");
+  assert.ok(!/\b(official(ly)?|authori[sz]ed|partners?|hurry|only \d+ left|limited time|100% secure|cheapest|lowest price)\b/i.test(all));
 });
 test("there is nothing outside the parts the site has", () => {
   for (const id of ["users", "", "page:", "page:../desk", "page:A", "page:-a", "constructor", "__proto__", `page:${"a".repeat(61)}`]) assert.equal(cleanDoc(id, {}), null, id);

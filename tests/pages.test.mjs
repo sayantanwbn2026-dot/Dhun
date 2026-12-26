@@ -33,6 +33,19 @@ test("pages", { skip: process.env.BASE ? false : "Set BASE to a running site" },
     for (const to of links) { assert.ok(!to.includes("#"), to); assert.ok(FIXED.includes(to.slice(1)), to); }
     assert.equal(new Set(s.links.map((l) => l.to)).size, s.links.length);
   });
+  await t.test("the sections that move with the page are there before any script runs, finished and with the right prices", async () => {
+    const text = (html, part) => { const at = html.indexOf(`class="frame ${part}"`); assert.ok(at > 0, part); return html.slice(at, html.indexOf("</section>", at)).replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " "); };
+    const shop = startOf("shop").plans.find((p) => p.months === 12).price.USD, rows = startOf("countries"), $ = (cents) => `$${(cents / 100).toFixed(2)}`;
+    for (const code of ["US", "GB"]) {
+      const c = rows.rows.find((r) => r.code === code), rate = rows.rates.find((r) => r.currency === c.currency)?.rate ?? 1, year = (c.monthly * 12) / rate, n = Math.floor(year / (shop / 100)), words = ["", "", "two", "three", "four", "five", "six", "seven", "eight"];
+      const page = async (p) => (await fetch(`${BASE}${p}?from=${code}`)).text(), [home, plans, about] = await Promise.all(["/", "/plans", "/about"].map(page));
+      const drop = text(home, "drop"), here = code === "US" ? $(Math.ceil(shop / 12)) : `£${((shop / 1200) * rate).toFixed(2)}`;
+      assert.ok(drop.includes(`${here} a month`) && drop.includes(`${code === "US" ? "$" : "£"}${c.monthly} at home`), `${code}: ${drop}`);
+      const years = text(plans, "years"); assert.ok(years.includes(`pays for ${words[n]} here`) && years.includes(`${$(n * shop)} ${n} years here`), `${code}: ${years}`);
+      assert.ok(text(plans, "till").includes((c.monthly * 12).toFixed(2)), code); assert.ok(text(about, "world").includes(c.name), code);
+    }
+    text(got.get("home").html, "flip"); text(got.get("premium").html, "cut"); text(got.get("how-it-works").html, "post"); text(got.get("about").html, "lit");
+  });
   await t.test("no page links to somewhere that isn't there", async () => {
     const all = new Set([...got.values()].flatMap(({ html }) => [...html.matchAll(/<a [^>]*href="(\/[^"#?]*)/g)].map((m) => m[1])));
     for (const to of all) assert.ok((await fetch(BASE + to, { redirect: "manual" })).status < 400, to);

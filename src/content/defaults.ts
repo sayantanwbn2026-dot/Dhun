@@ -26,7 +26,7 @@ export const SITE_START: SiteDoc = {
     { label: "Find your order", to: "/orders", where: "menu" },
     { label: "Help", to: "/help", where: "menu" },
   ],
-  signin: true, chat: true,
+  signin: true, chat: true, player: true,
   foot: {
     line: "Dhun is Hindi for a tune. Keep yours playing for {monthly} a month.", button: "Get {plan}",
     one: [
@@ -37,7 +37,7 @@ export const SITE_START: SiteDoc = {
       { label: "Find your order", to: "/orders" }, { label: "Help", to: "/help" }, { label: "About", to: "/about" },
       { label: "Terms", to: "/terms" }, { label: "Privacy", to: "/privacy" },
     ],
-    account: true, sounds: true, word: true,
+    account: true, sounds: true, word: true, rise: true,
     legal: "{brand} is an independent reseller. It is not affiliated with, endorsed by or sponsored by Spotify AB. Spotify is a trademark of Spotify AB. Other names belong to their owners.",
   },
   lost: { title: "This page isn't here.", link: "Go to the front page" },
@@ -58,7 +58,7 @@ const PLANS: Values = {
     listTitle: "In every plan", list: ["Premium Standard for one account", "No ads, and downloads for offline", "One payment. It doesn't renew", "A refund for the rest if it stops early"].map((text) => ({ text })),
     link: "See everything in it", to: "/premium", best: "yearly",
     month: "Each month", home: "Spotify at home", save: "You save", button: "Get {plan}",
-    note: "We're not Spotify, and Spotify can end plans used outside their country. Home prices are Spotify's one-person plan in {country}, from its own website on {checked}, times the number of months. You're charged in US dollars.",
+    note: "We're not Spotify, and Spotify can end plans used outside their country. Home prices are Spotify's one-person plan in {the_country}, from its own website on {checked}, times the number of months. You're charged in US dollars.",
 };
 
 const home = page({
@@ -71,12 +71,27 @@ const home = page({
       line: "Spotify Premium at India's price, wherever you live.", small: "Independent reseller. Not affiliated with Spotify.",
       art: "record", picture: "", alt: "", glow: true, prices: true, button: "Get {plan}",
     }),
+    block("drop", "drop", {
+      title: "Wait for the drop.", text: "One month of Spotify Premium, at home and here.", pick: "Spotify at home in",
+      was: "{home_month} at home", at: "a month at home", here: "a month here, on the {plan_word} plan",
+      keep: "You keep {keep} every month.", button: "", spoken: "Spotify Premium costs {home_month} a month in {the_country}. Here it is {here_month} a month on the {plan_word} plan.",
+    }),
     block("plans", "plans", PLANS, { anchor: "plans" }),
     block("why", "grooves", {
       title: "Same Spotify. Your country sets the price.", text: "Each groove is a country. The closer the needle gets to the label, the less people there pay each month.",
       tour: ["DK", "GB", "DE", "US", "AU", "SG", "AE"].map((code) => ({ code })), yours: "your country", month: "a month", about: "about {usd} a month",
       end: "We buy here, add our margin, and you still pay less than at home.", link: "See your price", to: "/plans",
     }, { anchor: "why" }),
+    block("inside", "flip", {
+      title: "Flick through what you get.", text: "Same Spotify, same account, for one payment.",
+      items: [
+        { title: "No ads", text: "Play any song, in any order, with no breaks.", colour: "yellow", art: "grooves" },
+        { title: "No signal, no problem", text: "Download your music and play it on a plane, a train or a mountain.", colour: "peach", art: "signal" },
+        { title: "Sharper sound", text: "Up to about 320 kbps, Spotify's Very High setting.", colour: "lilac", art: "dots" },
+        { title: "Paid once", text: "One payment for the whole term. It doesn't renew.", colour: "white", art: "once" },
+        { title: "Unused time comes back", text: "If it stops early, we refund the months you didn't get.", colour: "orange", art: "back" },
+      ],
+    }),
     block("more", "cards", {
       title: "Before you buy", text: "", columns: 3, ratio: "own", lined: true,
       items: [
@@ -103,6 +118,10 @@ const premium = page({
     }, { anchor: "buy" }),
     block("term", "term", {
       title: "It plays until {date}", soon: "It plays for {plan}", text: "That's if it starts today. You pay once, and nothing renews when it ends.", hint: "Drag across to see any day", day: "Day {day} of {days}", month: "Month {n} of {months}",
+    }),
+    block("cut", "cut", {
+      title: "Cut the ads.", text: "On free Spotify, ads play between songs. With Premium, the music doesn't stop.",
+      song: "La la la\nla la la\nla la la", ad: "Ad",
     }),
     block("inside", "insert", {
       inTitle: "What you get",
@@ -155,6 +174,16 @@ const plansPage = page({
   text: "Spotify Premium for 1, 3 or 12 months, next to what it costs in your country. One payment, no renewal.",
   blocks: [
     block("plans", "plans", structuredClone(PLANS), { anchor: "plans" }),
+    block("years", "years", {
+      title: "One year at home pays for {years_word} here.", text: "Every sleeve is 12 months of Spotify Premium.",
+      one: "One year in {the_country}", many: "{years} years here, at {year_price} each", spine: "At home", year: "Year {year}",
+    }),
+    block("receipt", "receipt", {
+      title: "Know someone who pays full price?", text: "Send them the receipt.", pick: "At home in",
+      what: "Spotify Premium, {plan}", home: "In {the_country}", ours: "From {brand}, paid once", keep: "You keep", nearly: "You keep about", less: "That's {percent} less.",
+      small: "Home price from Spotify's website, {checked}.",
+      share: "Share it", save: "Save the picture", words: "Spotify Premium for {plan}: {home} at home, {price} from {brand}.",
+    }),
     block("covers", "details", {
       title: "What the price covers",
       items: [
@@ -182,6 +211,9 @@ const how = page({
         { title: "Press play", text: "Music without ads, downloads for offline, and audio up to about 320 kbps.", art: "sound" },
       ],
     }, { anchor: "how" }),
+    block("letter", "letter", {
+      title: "Then this lands in your inbox.", text: "Press the button in it, and your order page shows you how to switch Premium on.", sample: "An example",
+    }),
     block("after", "details", {
       title: "After you pay",
       items: [
@@ -290,9 +322,13 @@ const about = page({
   title: "About {brand}",
   text: "One small shop that sells one thing: Spotify Premium from India, for people who live elsewhere.",
   blocks: [
-    block("who", "text", {
-      title: "One shop.\nOne thing to buy.", layout: "halves", size: "large",
-      text: "Spotify charges a different price in every country, and India's is one of the lowest. {brand} buys there and sells to people who live elsewhere.\n\nThat's the whole business. We're independent, we aren't Spotify, and we tell you what can go wrong before you pay.\n\nDhun is Hindi for a tune.", buttons: [],
+    block("world", "world", {
+      title: "The price depends on where you stand.", one: "In {the_country}, Spotify Premium is {home_month} a month.", two: "In India it's {india}, {india_here}.",
+      three: "We buy there and add our margin. You pay {here_month} a month on the {plan_word} plan.", pick: "You're in",
+    }),
+    block("who", "lit", {
+      title: "One shop.\nOne thing to buy.",
+      text: "{brand} buys Spotify Premium in India, where it costs {india_usd} a month, and sells it to people who live elsewhere.\n\nWe aren't Spotify, and we tell you what can go wrong before you pay.",
     }),
     block("shop", "compare", {
       title: "A shop, not a marketplace", text: "Eldorado, G2G and PlayerAuctions connect you with sellers. That works for many things. Here is what changes when you buy from the shop itself.",

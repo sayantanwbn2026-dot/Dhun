@@ -9,8 +9,8 @@ export type LinkRow = { label: string; to: To; where?: "all" | "menu" };
 export type SiteDoc = {
   logo: string; icon: string; share: string;
   links: LinkRow[];
-  signin: boolean; chat: boolean;
-  foot: { line: string; button: string; one: LinkRow[]; two: LinkRow[]; account: boolean; sounds: boolean; word: boolean; legal: string };
+  signin: boolean; chat: boolean; /** The buying bar shows how far down the page you are. */ player: boolean;
+  foot: { line: string; button: string; one: LinkRow[]; two: LinkRow[]; account: boolean; sounds: boolean; word: boolean; rise: boolean; legal: string };
   lost: { title: string; link: string };
 };
 export type ShopDoc = Omit<Shop, "mode" | "provider" | "accounts" | "renews" | "defaultCurrency">;

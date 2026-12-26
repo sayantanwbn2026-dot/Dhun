@@ -1,6 +1,7 @@
 import { COUNTRIES_START, DESIGN_START, FIXED, LOOK, PAGES_START, SHOP_START, SITE_START } from "./defaults";
 import { blank, clean, type Field, type Fields } from "./fields";
 import type { Block, Docs, Look, PageCard, PageDoc, Values } from "./types";
+export { VALUES, VALUE_NAMES } from "./values";
 
 /* ---------- parts used in many places ---------- */
 type Of<T extends Field["t"]> = Field & { t: T };
@@ -127,6 +128,62 @@ export const KINDS: Record<string, Kind> = {
     fields: { title, steps: rows("Steps", "step", 8, { title: { t: "line", label: "Heading" }, text: { t: "area", label: "Text" }, art: { t: "pick", label: "Dot picture", of: [["months", "Number of months"], ["card", "Bank card"], ["letter", "Letter"], ["sound", "Sound bars"], ["tick", "Tick"], ["phone", "Phone"], ["clock", "Clock"], ["world", "Globe"]] } }) },
     make: shopStart("how-it-works", "steps"),
   },
+  drop: {
+    name: "Falling price", tip: "The price at home falls to yours as people scroll. The numbers come from Countries and Plans.", group: "From the shop",
+    fields: {
+      title, text: { ...intro, label: "Text under the heading" }, pick: { t: "line", label: "Above the country list", max: 60 },
+      was: { t: "line", label: "On the line at the top", max: 60, fill: ["home_month", "country"] }, at: { t: "line", label: "Under the price at home", max: 60, fill: ["country"] }, here: { t: "line", label: "Under your price", max: 60, fill: ["plan", "plan_word"] },
+      keep: { t: "line", label: "What they keep", max: 90, fill: ["keep", "country"] }, button: { t: "line", label: "Button", max: 40, fill: ["plan", "price"], tip: "Leave empty for none. The buying bar already shows one on this screen." }, spoken: { t: "area", label: "Read aloud", tip: "For people who listen to the page instead of looking at it.", max: 200, fill: ["home_month", "here_month", "the_country", "plan_word"] },
+    },
+    make: shopStart("home", "drop"),
+  },
+  flip: {
+    name: "Crate of sleeves", tip: "One promise on each record sleeve. Scrolling flicks through them.", group: "From the shop",
+    fields: { title, text: { ...intro, label: "Text under the heading" }, items: rows("Sleeves", "sleeve", 8, {
+      title: { t: "line", label: "Promise", max: 40 }, text: { t: "area", label: "Small print on the sleeve", max: 160 },
+      colour: { t: "pick", label: "Colour", of: [["yellow", "Yellow"], ["peach", "Peach"], ["lilac", "Lilac"], ["amber", "Amber"], ["orange", "Orange"], ["white", "White"]] },
+      art: { t: "pick", label: "Drawing", of: [["grooves", "Grooves with no gaps"], ["signal", "No signal, still playing"], ["dots", "Finer and finer dots"], ["once", "One coin"], ["back", "Months that come back"], ["none", "No drawing"]] },
+    }) },
+    make: shopStart("home", "flip"),
+  },
+  years: {
+    name: "Years for the same money", tip: "What one year costs at home, laid out in years here. The site does the sum for each country.", group: "From the shop",
+    fields: { title: { ...title, fill: ["years_word", "years", "country"] }, text: { ...intro, fill: ["years_word", "years", "years_cost", "year_price", "home_year", "home_usd", "spare", "the_country"] }, one: { t: "line", label: "Under the year at home", max: 80, fill: ["country", "the_country"] }, many: { t: "line", label: "Under the years here", max: 80, fill: ["years", "years_word", "year_price"] }, spine: { t: "line", label: "On the sleeve at home", max: 20 }, year: { t: "line", label: "On each sleeve here", max: 20, fill: ["year"] } },
+    make: shopStart("plans", "years"),
+  },
+  receipt: {
+    name: "Receipt to share", tip: "What people save, printed as they scroll. They can save it as a picture or send it to a friend.", group: "From the shop",
+    fields: {
+      title, text: { ...intro, label: "Text under the heading" }, pick: { t: "line", label: "Above the country list", max: 60 },
+      what: { t: "line", label: "What was bought", max: 60, fill: ["plan"] }, home: { t: "line", label: "Line for the price at home", max: 60, fill: ["the_country", "country"] }, ours: { t: "line", label: "Line for your price", max: 60, fill: ["brand"] },
+      keep: { t: "line", label: "Above what they keep", max: 40 }, nearly: { t: "line", label: "The same, for other currencies", max: 40, tip: "Your price is in dollars, so what people keep in another currency is a close figure." }, less: { t: "line", label: "Under what they keep", max: 60, fill: ["percent"] }, small: { t: "area", label: "Small print", max: 160, fill: ["checked"] },
+      share: { t: "line", label: "Share button", max: 30 }, save: { t: "line", label: "Save button", max: 30 }, words: { t: "area", label: "Message that goes with it", max: 200, fill: ["home", "price", "plan", "the_country"] },
+    },
+    make: shopStart("plans", "receipt"),
+  },
+  cut: {
+    name: "Ads cut out", tip: "One big line of a song with ads in it. Scrolling squeezes the ads out.", group: "From the shop",
+    fields: { title, text: { ...intro, label: "Text beside the heading" }, song: { t: "area", label: "The song", max: 120, tip: "One part on each line. An ad sits between two parts." }, ad: { t: "line", label: "Word on an ad", max: 16 } },
+    make: shopStart("premium", "cut"),
+  },
+  letter: {
+    name: "The email they get", tip: "An envelope opens and the delivery email comes out. Its words are the real ones, under Other words.", group: "From the shop",
+    fields: { title, text: { ...intro, label: "Text under the heading" }, sample: { t: "line", label: "Note that it's an example", max: 40 } },
+    make: shopStart("how-it-works", "letter"),
+  },
+  lit: {
+    name: "Words that light up", tip: "A few large sentences. Each word lights up as people scroll past it.", group: "From the shop",
+    fields: { title, text: { t: "area", label: "Sentences", max: 600, tip: "Anything in curly brackets lights up yellow.", fill: ["brand", "india", "india_usd", "monthly", "country", "the_country", "percent"] } },
+    make: shopStart("about", "lit"),
+  },
+  world: {
+    name: "Prices on a map", tip: "From the visitor's country to India and back, with the price in each place.", group: "From the shop",
+    fields: {
+      title, one: { t: "area", label: "First, in their country", max: 160, fill: ["the_country", "home_month"] }, two: { t: "area", label: "Then, in India", max: 160, fill: ["india", "india_here"] },
+      three: { t: "area", label: "And back", max: 160, fill: ["here_month", "plan_word", "brand"] }, pick: { t: "line", label: "Above the country list", max: 60 },
+    },
+    make: shopStart("about", "world"),
+  },
   grooves: {
     name: "Price by country", tip: "The record with a groove for each country.", group: "From the shop",
     fields: { title, text: { ...intro, t: "area" }, tour: rows("Countries on the way", "country", 14, { code: { t: "country", label: "Country" } }, "code"), yours: { t: "line", label: "Label: the visitor's country" }, month: { t: "line", label: "Label: a month" }, about: { t: "line", label: "Label: in dollars", fill: ["usd"] }, end: { t: "line", label: "Last line" }, link: { t: "line", label: "Link words" }, to: { t: "link", label: "Link opens" } },
@@ -224,7 +281,8 @@ export const SITE_FIELDS: Fields = {
   icon: { t: "picture", label: "Icon in browser tabs", tip: "A small square." },
   share: { t: "picture", label: "Picture when links are shared", tip: "Used by every page that has none of its own. 1200 by 630 fits everywhere." },
   links: LINKS("Menu", true), signin: { t: "switch", label: "Show the sign in button" }, chat: { t: "switch", label: "Show the chat button", tip: "Bottom right on every shop page. What people write arrives under Chats." },
-  foot: { t: "group", label: "Footer", of: { line: { t: "line", label: "Sentence" }, button: { t: "line", label: "Button", max: 60, tip: "Leave empty to hide it." }, one: LINKS("First list of links"), two: LINKS("Second list of links"), account: { t: "switch", label: "Link to the visitor's account" }, sounds: { t: "switch", label: "Switch for button sounds" }, word: { t: "switch", label: "The shop's name, very large" }, legal: { t: "area", label: "Legal line", tip: "Says you are independent of Spotify. Keep it." } } },
+  player: { t: "switch", label: "The bar at the bottom plays the page", tip: "A thin line fills as people scroll down, and a small record turns." },
+  foot: { t: "group", label: "Footer", of: { line: { t: "line", label: "Sentence" }, button: { t: "line", label: "Button", max: 60, tip: "Leave empty to hide it." }, one: LINKS("First list of links"), two: LINKS("Second list of links"), account: { t: "switch", label: "Link to the visitor's account" }, sounds: { t: "switch", label: "Switch for button sounds" }, word: { t: "switch", label: "The shop's name, very large" }, rise: { t: "switch", label: "The large name rises as the page ends", when: ["word", true] }, legal: { t: "area", label: "Legal line", tip: "Says you are independent of Spotify. Keep it." } } },
   lost: { t: "group", label: "When a page doesn't exist", of: { title: { t: "line", label: "Heading" }, link: { t: "line", label: "Link words" } } },
 };
 const PRICE = { USD: { t: "money", label: "US dollars", currency: "USD", none: true }, EUR: { t: "money", label: "Euros", currency: "EUR", none: true }, GBP: { t: "money", label: "Pounds", currency: "GBP", none: true } } satisfies Fields;

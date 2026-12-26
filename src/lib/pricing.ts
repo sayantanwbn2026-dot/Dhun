@@ -82,9 +82,11 @@ export const regionByCode = (code: string) =>
   REGIONS.find((r) => r.code === code) ?? REGIONS.find((r) => r.code === DEFAULT_REGION) ?? REGIONS[0];
 
 const WHOLE = new Set<Currency>(["JPY", "KRW", "INR"]);
+/** Whether a price is written without cents, as it is in the shops there. */
+export const isWhole = (amount: number, currency: Currency) => WHOLE.has(currency) || (Number.isInteger(amount) && ["DKK", "SEK", "NOK", "MXN"].includes(currency));
 export function money(amount: number, currency: Currency) {
   if (!Number.isFinite(amount)) return "[price]"; // not set yet
-  const whole = WHOLE.has(currency) || (Number.isInteger(amount) && ["DKK", "SEK", "NOK", "MXN"].includes(currency));
+  const whole = isWhole(amount, currency);
   return new Intl.NumberFormat("en", {
     style: "currency",
     currency,
@@ -102,6 +104,8 @@ export function quote(planId: PlanId, region: Region) {
   const home = region.monthly * plan.months;
   const here = plan.usd * PER_USD[region.currency];
   const share = here / home;
+  // Written like the price they know, without cents where theirs has none.
+  const unit = isWhole(region.monthly, region.currency) ? 1 : 100;
   return {
     plan,
     region,
@@ -111,8 +115,18 @@ export function quote(planId: PlanId, region: Region) {
     saved: home - here,
     savedPercent: Math.round((1 - share) * 100),
     perMonthUsd: aMonth(plan.usd, plan.months),
+    /** A month here in their money. Rounded up, never down, so it never looks smaller than it is. */
+    hereMonth: Math.ceil((here / plan.months) * unit - 1e-6) / unit,
+    /** What India charges a month, in their money. */
+    indiaMonth: Math.round(INDIA.usd * PER_USD[region.currency] * unit) / unit,
     fmt: (n: number) => money(n, region.currency),
   };
+}
+
+/** How many whole years here one year at home pays for, ten at most, and what is left over. */
+export function yearsFor(region: Region) {
+  const each = CONFIG.plans.yearly.usd, home = region.usd * 12, n = Math.min(10, Math.floor(home / each + 1e-9)) || 0;
+  return { n, each, home, cost: n * each, spare: home - n * each };
 }
 
 const ZONES: Record<string, string> = {

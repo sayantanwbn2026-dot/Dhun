@@ -20,6 +20,21 @@ const PRESS: Record<PlanId, { from: number[][]; rings: number; light: number[]; 
   yearly: { from: ring(12, 0.36), rings: 9, light: [242, 251, 86], mid: [106, 62, 222], deep: [36, 18, 116] },
 };
 
+/** The same cover as a still picture. */
+export function press(plan: PlanId) {
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d")!, img = ctx.createImageData(N, N), d = img.data, { from, rings, light, mid, deep } = PRESS[plan], gain = 0.5 / Math.sqrt(from.length);
+  canvas.width = canvas.height = N;
+  for (let i = 0; i < N * N; i++) {
+    const x = i % N, y = (i / N) | 0;
+    let v = 0;
+    for (const [sx, sy] of from) v += wave(Math.hypot(x / N - sx, y / N - sy) * rings + 8);
+    v = 0.5 + v * gain + BAYER[(y & 3) * 4 + (x & 3)] * 0.42;
+    d.set(v > 0.62 ? light : v > 0.36 ? mid : deep, i * 4); d[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL();
+}
+
 /** Generated cover in three printed inks. Hover drops one more ripple in. */
 export function Cover({ plan, live }: { plan: PlanId; live: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);

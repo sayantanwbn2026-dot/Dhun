@@ -14,6 +14,7 @@
 @import "./checkout.css";
 @import "./account.css";
 @import "./blocks.css";
+@import "./scenes.css";
 @import "./chat.css";
 /* Last, so it can adjust anything above without fighting for specificity. */
 @import "./responsive.css";

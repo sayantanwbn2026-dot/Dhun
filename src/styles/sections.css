@@ -165,7 +165,7 @@ body:has(> .end) { display: flex; flex-direction: column; min-height: 100svh; } 
 .end-nav :is(a, button):hover { color: var(--signal); }
 /* Only a picture: its empty space must not lie over the last links. The name is as wide as its half, stem to stem. */
 .end-name { container-type: inline-size; overflow: clip; overflow-clip-margin: 1rem; } .end-word { width: max-content; pointer-events: none; margin: 0 0 0 -0.069em; padding: 0 0.12em 0.02em 0; font-size: calc(100cqw / 1.988 / var(--long, 1)); line-height: 0.72; white-space: nowrap; }
-.end-legal { margin: 0; max-width: 40em; font-size: var(--t-data); line-height: 1.5; color: var(--muted); text-wrap: pretty; }
+.end-legal { margin: 0; max-width: 40em; font-size: var(--t-data); line-height: 1.5; color: var(--muted); text-wrap: pretty; } .end-in > .cd > .end-legal { padding-right: calc(var(--margin) + 4.5rem); } /* clear of the chat button */
 
 /* ---------- the buying bar ---------- */
 .now { position: fixed; inset: auto 0 0; z-index: 60; height: var(--bar-h); display: grid; grid-template-columns: var(--cols); align-items: center; background: var(--ink-2); border-top: 1px solid var(--rule); }

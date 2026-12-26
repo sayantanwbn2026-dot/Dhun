@@ -31,7 +31,7 @@ function InBar() {
   const at = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     seen(true);
-    const o = new IntersectionObserver(([e]) => seen(e.isIntersecting)); o.observe(at.current!);
+    const o = new IntersectionObserver((all) => seen(all[all.length - 1].isIntersecting)); o.observe(at.current!);
     return () => { o.disconnect(); seen(false); };
   }, []);
   return <Button className="ch-top" button={at} />;

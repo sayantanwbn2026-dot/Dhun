@@ -2,6 +2,14 @@ import type { ComponentType } from "react";
 import Hero from "@/components/hero/Hero";
 import { Insert } from "@/components/product/Insert";
 import { Term } from "@/components/product/Term";
+import { Cut } from "@/components/scenes/Cut";
+import { Drop } from "@/components/scenes/Drop";
+import { Flip } from "@/components/scenes/Flip";
+import { Letter } from "@/components/scenes/Letter";
+import { Years } from "@/components/scenes/Years";
+import { Lit } from "@/components/scenes/Lit";
+import { World } from "@/components/scenes/World";
+import { Receipt } from "@/components/scenes/Receipt";
 import { Crossfade } from "@/components/sections/Crossfade";
 import { End } from "@/components/sections/End";
 import { Grooves } from "@/components/sections/Grooves";
@@ -23,6 +31,7 @@ import type { Block, PageDoc, Values } from "./types";
 
 const VIEWS: Record<string, ComponentType<{ v: Values }>> = {
   plans: Plans, steps: Steps, grooves: Grooves, refunds: Refunds, compare: Crossfade, questions: Questions, term: Term, insert: Insert, clauses: Clauses, lookup: Lookup, contact: Contact,
+  drop: Drop, flip: Flip, years: Years, receipt: Receipt, cut: Cut, letter: Letter, lit: Lit, world: World,
   cover: Cover, text: Text, picture: Picture, split: Split, gallery: Gallery, cards: Cards, pages: Pages, facts: Facts, details: Details, line: Line, numbered: Numbered, action: Action, gap: Gap,
 };
 

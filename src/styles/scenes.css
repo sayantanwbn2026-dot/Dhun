@@ -1,0 +1,214 @@
+/*
+  SCENES
+  Sections that move with the page. Each has one idea and one number, --p,
+  which goes from 0 to 1 as it is scrolled (useProgress). The page itself
+  scrolls as it always does. Whoever asked for less movement, or has no
+  scripts, gets the finished picture and no extra scrolling.
+*/
+.scene { --p: 0; position: relative; }
+.scene-stage { position: sticky; top: 0; height: 100svh; overflow: clip; }
+@media (scripting: none), (prefers-reduced-motion: reduce) { .scene { --p: 1 !important; height: auto !important; } .scene-stage { position: relative; } }
+
+/* ---------- the wheels a price turns on ---------- */
+.roll { display: inline-flex; font-family: var(--mono); font-weight: 700; line-height: 1; letter-spacing: 0; white-space: pre; }
+.roll-col { display: inline-block; width: 1ch; height: 1em; overflow: hidden; }
+.roll-strip { display: block; will-change: transform; } .roll-strip b { display: block; height: 1em; font-weight: inherit; }
+.roll-col[data-lead] b:is(:first-child, :last-child) { visibility: hidden; }
+.roll-dot { width: 0.5ch; margin-inline: -0.04em; display: inline-flex; justify-content: center; overflow: clip; overflow-clip-margin: 0.3em; }
+.roll-sign { letter-spacing: -0.04em; word-spacing: -0.32em; }
+.drop-still { display: none; } @media (scripting: none) { .drop-num > .roll { display: none; } .drop-num > .drop-still { display: inline-flex; } .drop-pick, .world-pick, .till-pick, .till-say .gb-btns, .till-say .lead, .post-letter p[data-wait] { display: none !important; } } /* what needs scripts isn't there without them */
+
+/* ---------- the falling price ----------
+   The block is the price: full height at home, the true share of it here.
+   On its way down it takes the colours of the sunrise. */
+.drop-in { height: 240svh; }
+.drop { --level: 46svh; --ground: var(--bar-h); }
+.drop-top { padding-top: 9svh; align-items: start; }
+.drop-top .head { max-width: 9em; } .drop-top .lead { margin-top: var(--s4); }
+.drop-pick > .quiet { display: block; font-size: var(--t-data); }
+.drop-graph {
+  --fall: clamp(0, calc((var(--p) - 0.08) / 0.66), 1); --kept: clamp(0, calc((var(--p) - 0.7) / 0.14), 1);
+  --y: calc(var(--fall) * var(--level) * (1 - var(--share)));
+  --dawn: color-mix(in oklab, var(--peach) clamp(0%, calc(var(--fall) * 280%), 100%), var(--lilac));
+  --day: color-mix(in oklab, var(--amber) clamp(0%, calc(var(--fall) * 280% - 90%), 100%), var(--dawn));
+  --hue: color-mix(in oklab, var(--signal) clamp(0%, calc(var(--fall) * 280% - 180%), 100%), var(--day));
+  position: absolute; inset: auto 0 0; height: calc(var(--level) + var(--ground));
+}
+.drop-box { position: absolute; inset: 0 0 var(--ground); overflow: clip; border-top: 1px solid var(--lilac); background: radial-gradient(circle, rgb(185 180 204 / 0.4) 1px, transparent 1.4px) 0 0 / 12px 12px; }
+.drop-box i { position: absolute; inset: 0; background: var(--hue); transform: translateY(var(--y)); will-change: transform; }
+.drop .drop-was { position: absolute; right: var(--margin); bottom: 100%; margin: 0; padding-bottom: var(--s2); color: var(--lilac); font-size: var(--t-data); opacity: calc(2 * var(--fall) - 0.6); }
+/* The figures stand on the edge; the tail of the dollar sign goes into the block. */
+.drop-num { position: absolute; left: var(--margin); bottom: 100%; display: flex; line-height: 1; transform: translateY(var(--y)); will-change: transform; color: var(--hue); font-size: min(var(--tall, 25svh), calc((var(--wide, 49.9vw) - var(--margin) - var(--gutter)) / (var(--len) * 0.58))); margin: 0 0 -0.148em -0.06em; }
+.drop-cap { position: absolute; left: var(--margin); right: calc(var(--margin) + 4rem); top: 0; display: grid; margin: 0; padding-top: var(--s4); transform: translateY(var(--y)); color: #0d0d0f; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; }
+.drop-cap span { grid-area: 1 / 1; } .drop-cap span:first-child { opacity: calc(1 - 3 * var(--fall)); } .drop-cap span:last-child { opacity: calc(3 * var(--fall) - 2); }
+.drop-keep { position: absolute; left: calc(var(--x2) + var(--gutter)); right: var(--margin); top: var(--block); display: grid; justify-items: start; gap: var(--s6); opacity: var(--kept); translate: 0 calc((1 - var(--kept)) * 1.5rem); }
+.drop-keep:has(:focus-visible) { opacity: 1; }
+.drop-keep .title { font-size: var(--t-head); font-weight: var(--w-head); line-height: 1.04; letter-spacing: -0.04em; max-width: 11em; } .drop-keep .btn { min-width: 13rem; }
+@media (max-height: 740px) and (min-width: 768px) { .drop { --level: 51svh; --tall: 21svh; } .drop-top { padding-top: 6svh; } .drop-top .lead { margin-top: var(--s3); } .drop-keep { top: var(--s6); gap: var(--s4); } }
+/* a phone on its side */
+@media (max-height: 480px) and (min-width: 540px) { .drop-top { padding-top: var(--s6); } .drop-top .lead { display: none; } .drop-num { font-size: 19svh; } .drop-keep { top: var(--s4); gap: var(--s3); } .drop-keep .title { font-size: var(--t-title); } .drop-keep .btn { min-height: 2.75rem; } .drop-cap { padding-top: var(--s2); font-size: var(--t-data); }
+  .flip-say { padding-top: var(--s6); } .flip-crate { --w: 54svh; } .flip-card { padding: 5%; } .flip-card p { font-size: 0.75rem; line-height: 1.25; } .flip-art { scale: 0.86; transform-origin: 100% 40%; } }
+@media (min-width: 768px) and (max-width: 1099px) { .drop-top > .drop-pick { grid-column: 3 / 5; } }
+@media (min-width: 768px) and (max-width: 1366px) and (orientation: portrait) { .drop { --wide: 84vw; --level: 44svh; } }
+/* Phones: the graph stands on a row of its own, where the words are and the chat button has its place. */
+@media (max-width: 767px) {
+  .drop { --wide: 100vw; --gutter: 0px; --level: 40svh; --ground: calc(var(--bar-h) + 4.5rem + env(safe-area-inset-bottom)); }
+  .drop-in { height: 220svh; }
+  .drop-top { padding-top: 7svh; row-gap: var(--s4); } .drop-top > .drop-pick { grid-column: 1; padding-inline: var(--margin); max-width: 20rem; } .drop-top > .ab { grid-column: 1; }
+  .drop-cap { top: auto; bottom: calc(var(--bar-h) + env(safe-area-inset-bottom)); height: 4.5rem; padding: 0; align-items: center; transform: none; color: var(--paper); }
+  .drop-keep { left: var(--margin); top: var(--s6); gap: var(--s4); } .drop-keep .btn { width: 100%; }
+}
+
+/* ---------- the crate ----------
+   Record sleeves one behind the other. Scrolling tips the front one over, as you do when you flick through a crate. */
+.flip-in { height: calc(100svh + var(--n) * 46svh); }
+.flip-stage { display: grid; grid-template-columns: var(--x2) minmax(0, 1fr); padding-bottom: calc(var(--bar-h) + 4.5rem); } /* clear of the buying bar and the chat button */
+.flip-say { display: flex; flex-direction: column; justify-content: space-between; padding: 14svh var(--gutter) 0 var(--margin); }
+.flip-say .lead { margin-top: var(--s4); }
+/* the spines, one per sleeve: how far you are, and a way to jump */
+.flip-spines { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; max-width: 26rem; }
+.flip-spines a { display: block; padding-block: var(--s4); } .flip-spines i { display: block; height: 14px; background: var(--track); transition: background var(--mid); } .flip-spines a[data-on] i { background: var(--ink-of); }
+.flip-crate { --w: min(62svh, 41vw); list-style: none; margin: 0; padding: 0; position: relative; justify-self: end; align-self: center; width: var(--w); aspect-ratio: 1; margin: calc(var(--w) * 0.12) var(--margin) 0 0; perspective: calc(var(--w) * 2.6); perspective-origin: 50% 12%; transform-style: preserve-3d; }
+.flip-card { --go: clamp(0, calc(var(--p) * var(--turns) * 1.12 - var(--i)), 1); --near: clamp(0, calc(var(--i) - var(--p) * var(--turns) * 1.12), 4);
+  position: absolute; inset: 0; z-index: calc(20 - var(--i)); padding: 7%; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: var(--ink-of); color: #0d0d0f; transform-origin: 50% 100%;
+  transform: translateY(calc(var(--near) * -7.4%)) scale(calc(1 - var(--near) * 0.045)) rotateX(calc(var(--go) * -96deg)); filter: brightness(calc(1 - var(--near) * 0.13)); backface-visibility: hidden; will-change: transform; }
+.flip-card:last-child { --go: 0; }
+.flip-card .head { font-size: calc(var(--w) * 0.115); line-height: 0.98; margin: 0 0 0 -0.045em; max-width: 7em; } .flip-card p { margin: 0; max-width: 21em; font-size: max(0.875rem, calc(var(--w) * 0.035)); line-height: 1.35; letter-spacing: -0.015em; }
+.flip-art { --p: 0; --go: 0; --near: 0; position: absolute; inset: 0; width: 100%; height: 100%; } /* the drawing itself never moves, so nothing in it has to be looked at again */ .flip-card > :not(.flip-art) { position: relative; }
+@media (max-width: 767px) {
+  .flip-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; padding: 0; }
+  .flip-say { display: contents; } .flip-say > div { padding: 8svh var(--margin) 0; } .flip-spines { order: 3; max-width: none; margin: 0 calc(var(--margin) + 4rem) calc(var(--bar-h) + var(--s4) + env(safe-area-inset-bottom)) var(--margin); }
+  .flip-crate { --w: min(calc(100vw - 2 * var(--margin)), 52svh); justify-self: center; margin: 7svh 0 0; }
+}
+/* standing still: all the sleeves side by side */
+@media (scripting: none), (prefers-reduced-motion: reduce) {
+  .flip-stage { height: auto; min-height: 0; display: block; padding-block: var(--section); } .flip-say { display: block; padding: 0 var(--margin) var(--block); } .flip-say > div { padding: 0; } .flip-spines { display: none; }
+  .flip-crate { --w: 16rem; width: auto; aspect-ratio: auto; justify-self: stretch; margin: 0 var(--margin); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--s4); perspective: none; }
+  .flip-card { position: relative; inset: auto; aspect-ratio: 1; transform: none; filter: none; } .flip-art { scale: 0.82; transform-origin: 100% 34%; }
+}
+
+/* ---------- one year at home, that many here ----------
+   A sleeve is twelve months. As many are dealt out as the price of one year at home would pay for. */
+.years { padding-block: var(--section); }
+.years-top { align-items: last baseline; row-gap: var(--s6); }
+.years-row { --s: min(17vw, 34svh, 15rem); --step: min(calc(var(--s) + var(--s4)), calc((100cqw - var(--s)) / max(1, var(--n) - 1))); display: flex; gap: var(--block); margin: var(--block) var(--margin) 0; }
+.years-row p { margin: var(--s4) 0 0; letter-spacing: -0.02em; } .years-row :is(.years-one, i) b { position: absolute; inset: 0 auto 0 0; width: 17%; display: flex; align-items: center; padding-top: 0.9em; padding-bottom: 0.9em; writing-mode: vertical-rl; background: #fcfcfc; color: #0d0d0f; font-weight: 500; font-style: normal; font-size: max(0.75rem, calc(var(--s) * 0.075)); line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
+.years-one { position: relative; } .years-one b { background: var(--lilac) !important; }
+.years-row p b { display: block; font-weight: 400; font-size: var(--t-title); line-height: 1.2; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; } .years-row p span { display: block; color: var(--muted); text-wrap: balance; }
+.years-one, .years-many i { width: var(--s); aspect-ratio: 1; background: var(--track); } .years-one { flex: none; }
+.years-fan { position: relative; height: var(--s); }
+.years-row > :first-child { flex: none; width: max(var(--s), 10rem); } .years-many { flex: 1; min-width: 0; container-type: inline-size; } /* the sleeves share the width that is really there */
+/* One after another they leave the pile, and each lands a little straighter than it left. */
+.years-many i { --in: clamp(0, calc(var(--p) * (var(--n) + 0.6) - var(--i)), 1); --out: calc(1 - (1 - var(--in)) * (1 - var(--in))); position: absolute; left: 0; top: 0; overflow: hidden; box-shadow: -10px 0 24px -10px rgb(0 0 0 / 0.6); transform: translateX(calc((var(--i) - 1 + var(--out)) * var(--step))) rotate(calc((1 - var(--out)) * -7deg)); opacity: calc(var(--in) * 6); font-style: normal; }
+.years-many i:first-child { transform: none; opacity: 1; }
+.years-many i > * { --p: 0; --in: 0; --out: 0; } .years-row img { display: block; width: 100%; height: 100%; image-rendering: pixelated; } .years-one img { filter: grayscale(1) contrast(0.75) brightness(1.05); }
+@media (max-width: 767px) {
+  .years-row { --s: min(38vw, 10rem); flex-direction: column; gap: var(--s8); } .years-row > :first-child { width: auto; }
+}
+
+/* ---------- the receipt ----------
+   The slot of a till stays at the foot of the screen, and the paper comes up out of it as fast as the page scrolls. */
+.till { padding-block: var(--section); }
+.till-in { display: grid; grid-template-columns: var(--x2) minmax(0, 1fr); align-items: center; }
+.till-say { padding: 0 var(--gutter) 0 var(--margin); } .till-say .head { max-width: 9em; } .till-say .lead { margin-top: var(--s6); }
+.till-pick { margin-top: var(--s8); max-width: 20rem; } .till-pick > .quiet { display: block; font-size: var(--t-data); }
+.till-note { min-height: 1.5em; margin: var(--s4) 0 0; overflow-wrap: anywhere; }
+.till-well { position: relative; justify-self: center; width: min(27.5rem, 100% - 2 * var(--gutter)); padding: 0 1.25rem; overflow: clip; }
+.till-paper { --tooth: 12px; position: relative; padding: 2.25rem 1.75rem 2rem; background: #fcfcfc; color: #0d0d0f; font-size: 1rem; line-height: 1.35; letter-spacing: -0.02em;
+  clip-path: polygon(0 6px, 0 100%, 100% 100%, 100% 6px, 98% 0, 96% 6px, 94% 0, 92% 6px, 90% 0, 88% 6px, 86% 0, 84% 6px, 82% 0, 80% 6px, 78% 0, 76% 6px, 74% 0, 72% 6px, 70% 0, 68% 6px, 66% 0, 64% 6px, 62% 0, 60% 6px, 58% 0, 56% 6px, 54% 0, 52% 6px, 50% 0, 48% 6px, 46% 0, 44% 6px, 42% 0, 40% 6px, 38% 0, 36% 6px, 34% 0, 32% 6px, 30% 0, 28% 6px, 26% 0, 24% 6px, 22% 0, 20% 6px, 18% 0, 16% 6px, 14% 0, 12% 6px, 10% 0, 8% 6px, 6% 0, 4% 6px, 2% 0); }
+.till-paper p, .till-paper dl, .till-paper dd { margin: 0; } .till-paper .quiet, .till-paper dt, .till-small, .till-top span { color: #55555c; }
+.till-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); padding-bottom: var(--s4); border-bottom: 1px solid rgb(13 13 15 / 0.3); } .till-top b { font-family: var(--mono); font-size: 2rem; line-height: 1; letter-spacing: -0.08em; } .till-top span { font-size: 0.875rem; }
+.till-what { padding-top: var(--s4); font-weight: 600; }
+.till-paper dl { padding: var(--s3) 0 var(--s4); border-bottom: 1px solid rgb(13 13 15 / 0.3); } .till-paper dl > div { display: flex; justify-content: space-between; gap: var(--s4); padding-block: 0.3rem; } .till-paper dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.till-keep { padding-block: var(--s4); border-bottom: 1px solid rgb(13 13 15 / 0.3); } .till-sum { font-weight: 300; font-size: clamp(2.5rem, 12cqw, 3.5rem); line-height: 1.05; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; margin: 0 0 var(--s2) -0.04em !important; }
+.till-small { padding-block: var(--s4); font-size: 0.8125rem; } .till-paper svg { display: block; width: 100%; height: 3.25rem; fill: #0d0d0f; }
+.till-slot { position: sticky; bottom: calc(var(--bar-h) + 5rem + env(safe-area-inset-bottom)); z-index: 1; display: block; height: 14px; margin-inline: -1.25rem; background: #2a2a2e; border-top: 3px solid #000; box-shadow: 0 -14px 18px -8px rgb(0 0 0 / 0.5); }
+.till-slot::after { content: ""; position: absolute; inset: 100% 0 auto; height: 60rem; background: var(--ink); } /* what is still inside the till */
+@media (prefers-reduced-motion: reduce) { .till-slot { position: static; } .till-slot::after { display: none; } }
+@media (max-width: 767px) {
+  .till-in { grid-template-columns: minmax(0, 1fr); row-gap: var(--block); } .till-say { padding-inline: var(--margin); } .till-well { width: calc(100% - 2 * var(--margin)); }
+}
+
+/* ---------- the ads, cut out ----------
+   One line of a song, too long for the page while there are ads in it. The scroll plays it, and takes each ad out on the way. */
+.cut-in { height: calc(100svh + var(--all) * 26svh); --t: calc(var(--p) * 1.06 * var(--all)); }
+.cut-stage { display: flex; flex-direction: column; padding-bottom: calc(var(--bar-h) + 4.5rem); }
+.cut-top { padding-top: 14svh; align-items: first baseline; row-gap: var(--s4); } .cut-top .lead { text-wrap: balance; }
+.cut-room { flex: 1; min-height: 0; margin-inline: var(--margin); display: flex; align-items: center; }
+.cut-line { --size: calc((100vw - 2 * var(--margin)) / (var(--chars) * 0.36)); margin: 0 0 0 -0.078em; display: flex; align-items: baseline; font-weight: var(--w-head); font-size: var(--size); line-height: 1; letter-spacing: -0.055em; white-space: pre; }
+/* sung words are lit, up to the letter the song has reached */
+.cut-part { --lit: clamp(0, calc(var(--t) - var(--at)), 1); flex: none; padding-block: 0.12em; background: linear-gradient(90deg, var(--yellow) calc(var(--lit) * 108% - 8%), #4d4d53 calc(var(--lit) * 108%)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cut-ad { --left: calc(1 - clamp(0, calc((var(--t) - var(--at)) / 0.8), 1)); flex: none; position: relative; width: calc(var(--left) * 2.1em); height: 0.715em; margin-right: calc(var(--left) * 0.24em); overflow: clip; background: var(--lilac); color: #0d0d0f; }
+.cut-ad i { position: absolute; left: 0.1em; top: 0.08em; font-style: normal; font-size: 0.26em; font-weight: 400; line-height: 1; letter-spacing: -0.04em; }
+@media (scripting: none), (prefers-reduced-motion: reduce) { .cut-stage { height: auto; padding-block: var(--section); } .cut-top { padding-top: 0; } .cut-room { margin-top: var(--block); } }
+/* Phones sing it line by line, and an ad is a bar between two lines. */
+@media (max-width: 767px) and (orientation: portrait) {
+  .cut-top { padding-top: 8svh; }
+  .cut-line { --size: 36vw; flex-direction: column; align-items: flex-start; font-size: min(var(--size), 17svh); line-height: 0.92; }
+  .cut-part { padding-block: 0.06em 0.12em; margin-block: -0.06em -0.12em; }
+  .cut-ad { width: calc(100vw - 2 * var(--margin)); height: calc(var(--left) * 0.5em); margin: calc(var(--left) * 0.1em) 0 calc(var(--left) * 0.06em) 0.078em; }
+}
+
+/* ---------- the email ----------
+   An envelope waits at the foot of the screen and opens. The letter is the page itself, coming up out of it. */
+.post { padding-block: var(--section); }
+.post-in { display: grid; grid-template-columns: var(--x2) minmax(0, 1fr); }
+.post-say { position: sticky; top: 18svh; align-self: start; padding: 0 var(--gutter) 0 var(--margin); } .post-say .head { max-width: 9em; } .post-say .lead { margin-top: var(--s6); max-width: 24em; }
+.post-well { --h: 11.5rem; --fold: 6.25rem; --open: clamp(0, calc(var(--p) / 0.34), 1); --out: clamp(0, calc((var(--p) - 0.2) / 0.7), 1);
+  display: grid; justify-self: center; width: min(33rem, 100% - 2 * var(--gutter)); padding-top: calc(var(--fold) + 1px); overflow: clip; }
+.post-well > * { grid-area: 1 / 1; }
+.post-back, .post-front { align-self: end; position: sticky; bottom: calc(var(--bar-h) + 5rem + env(safe-area-inset-bottom)); height: var(--h); }
+.post-back { background: #9da32c radial-gradient(circle, rgb(13 13 15 / 0.42) 1.2px, transparent 1.6px) 0 0 / 9px 9px; }
+.post-front { z-index: 2; } .post-front::after { content: ""; position: absolute; inset: 100% 0 auto; height: 70rem; background: var(--ink); }
+.post-front svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.post-fold { position: absolute; left: 0; right: 0; height: var(--fold); backface-visibility: hidden; will-change: transform; }
+.post-front .post-fold { top: 0; background: #dfe748; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 0; transform: perspective(60rem) rotateX(calc(var(--open) * 180deg)); }
+.post-back .post-fold { bottom: calc(100% - 1px); background: #b4bb35 radial-gradient(circle, rgb(13 13 15 / 0.36) 1.2px, transparent 1.6px) 0 0 / 9px 9px; clip-path: polygon(0 100%, 100% 100%, 50% 0); transform-origin: 50% 100%; transform: perspective(60rem) rotateX(calc(var(--open) * 180deg - 180deg)); }
+.post-letter { z-index: 1; margin: 2.5rem 1.5rem 1.25rem; padding: 1.75rem 1.75rem calc(var(--h) + 0.5rem); background: #fcfcfc; color: #0d0d0f; line-height: 1.5; letter-spacing: -0.015em; transform: translateY(calc((1 - var(--out)) * 9rem)); will-change: transform; }
+.post-letter p { margin: 0 0 var(--s3); } .post-letter p[data-wait] { visibility: hidden; } .post-letter .quiet { color: #55555c; font-size: 0.875rem; margin-bottom: var(--s2); }
+.post-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); } .post-letter .post-subject { margin: 0; padding-bottom: var(--s4); border-bottom: 1px solid rgb(13 13 15 / 0.22); font-weight: 600; font-size: 1.125rem; line-height: 1.3; letter-spacing: -0.025em; }
+.post-letter .post-name { margin: var(--s4) 0 var(--s4); font-family: var(--mono); font-weight: 700; font-size: 1.5rem; line-height: 1.2; letter-spacing: -0.06em; }
+.post-letter .post-press { width: max-content; margin: var(--s6) 0; padding: 0.875rem 1.375rem; background: #0d0d0f; color: #fcfcfc; font-weight: 600; }
+@media (scripting: none), (prefers-reduced-motion: reduce) { .post-say, .post-back, .post-front { position: relative; top: auto; bottom: auto; } }
+@media (max-width: 767px) {
+  .post-in { grid-template-columns: minmax(0, 1fr); row-gap: var(--s8); } .post-say { position: static; padding-inline: var(--margin); }
+  .post-well { --h: 9rem; --fold: 5rem; width: calc(100% - 2 * var(--margin)); } .post-letter { margin-inline: 0.75rem; padding: 1.25rem 1.25rem calc(var(--h) + 0.5rem); }
+}
+
+/* ---------- words that light up ---------- */
+.lit { padding-block: var(--section); } .lit > .cols { row-gap: var(--s8); }
+.lit-text p { margin: 0; font-weight: var(--w-head); font-size: var(--t-head); line-height: 1.14; letter-spacing: -0.035em; text-wrap: pretty; } .lit-text p + p { margin-top: 0.75em; }
+.lit-text span { --on: var(--p); color: color-mix(in oklab, var(--paper) calc(var(--on) * 100%), #7c7c83); } .lit-text span[data-hot] { color: color-mix(in oklab, var(--signal) calc(var(--on) * 100%), #7c7c83); }
+
+/* ---------- the price, by place ---------- */
+.world-in { height: 330svh; }
+.world-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.world-tags p { position: absolute; left: 0; top: 0; margin: 0; display: grid; justify-items: start; opacity: 0; white-space: nowrap; font-size: var(--t-title); line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; will-change: transform; pointer-events: none; }
+.world-tags :is(b, span) { padding: 0.24em 0.36em; background: var(--ink); font-weight: 500; color: var(--lilac); } .world-tags :is(p:last-child b, span) { color: var(--signal); }
+.world-tags [data-side="left"] { justify-items: end; } .world-tags :is([data-side="above"], [data-side="below"]) { justify-items: center; }
+.world-say { position: relative; height: 100%; width: var(--x2); display: flex; flex-direction: column; padding: 14svh var(--gutter) calc(var(--bar-h) + var(--s12)) var(--margin); }
+.world-say .head { max-width: 8.5em; }
+.world-steps { list-style: none; margin: var(--s8) 0 0; padding: 0; display: grid; max-width: 17em; line-height: 1.25; }
+.world-steps li { grid-area: 1 / 1; --in: clamp(0, calc((var(--p) - (var(--i) * 0.36 - 0.02)) / 0.07), 1); --off: clamp(0, calc((var(--p) - (var(--i) * 0.36 + 0.27)) / 0.07), 1); opacity: calc(var(--in) - var(--off)); translate: 0 calc((1 - var(--in)) * 1rem - var(--off) * 1rem); }
+.world-steps li:first-child { --in: 1; } .world-steps li:last-child { --off: 0; }
+.world-pick { margin-top: auto; max-width: 20rem; } .world-pick > .quiet { display: block; font-size: var(--t-data); }
+@media (scripting: none), (prefers-reduced-motion: reduce) { .world-stage { height: 46rem; min-height: 0; } .world-steps { gap: var(--s4); } .world-steps li { grid-area: auto; opacity: 1; translate: none; } }
+@media (max-width: 767px) and (orientation: portrait), (max-width: 539px), (min-width: 768px) and (max-width: 1100px) and (orientation: portrait) {
+  .world-say { width: 100%; padding: 8svh var(--margin) calc(var(--bar-h) + var(--s4) + env(safe-area-inset-bottom)); } .world-steps { margin-top: var(--s4); max-width: none; }
+  .world-pick { width: calc(100% - 4.5rem); }
+}
+@media (max-width: 539px) and (max-height: 620px) { .world-say { padding-top: 5svh; } .world-say .head { font-size: 1.75rem; } .world-steps { margin-top: var(--s3); font-size: 1.0625rem; } }
+@media (max-height: 480px) and (min-width: 540px) { .world-say { padding-top: var(--s6); padding-bottom: calc(var(--bar-h) + var(--s3) + env(safe-area-inset-bottom)); } .world-say .head { font-size: 1.75rem; } .world-steps { margin-top: var(--s3); font-size: 1rem; } }
+
+/* ---------- the bar that plays the page ---------- */
+.now[data-plays]::before { content: ""; position: absolute; inset: -2px 0 auto; height: 2px; background: var(--signal); transform: scaleX(var(--at, 0)); transform-origin: 0 50%; }
+.now-disc { flex: none; align-self: center; position: relative; width: 1.625rem; height: 1.625rem; margin-right: calc(var(--s3) - var(--s6)); border-radius: 50%; transform: rotate(var(--turn, 0deg));
+  background: radial-gradient(circle, var(--ink-2) 0 9%, transparent 11%), radial-gradient(circle, var(--c, var(--yellow)) 0 34%, transparent 36%), conic-gradient(from 20deg, transparent 0 8%, rgb(255 255 255 / 0.34) 13%, transparent 18% 58%, rgb(255 255 255 / 0.34) 63%, transparent 68%), repeating-radial-gradient(circle, #050506 0 1px, #38383c 1px 2px); }
+.now-disc[data-plan="monthly"] { --c: var(--peach); } .now-disc[data-plan="quarterly"] { --c: var(--amber); }
+@media (prefers-reduced-motion: reduce) { .now-disc { transform: none; } }
+
+/* ---------- the end of every page ----------
+   The name comes up over the horizon and takes the colours of the sunrise. */
+.end-word { display: flex; } .end-word > span { display: block; line-height: inherit; padding: 0 0.12em 0.02em 0; margin-right: -0.12em; }
+.end-name[data-rise] { clip-path: inset(-1rem -1rem 0 -1rem); } /* still overflow: clip, or the hidden letters would make the page longer */
+.end-name[data-rise] .end-word > span { --go: clamp(0, calc(var(--p) * (1 + var(--n) * 0.22) - var(--i) * 0.22), 1); --rest: calc((1 - var(--go)) * (1 - var(--go))); transform: translateY(calc(var(--rest) * 106%)); background-size: 100% calc(100% + (1 - var(--p)) * 190%); background-position: 0 100%; will-change: transform; }

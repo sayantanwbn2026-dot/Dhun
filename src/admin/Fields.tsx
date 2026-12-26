@@ -7,6 +7,7 @@ import { goodLink } from "@/content/rich";
 import { sayPlain } from "@/content/say";
 import { pathOf } from "@/content/store";
 import type { CountriesDoc, Values } from "@/content/types";
+import { VALUES, VALUE_NAMES } from "@/content/values";
 import { addPicture, pageIds, pageOf, reason, say, st, useAdmin } from "./state";
 
 /*
@@ -17,15 +18,8 @@ export const Picker = createContext<() => Promise<string | null>>(async () => nu
 /** Whether words in this form can fill themselves in from the shop. */
 export const Fills = createContext(true);
 
-const VALUES: [string, string][] = [
-  ["brand", "Shop name"], ["plan", "Plan picked, such as 12 months"], ["plan_word", "Plan picked, such as 12-month"], ["price", "Its price"], ["monthly", "Its price a month"],
-  ["price_1", "Price of 1 month"], ["price_3", "Price of 3 months"], ["price_12", "Price of 12 months"], ["monthly_12", "12 months, price a month"],
-  ["country", "Visitor's country"], ["home", "Spotify's price there"], ["saved", "Saving"], ["percent", "Saving in percent"], ["india", "Spotify's price in India"], ["india_usd", "The same in dollars"], ["checked", "Date prices were checked"],
-  ["tier", "Spotify's name for the plan"], ["delivery", "How fast it arrives"], ["support", "Where buyers write to"], ["reply", "How fast you answer"], ["legal", "Business name"],
-];
-const EXTRA: Record<string, string> = { usd: "Price in dollars", when: "How long in", left: "Months left", all: "All the months", date: "The date", day: "Day number", days: "Number of days", n: "Month number", months: "Number of months", saving: "Amount saved" };
 /** What the words will say once the curly brackets are filled in. */
-const shows = (text: string) => sayPlain(text);
+const shows = (text: string) => sayPlain(text), HOLE = /\{[a-z_0-9]+\}/;
 
 type P<T> = { f: Field; v: T; set: (v: T, tag?: string) => void; name: string };
 
@@ -63,7 +57,7 @@ function WordsBox({ f, v, set, name }: { f: Field & { t: "line" | "area" | "rich
     put((text.slice(0, a) + lines.map((l) => (off ? l.slice(mark.length) : mark + l.replace(/^(## |- |\d+\. )/, ""))).join("\n") + text.slice(b)).slice(0, max));
     requestAnimationFrame(() => el.focus());
   };
-  const list = [...(f.fill ?? []).map((k): [string, string] => [k, EXTRA[k] ?? k]), ...VALUES];
+  const own = f.fill ?? [], list = [...own, ...VALUES.filter((k) => !own.includes(k))].map((k) => [k, VALUE_NAMES[k] ?? k]);
   return (
     <div className="ad-f">
       <div className="co-field ad-words" data-open={open || undefined}>
@@ -89,7 +83,7 @@ function WordsBox({ f, v, set, name }: { f: Field & { t: "line" | "area" | "rich
           <ul>{list.map(([k, label]) => { const now = shows(`{${k}}`); return <li key={k}><button type="button" onClick={() => { wrap(`{${k}}`); setOpen(false); }}><span>{label}</span>{!now.startsWith("{") && <span>{now}</span>}</button></li>; })}</ul>
         </div>
       )}
-      {fills && /\{[a-z_0-9]+\}/.test(text) && shows(text) !== text && <p className="ad-tip"><span>Reads:</span> {shows(text).slice(0, 220)}</p>}
+      {fills && HOLE.test(text) && !HOLE.test(shows(text)) && <p className="ad-tip"><span>Reads:</span> {shows(text).slice(0, 220)}</p>}
       <Tip id={`${id}t`}>{f.tip}</Tip>
       {near && <Tip>{max - text.length} characters left</Tip>}
     </div>
