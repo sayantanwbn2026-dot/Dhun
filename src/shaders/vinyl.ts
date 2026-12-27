@@ -126,14 +126,23 @@ void main() {
   vec3 base = vec3(0.05098, 0.05098, 0.0549); // #0D0D0E
   vec3 col = base;
 
-  if (r < 0.42) {
-    // dead-wax: darker, almost no grooves
-    col = vec3(0.035, 0.035, 0.038);
-    col += light * 0.18;
-  } else {
-    col = base + light * groove * bands;
-    col += vec3(dust);
-  }
+  // The smooth gaps between songs have no grooves, so they catch the light in one thin clean line.
+  float px = fwidth(r), gap = 0.0;
+  gap += 1.0 - smoothstep(0.0015, 0.0035 + px, abs(r - 0.535));
+  gap += 1.0 - smoothstep(0.0015, 0.0035 + px, abs(r - 0.648));
+  gap += 1.0 - smoothstep(0.0015, 0.0035 + px, abs(r - 0.742));
+  gap += 1.0 - smoothstep(0.0015, 0.0035 + px, abs(r - 0.861));
+  gap += 1.0 - smoothstep(0.0015, 0.0035 + px, abs(r - 0.958));
+
+  // dead wax: darker, almost no grooves
+  vec3 wax = vec3(0.035, 0.035, 0.038) + light * 0.18;
+  vec3 cut = base + light * groove * bands + vec3(dust);
+  cut += gap * (light * 0.36 + vec3(0.026, 0.026, 0.032));
+  col = mix(wax, cut, smoothstep(0.42 - px, 0.42 + px, r));
+
+  // Seen at a low angle the far side is shinier than the near side.
+  float far = smoothstep(0.1, 1.0, -xz.y);
+  col += vec3(0.05, 0.05, 0.062) * far * far * smoothstep(0.42, 0.5, r);
 
   // silver rim, brightest far right and lower left
   float rim = smoothstep(0.978, 0.996, r);
@@ -141,6 +150,11 @@ void main() {
     + 0.75 * exp(-pow(angDiff(angle, 8.0) / 38.0, 2.0))
     + 0.65 * exp(-pow(angDiff(angle, 240.0) / 42.0, 2.0));
   col = mix(col, vec3(0.78, 0.76, 0.84) * rimMask, rim * 0.85);
+  // The bead on the very edge flashes where the two brightest bands of light reach it.
+  float bead = 1.0 - smoothstep(0.0, 0.004 + px, abs(r - 0.991));
+  col += bead * (vec3(1.0, 1.0, 0.86) * 0.9 * exp(-pow(angDiff(angle, 316.0) / 13.0, 2.0))
+    + vec3(0.95, 0.95, 1.0) * 0.6 * exp(-pow(angDiff(angle, 238.0) / 16.0, 2.0))
+    + vec3(1.0, 0.86, 0.68) * 0.4 * exp(-pow(angDiff(angle, 62.0) / 14.0, 2.0)));
 
   // keep blacks black
   col = max(col, vec3(0.0));

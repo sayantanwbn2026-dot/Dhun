@@ -3,7 +3,9 @@ import { animate } from "framer-motion";
 import { scratch } from "@/lib/sound";
 import { director } from "./director";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { vinylVert, vinylFrag } from "@/shaders/vinyl";
+import { FLOOR, bakeVert, onDiscFrag, onFloorFrag, shadeFrag, shadeVert } from "@/shaders/shade";
 import { createLabelTexture } from "@/lib/labelTexture";
 import { createStudioEnv } from "@/lib/envMap";
 
@@ -32,6 +34,19 @@ function makeChrome(env: THREE.Texture, extra?: THREE.MeshStandardMaterialParame
   });
 }
 
+/** What throws a shadow: from, to, and half the width at each end. The arm as buildTonearm makes it, and the spindle. */
+const PARTS: [number[], number[]][] = [
+  [[-0.92, 0.2, 0.04, 0.025], [-0.83, 0.188, 0.18, 0.025]],
+  [[-0.83, 0.188, 0.18, 0.025], [-0.74, 0.17, 0.31, 0.025]],
+  [[-0.74, 0.17, 0.31, 0.025], [-0.6, 0.14, 0.46, 0.025]],
+  [[-0.6, 0.14, 0.46, 0.025], [-0.45, 0.115, 0.51, 0.025]],
+  [[-0.41, 0.085, 0.514, 0.044], [-0.2, 0.07, 0.586, 0.044]],
+  [[-0.17, 0.07, 0.597, 0.006], [-0.175, 0, 0.594, 0.003]],
+  [[-1.0, 0.2, 0.1, 0.058], [-0.94, 0.2, 0.1, 0.058]],
+  [[-1.1, 0.2, 0.09, 0.045], [-1.05, 0.2, 0.09, 0.045]],
+  [[0, 0, 0, 0.02], [0, 0.09, 0, 0.017]],
+];
+
 function buildTonearm(env: THREE.Texture): THREE.Group {
   const pivot = new THREE.Group();
   const origin = new THREE.Vector3(-0.97, 0.22, 0.10);
@@ -39,7 +54,8 @@ function buildTonearm(env: THREE.Texture): THREE.Group {
 
   const chrome = makeChrome(env);
   const brushed = makeChrome(env, { color: 0xb9bac6, roughness: 0.34, metalness: 0.9 });
-  const dark = makeChrome(env, { color: 0x16161a, roughness: 0.3 });
+  const dark = makeChrome(env, { color: 0x3a3a42, roughness: 0.36, metalness: 0.5 });
+  const satin = makeChrome(env, { color: 0x7d7e8b, roughness: 0.46, metalness: 0.7, envMapIntensity: 1.3 });
 
   const pts = [
     new THREE.Vector3(-0.92, 0.2, 0.04).sub(origin),
@@ -53,7 +69,7 @@ function buildTonearm(env: THREE.Texture): THREE.Group {
   pivot.add(tube);
 
   // pivot block
-  const block = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.12), brushed);
+  const block = new THREE.Mesh(new RoundedBoxGeometry(0.15, 0.07, 0.12, 4, 0.012), satin);
   block.position.set(0, 0, 0);
   pivot.add(block);
 
@@ -95,7 +111,7 @@ function buildTonearm(env: THREE.Texture): THREE.Group {
   const dir = hsEnd.clone().sub(hsStart).normalize();
   hs.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.085), brushed);
+  const body = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.05, 0.085, 4, 0.01), brushed);
   body.position.set(0.14, 0, 0);
   hs.add(body);
 
@@ -497,7 +513,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
       disc.add(labelGroup);
       labelMesh = labelGroup;
 
-      const spindleMat = makeChrome(env, { color: 0xc9cbd6, roughness: 0.14 });
+      const spindleMat = makeChrome(env, { color: 0xc9cbd6, roughness: 0.24, metalness: 0.55 }) // upright steel mirrors the floor, so on its own it would look black;
       const spindle = new THREE.Mesh(
         new THREE.CylinderGeometry(0.02, 0.02, 0.075, 24),
         spindleMat
@@ -507,49 +523,38 @@ export default function RecordScene({ reduced, onReady }: Props) {
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 10), spindleMat);
       cap.position.y = 0.081;
       scene.add(cap);
-      const hi = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.006, 0.05),
-        new THREE.MeshBasicMaterial({
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0.55,
-          toneMapped: false,
-        })
-      );
-      hi.position.set(0.012, 0.05, 0.018);
-      scene.add(hi);
-
       armPivot = buildTonearm(env);
       scene.add(armPivot);
 
-      // reflection blob
-      const reflC = document.createElement("canvas");
-      reflC.width = 256;
-      reflC.height = 64;
-      const rctx = reflC.getContext("2d")!;
-      const rg = rctx.createLinearGradient(0, 0, 256, 0);
-      rg.addColorStop(0, "rgba(0,0,0,0)");
-      rg.addColorStop(0.3, "rgba(0,0,0,0.7)");
-      rg.addColorStop(0.7, "rgba(0,0,0,0.5)");
-      rg.addColorStop(1, "rgba(0,0,0,0)");
-      rctx.fillStyle = rg;
-      rctx.filter = "blur(6px)";
-      rctx.fillRect(0, 16, 256, 28);
-      const reflTex = new THREE.CanvasTexture(reflC);
-      const refl = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.95, 0.22),
-        new THREE.MeshBasicMaterial({
-          map: reflTex,
-          transparent: true,
-          opacity: 0.25,
-          depthWrite: false,
-          toneMapped: false,
-        })
-      );
-      refl.rotation.x = -Math.PI / 2;
-      refl.rotation.z = 0.85;
-      refl.position.set(-0.52, 0.007, 0.3);
-      scene.add(refl);
+      const from = PARTS.map(([a]) => new THREE.Vector4(...a)), to = PARTS.map(([, b]) => new THREE.Vector4(...b));
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), flat = new THREE.Camera();
+      const shade = (fragmentShader: string, geometry: THREE.BufferGeometry, light: number, order: number) => {
+        // Once: work the shadow out, into a picture.
+        const picture = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+        picture.texture.anisotropy = 2;
+        const bake = new THREE.ShaderMaterial({ vertexShader: bakeVert, fragmentShader, uniforms: { uFrom: { value: from }, uTo: { value: to } }, blending: THREE.NoBlending, depthTest: false, depthWrite: false });
+        quad.material = bake;
+        quad.frustumCulled = false;
+        renderer!.setRenderTarget(picture);
+        renderer!.render(quad, flat);
+        renderer!.setRenderTarget(null);
+        bake.dispose();
+        // Every frame: show it.
+        const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+          vertexShader: shadeVert, fragmentShader: shadeFrag, uniforms: { uMap: { value: picture.texture }, uOpacity: uniforms.uOpacity, uLight: { value: light } },
+          transparent: true, depthWrite: false, toneMapped: false, premultipliedAlpha: true,
+          blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+        }));
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.renderOrder = order;
+        scene!.add(mesh);
+        return mesh;
+      };
+      shade(onFloorFrag, new THREE.PlaneGeometry(FLOOR.w, FLOOR.d), 0.25, -1).position.set(FLOOR.x, FLOOR.y, FLOOR.z);
+      shade(onDiscFrag, new THREE.CircleGeometry(1, 128), 1, 1).position.y = 0.0085;
+      quad.geometry.dispose();
+      // The arm and the spindle stand on the record, so they are drawn after the shadow on it.
+      for (const part of [armPivot, spindle, cap]) part.traverse((o) => { o.renderOrder = 2; });
       // The graphics chip gets ready on its own time, so a finger that is already scrolling isn't held up.
       const set = () => { warm = true; };
       renderer.compileAsync(scene, camera).then(set, set);

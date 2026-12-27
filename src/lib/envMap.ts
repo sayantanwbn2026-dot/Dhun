@@ -31,6 +31,11 @@ export function createStudioEnv(renderer: THREE.WebGLRenderer): THREE.Texture {
   box(0x9a9aac, 5, 3, 5, 2.2, 0);
   box(0xc8c8d8, 3, 2, -5, 3.5, -1);
   box(0x6c6a78, 8, 1.2, 0, 1.2, 6);
+  // Two upright strips in front, for the clean line down the spindle, the arm and the edge of the record.
+  box(0xffffff, 0.5, 3.2, 2.7, 1.5, 3.6);
+  box(0xb4b4c8, 0.35, 3, -3.2, 1.4, 3.2);
+  // The lamp behind: seen in every flat top.
+  box(0xd6d6e2, 2.4, 1.1, -1.6, 2.5, -3.9);
 
   const orange = new THREE.MeshBasicMaterial({ color: 0xf79b34 });
   const panel = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), orange);
