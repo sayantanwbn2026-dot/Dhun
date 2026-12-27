@@ -18,7 +18,7 @@
   }
   .hero { height: auto; min-height: 100svh; display: grid; padding: var(--s4) var(--margin) var(--margin); gap: var(--s6); }
   .hero > :is(.logo, .record-slot, .headline, .service, .plans-mini) { position: relative; inset: auto; width: auto; height: auto; margin: 0; transform: none; }
-  .hero > :is(.nav, .grid-layer) { display: none; }
+  .hero > :is(.bar-links, .grid-layer) { display: none; }
   .color-field { width: 118%; height: 74%; }
 
   .hero > .corner { grid-area: logo; position: relative; inset: auto; transform: none; justify-self: end; align-self: center; }

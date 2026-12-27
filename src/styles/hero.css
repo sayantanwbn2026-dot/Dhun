@@ -28,8 +28,9 @@
 
 /* ---- rules ---- */
 .grid-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
-.vline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rule-soft); transform-origin: top; }
-.node { position: absolute; top: -4px; width: 7px; height: 7px; margin-left: -3px; background: var(--paper); }
+.grid-layer::before { content: ""; position: absolute; inset: calc(2 * var(--bar)) 0 auto; height: 1px; background: var(--rule); } /* the line under the bar, where the rules start: the same as on every page */
+.vline { position: absolute; top: calc(2 * var(--bar)); bottom: 0; width: 1px; background: var(--rule-soft); transform-origin: top; }
+.node { position: absolute; top: calc(2 * var(--bar) - 3px); width: 7px; height: 7px; margin-left: -3px; background: var(--paper); }
 .v1, .n1 { left: var(--x1); } .v2, .n2 { left: var(--x2); } .v3, .n3 { left: var(--x3); }
 
 /* ---- record ---- */
@@ -41,11 +42,9 @@
 .record-hit[data-held] { cursor: grabbing; }
 
 /* ---- top bar: one centre line ---- */
-.hero > :is(.logo, .nav) { position: absolute; top: var(--bar); transform: translateY(-50%); z-index: 10; }
+.hero > .logo { position: absolute; top: var(--bar); transform: translateY(-50%); z-index: 10; }
 .logo { left: var(--margin); font-family: var(--mono); font-weight: 600; font-size: 1.875rem; line-height: 1; letter-spacing: -0.08em; color: var(--paper); text-decoration: none; }
-.nav { left: calc(var(--x1) + var(--gutter)); display: flex; gap: var(--s8); }
-.nav a { font-size: var(--t-ui); line-height: 2.75rem; letter-spacing: -0.02em; color: var(--paper); text-decoration: none; }
-.nav a:hover { color: var(--signal); }
+.hero > .bar-links { position: absolute; z-index: 10; top: 0; left: 50%; height: calc(2 * var(--bar)); transform: translateX(-50%); }
 
 /* the corner button: the same place on every page */
 .btn.sign { min-height: 2.75rem; padding: 0 var(--s4); }

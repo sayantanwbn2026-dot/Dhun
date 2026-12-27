@@ -28,7 +28,7 @@ export default function Hero({ v }: { v: Values }) {
       </div>
 
       <Link className="logo" to="/" hash="top" aria-label={w("{brand}, top of page", { brand: CONFIG.brand })}><Name /></Link>
-      <nav className="nav" aria-label={w("Site")}>
+      <nav className="bar-links" aria-label={w("Site")}>
         <SiteLinks />
       </nav>
       <Corner />

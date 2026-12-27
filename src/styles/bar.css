@@ -1,17 +1,19 @@
 /*
   THE TOP BAR
-  One bar, one height, one set of links, on the page's own columns: the name on
-  the margin, the links after the first rule, the account on the far margin.
+  One bar, one height, one set of links: the name on the left margin, the links
+  in the middle of the page, the account on the right margin. No column rule
+  runs through it: they all start on the line under it, and the page you are on
+  is marked on that same line.
 */
-.bar { position: relative; z-index: 30; grid-column: 1 / -1; display: grid; grid-template-columns: var(--x1) minmax(0, 1fr) auto; align-items: center; height: 5.25rem; }
+.bar { position: relative; z-index: 30; grid-column: 1 / -1; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; height: 5.25rem; }
 .bar-logo { justify-self: start; display: inline-flex; align-items: center; min-height: 2.75rem; margin-left: var(--margin); font-family: var(--mono); font-weight: 600; font-size: 1.875rem; line-height: 1; letter-spacing: -0.08em; color: var(--paper); text-decoration: none; }
-.bar-links { display: flex; gap: var(--s8); padding-left: var(--gutter); }
-.bar-links a { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: var(--t-ui); letter-spacing: -0.02em; color: var(--paper); white-space: nowrap; text-decoration: none; }
-.bar-links a:hover { color: var(--signal); } .flood .bar-links a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
-.corner { position: relative; z-index: 30; display: flex; align-items: center; gap: var(--s2); } .bar > .corner { margin-right: var(--margin); }
+.bar-links { display: flex; align-self: stretch; gap: var(--s8); }
+.bar-links a { position: relative; display: inline-flex; align-items: center; font-size: var(--t-ui); letter-spacing: -0.02em; color: var(--paper); white-space: nowrap; text-decoration: none; }
+.bar-links a::after { content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: var(--signal); transform: scaleX(0); transition: transform var(--fast) var(--ease); } .bar-links a:is(:hover, :focus-visible, [aria-current])::after { transform: none; } .flood .bar-links a::after { background: currentColor; } @media (prefers-reduced-motion: reduce) { .bar-links a::after { transition: none; } }
+.corner { position: relative; z-index: 30; display: flex; align-items: center; gap: var(--s2); } :is(.bar, .again) > .corner { justify-self: end; } .bar > .corner { margin-right: var(--margin); }
 
 /* the bar again, for whoever scrolls back up */
-.again { position: fixed; inset: 0 0 auto; z-index: 57; display: grid; grid-template-columns: var(--x1) minmax(0, 1fr) auto; align-items: center; height: 4.25rem; background: var(--ink); color: var(--paper); border-bottom: 1px solid var(--rule); transform: translateY(-101%); visibility: hidden; transition: transform var(--mid) var(--ease), visibility 0s var(--mid); }
+.again { position: fixed; inset: 0 0 auto; z-index: 57; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; height: 4.25rem; background: var(--ink); color: var(--paper); border-bottom: 1px solid var(--rule); transform: translateY(-101%); visibility: hidden; transition: transform var(--mid) var(--ease), visibility 0s var(--mid); }
 .again[data-on] { transform: none; visibility: visible; transition: transform var(--mid) var(--ease); } .again > .corner { margin-right: var(--margin); }
 html:has(.menu[open]) .again { visibility: hidden; } @media print { .again { display: none; } } @media (prefers-reduced-motion: reduce) { .again, .again[data-on] { transition: none; } }
 
@@ -31,7 +33,7 @@ html:has(.menu[open]) { overflow: hidden; }
 .menu .menu-foot .btn { justify-content: space-between; padding: 0 var(--s4); background: var(--paper); color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .menu[open] { animation: none; } }
 
-@media (min-width: 1024px) and (max-width: 1199px) { .bar-links { gap: var(--s6); } .bar .who-name { display: none; } }
+@media (min-width: 1024px) and (max-width: 1199px) { .bar-links { gap: 1.25rem; } .bar .who-name { display: none; } }
 @media (max-width: 1023px), (orientation: portrait) and (max-width: 1366px) {
   .menu-btn { display: block; } .bar-links { display: none; }
   .bar { grid-template-columns: 1fr auto; height: 4.75rem; } .again { grid-template-columns: 1fr auto; height: calc(3.75rem + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
