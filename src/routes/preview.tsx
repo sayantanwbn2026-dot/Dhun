@@ -1,13 +1,14 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState, useSyncExternalStore } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { SignInPage } from "@/account/SignIn";
 import { PageView } from "@/content/PageView";
 import { put, useContent } from "@/content/store";
 import type { Docs, PageCard } from "@/content/types";
+import css from "@/styles/sideb.css?url";
 import { Checkout } from "@/shop/Checkout";
+import { DeskOnly } from "@/side/Gate";
 
 const Start = lazy(() => import("@/side/Start"));
-
 
 /*
   The site as it will look, for the frame in /admin. It holds nothing of its own:
@@ -16,16 +17,17 @@ const Start = lazy(() => import("@/side/Start"));
 */
 export const Route = createFileRoute("/preview")({
   ssr: false,
-  head: () => ({ meta: [{ title: "Preview" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Preview" }, { name: "robots", content: "noindex" }], links: [{ rel: "stylesheet", href: css }] }),
   component: Preview,
 });
 export type ToPreview = { dhun: "show"; docs: Docs; cards?: Record<string, PageCard>; view?: string; pick?: string | null };
 export type FromPreview = { dhun: "ready" } | { dhun: "pick"; id: string } | { dhun: "open"; part: string };
 const tell = (m: FromPreview) => window.parent.postMessage(m, location.origin);
+const NARROW = "(max-width: 767px)", resized = (f: () => void) => { const m = matchMedia(NARROW); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
 const SCREENS = ["checkout", "sign-in"];
 
 function Preview() {
-  const [view, setView] = useState(""), [pick, setPick] = useState<string | null>(null), { pages } = useContent();
+  const [view, setView] = useState(""), [pick, setPick] = useState<string | null>(null), { pages } = useContent(), narrow = useSyncExternalStore(resized, () => matchMedia(NARROW).matches, () => false);
   useEffect(() => {
     if (window.parent === window) return;
     const hear = (e: MessageEvent<ToPreview>) => {
@@ -60,7 +62,7 @@ function Preview() {
 
   if (view === "checkout") return <main className="co-page"><div className="co-panel"><Checkout page onClose={() => {}} /></div></main>;
   if (view === "sign-in") return <SignInPage make={false} />;
-  if (view === "side-b") return <div className="sb-page"><Suspense><Start /></Suspense></div>;
+  if (view === "side-b") return pages["side-b"].blocks[0].v.desk && narrow ? <DeskOnly /> : <div className="sb-page"><Suspense><Start /></Suspense></div>;
   const page = pages[view];
   return page ? <PageView key={view} page={page} /> : null;
 }

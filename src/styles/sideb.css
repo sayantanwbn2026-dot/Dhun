@@ -1,0 +1,5 @@
+/* Everything only Side B needs. Its pages ask for it, so nobody who came to buy downloads it. */
+@import "./studio.css";
+@import "./rig.css";
+@import "./split.css";
+@import "./side.css";

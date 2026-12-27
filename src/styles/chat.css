@@ -9,7 +9,7 @@
 .ch-top { position: relative; display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; box-shadow: inset 0 0 0 1px var(--rule); } .ch-top svg { width: 1.25rem; height: 1.25rem; } .flood .ch-top { box-shadow: inset 0 0 0 1px currentColor; }
 .ch-top:hover { background: var(--paper); color: var(--ink); } .ch-top[data-new] { background: var(--signal); color: #0d0d0f; box-shadow: none; } .ch-top > span { position: absolute; right: -0.375rem; top: -0.375rem; min-width: 1.25rem; padding: 0 0.25rem; background: #0d0d0f; color: #eafa42; border: 1px solid #eafa42; font-size: 0.75rem; font-weight: 600; line-height: 1.125rem; text-align: center; font-variant-numeric: tabular-nums; }
 body:has(.now) .ch-btn { bottom: calc(var(--bar-h) + var(--s4) + env(safe-area-inset-bottom)); }
-html:has(:is(.co-sheet, .menu)[open]) .ch-btn, .ch-btn[aria-expanded="true"] { visibility: hidden; }
+html:has(:is(.co-sheet, .menu)[open]) .ch-btn, .ch-btn[aria-expanded="true"], html[data-again] .ch-btn:not([data-new]) { visibility: hidden; }
 
 .ch-box { position: fixed; inset: auto var(--margin) var(--s6) auto; z-index: 70; display: grid; grid-template-rows: auto minmax(0, 1fr); width: 24rem; max-width: none; height: min(38rem, calc(100dvh - 3rem)); max-height: none; margin: 0; padding: 0; border: 1px solid rgb(255 255 255 / 0.34); border-radius: 0; background: #0d0d0f; color: #fcfcfc; --paper: #fcfcfc; --signal: #eafa42; --muted: #a3a3a8; --ink-2: #151517; --rule: rgb(255 255 255 / 0.22); --rule-soft: rgb(255 255 255 / 0.14); animation: ch 260ms var(--ease); }
 .ch-box:not([open]) { display: none; } .ch-box::backdrop { background: rgb(0 0 0 / 0.72); } @keyframes ch { from { opacity: 0; transform: translateY(12px); } } @media (prefers-reduced-motion: reduce) { .ch-box { animation: none; } }
@@ -38,4 +38,6 @@ html:has(:is(.co-sheet, .menu)[open]) .ch-btn, .ch-btn[aria-expanded="true"] { v
   .ch-box { inset: var(--from, 0) 0 auto; width: 100%; height: var(--seen, 100dvh); border: 0; animation-name: ch; } .ch-box > header { padding-left: var(--margin); } .ch-box :is(.ch-write, .ch-mail) { margin-inline: var(--margin); } .ch-box .ch-lines { padding-inline: var(--margin); }
   html:has(.ch-box:modal) { overflow: hidden; } .ch-btn { width: 3.25rem; height: 3.25rem; bottom: max(var(--s4), env(safe-area-inset-bottom)); }
 }
+/* A phone has no corner to spare: the chat is in the top bar, which comes back on the way up. Only an answer, or a page without that bar, puts the button on the page. */
+@media (max-width: 767px), (max-height: 480px) { body:has(.bar, .hero) .ch-btn:not([data-new]) { display: none; } .gb-chat { height: min(27rem, calc(100svh - 8rem)); min-height: 20rem; } }
 @media print { .ch-btn, .ch-top, .ch-box { display: none; } }

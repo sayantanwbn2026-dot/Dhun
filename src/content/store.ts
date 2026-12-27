@@ -17,6 +17,8 @@ export const content = {
   cards: {} as Record<string, PageCard>,
   /** The site's own address, for pictures in shared links. */
   origin: "",
+  /** Whether the server has read what is live. Until then it draws from these files. */
+  sure: false,
 };
 let version = 0;
 const subs = new Set<() => void>();

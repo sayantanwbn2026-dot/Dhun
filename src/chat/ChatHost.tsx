@@ -25,6 +25,8 @@ function Button({ className, button }: { className: string; button?: RefObject<H
 }
 const useShown = () => { const { site } = useContent(), { phase } = useChat(), path = useRouterState({ select: (s) => s.location.pathname }); return site.chat && phase !== "main" && !BARE.test(path); };
 
+/** The chat in the bar that comes back when you scroll up. */
+export const ChatAgain = () => (useShown() ? <Button className="ch-top" /> : null);
 /** The chat in the top bar. */
 export function ChatButton() { return useShown() ? <InBar /> : null; }
 function InBar() {

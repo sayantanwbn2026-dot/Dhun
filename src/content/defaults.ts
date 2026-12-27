@@ -147,7 +147,7 @@ const sideB = page({
   title: "Side B: make music in your browser | {brand}",
   text: "A free music maker in your browser. Drums, 18 instruments and your own songs, in layers. Arrange a full piece and download it as WAV, M4A or MIDI.",
   card: { title: "Side B", text: "Make music in your browser.", image: "", note: "" },
-  blocks: [block("studio", "studio", {})],
+  blocks: [block("studio", "studio", { desk: true, title: "Experience Side\u00a0B on desktop", text: "Make beats, record, play guitar and split songs. It's free and runs in your browser.", button: "Send the link", picture: "" })],
 });
 
 const privacy = page({

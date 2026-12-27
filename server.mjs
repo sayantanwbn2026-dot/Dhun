@@ -29,7 +29,7 @@ const IP_HEADER = process.env.IP_HEADER?.toLowerCase();
 /** The payment company's domains, for example { script: "https://js.example.com", frame: "https://js.example.com", connect: "https://api.example.com" }. */
 const CSP_PAYMENT = { script: "", frame: "", connect: "" };
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".ico": "image/x-icon", ".jpg": "image/jpeg", ".webp": "image/webp", ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon" };
 const packs = (type) => /text|json|javascript|svg|wasm/.test(type);
 /* The song splitter shares memory between its workers. A browser allows that on a page that is cut off from other sites, and asks the same of the files its workers are made of. */
 const ALONE = { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" }, PART = { "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "same-origin" };
@@ -87,6 +87,8 @@ export default async function handle(req, res) {
   // An address or a host name that isn't one must not get any further, let alone stop the server.
   try { url = new URL(req.url, "http://x"); host = new URL(`http://${req.headers.host ?? "localhost"}`).host; } catch { res.writeHead(400, { ...guard("/api"), "content-type": "text/plain", connection: "close" }).end("Bad request"); return; }
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, "") : "/", how = accepts(req), heads = guard(path);
+  // One address for each page: no slash at the end and no capitals. Only plain names, so it can never lead to another site.
+  if ((req.method === "GET" || req.method === "HEAD") && /^\/[A-Za-z0-9-]+\/?$/.test(url.pathname) && /[A-Z]|\/$/.test(url.pathname.slice(1))) { res.writeHead(308, { ...heads, location: path.toLowerCase() + url.search }).end(); return; }
   try {
     const f = (req.method === "GET" || req.method === "HEAD") && files.get(path);
     if (f) {

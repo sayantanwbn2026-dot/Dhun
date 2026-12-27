@@ -28,7 +28,7 @@ function known(k: string, q: Quote): string | number | undefined {
   switch (k) {
     case "brand": return SHOP.brand;
     case "tier": return fill(SHOP.tier, "plan name");
-    case "legal": return fill(SHOP.legalName, "business name");
+    case "legal": return SHOP.legalName ?? w("Our team");
     case "support": return fill(SHOP.support.channel, "support contact");
     case "reply": return fill(SHOP.support.replyTime, "reply time");
     case "delivery": return fill(SHOP.delivery.promise, "delivery promise");

@@ -58,7 +58,10 @@ export function PageEditor({ id, sec, go, open }: { id: string; sec: string; go:
     <>
       <Head title={page.name}><button type="button" className="link" onClick={() => go("page")}>Page settings</button></Head>
       <div className="ad-body">
-        {studio ? <p>The music maker fills this page, so it has no sections. Its name and search texts are in Page settings, and its labels are under Other words.</p> : <>
+        {studio ? <>
+          <Form fields={KINDS.studio.fields} v={blocks[0].v} onChange={(v: Values, tag) => setBlocks([{ ...blocks[0], v }], tag)} />
+          <Tip>The labels inside Side B are under Other words.</Tip>
+        </> : <>
           <Reorder.Group axis="y" as="ol" className="ad-secs" values={blocks.map((b) => b.id)} onReorder={(ids: string[]) => setBlocks(ids.map((x) => blocks.find((b) => b.id === x)!), ".order")}>
             {blocks.map((b, n) => <Row key={b.id} b={b} n={n} of={blocks.length} open={() => go(b.id)} show={() => setBlocks(blocks.map((x) => (x.id === b.id ? { ...x, on: !x.on } : x)))} move={(d) => { const l = [...blocks]; l.splice(n + d, 0, ...l.splice(n, 1)); setBlocks(l); }} />)}
           </Reorder.Group>

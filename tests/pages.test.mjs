@@ -19,6 +19,17 @@ test("pages", { skip: process.env.BASE ? false : "Set BASE to a running site" },
   await t.test("the studio, the guitar and the tuner may ask for the microphone, and no other page may", async () => {
     for (const u of [...FIXED.map(path), "/studio", "/guitar", "/tuner", "/splitter", "/checkout", "/sign-in", "/admin", "/dashboard"]) { const rule = (await fetch(BASE + u)).headers.get("permissions-policy"); assert.match(rule, ["/studio", "/guitar", "/tuner"].includes(u) ? /microphone=\(self\)/ : /microphone=\(\)/, u); assert.match(rule, /camera=\(\), geolocation=\(\)/, u); }
   });
+  await t.test("every address has one spelling, the ones people guess lead somewhere, and a wrong one says so", async () => {
+    const to = async (u) => { const r = await fetch(BASE + u, { redirect: "manual" }); return [r.status, r.headers.get("location")]; };
+    for (const [u, at] of [["/Plans", "/plans"], ["/plans/", "/plans"], ["/PLANS/?plan=monthly", "/plans?plan=monthly"], ["/pricing", "/plans"], ["/login", "/sign-in"], ["/faq", "/questions"], ["/contact", "/help"]]) assert.deepEqual(await to(u), [308, at], u);
+    for (const u of ["/nope", "/a/b", "/constructor"]) assert.equal((await to(u))[0], 404, u);
+    for (const u of ["//evil.example/", "/%5Cevil.example/", "//evil.example/A"]) assert.doesNotMatch((await to(u))[1] ?? "/", /^(?!\/)|^\/[\/\\]/, u);
+  });
+  await t.test("the icons, the sharing picture and the home screen card are there", async () => {
+    for (const [u, type] of [["/favicon.ico", /image/], ["/apple-touch-icon.png", /png/], ["/share.jpg", /jpeg/], ["/manifest.webmanifest", /manifest/]]) { const r = await fetch(BASE + u); assert.equal(r.status, 200, u); assert.match(r.headers.get("content-type"), type, u); }
+    const m = await (await fetch(BASE + "/manifest.webmanifest")).json(); assert.ok(m.name && m.start_url === "/"); for (const i of m.icons) assert.equal((await fetch(BASE + i.src)).status, 200, i.src);
+  });
+  await t.test("no visitor reads a gap that was left for the owner to fill in", () => { for (const [n, { html }] of got) assert.doesNotMatch(html.replace(/<script[^]*?<\/script>/g, ""), /\[(business name|support contact|reply time|delivery promise|plan name)\]/, n); });
   await t.test("Side B's tools answer, and the start page leads to each of them", async () => {
     const start = got.get("side-b").html;
     for (const u of ["/studio", "/guitar", "/splitter", "/tuner"]) { const r = await fetch(BASE + u), html = await r.text(); assert.equal(r.status, 200, u); assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1, `${u} needs one main heading`); assert.ok(start.includes(`href="${u}"`), u); }

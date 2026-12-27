@@ -15,7 +15,7 @@ test("the site as it ships passes its own rules unchanged", () => {
 test("so does every row that filled the database", () => {
   const sql = readFileSync(new URL("../supabase/migrations/20261225090100_cms_seed.sql", import.meta.url), "utf8"), rows = [...sql.matchAll(/\('([a-z:-]+)', \$seed\$(.*?)\$seed\$\)/gs)];
   assert.equal(rows.length, 9);
-  for (const [, id, body] of rows) { const b = JSON.parse(body), now = cleanDoc(id, b); if (id === "site") { assert.deepEqual([now.chat, now.player, now.foot.rise], [true, true, true], "newer than that file, and on until they are switched off"); delete now.chat; delete now.player; delete now.foot.rise; } assert.ok(same(now, b), id); }
+  for (const [, id, body] of rows) { const b = JSON.parse(body), now = cleanDoc(id, b); if (id === "site") { assert.deepEqual([now.chat, now.player, now.foot.rise], [true, true, true], "newer than that file, and on until they are switched off"); delete now.chat; delete now.player; delete now.foot.rise; } if (id === "page:side-b") { assert.equal(now.blocks[0].v.desk, true, "newer than that file too"); now.blocks[0].v = {}; } assert.ok(same(now, b), id); }
   assert.ok(!/@(?!example\.com)[a-z0-9-]+\.[a-z]/i.test(sql), "no email address in it");
 });
 test("every kind of section starts out right, and so does every look", () => {

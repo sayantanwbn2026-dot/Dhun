@@ -240,7 +240,12 @@ export const KINDS: Record<string, Kind> = {
     fields: { title, text: { ...intro, t: "area" } },
     make: shopStart("help", "contact"),
   },
-  studio: { name: "The music maker", tip: "Side B itself. It fills the page.", group: "From the shop", fields: {}, make: () => ({}), whole: true, built: true },
+  studio: { name: "The music maker", tip: "Side B itself. It fills the page.", group: "From the shop", whole: true, built: true, fields: {
+    desk: { t: "switch", label: "Only on computers", tip: "On: phones and tablets get a page that says to open Side B on a computer. Off: Side B opens on them too." },
+    title: { t: "area", label: "Heading on phones", max: 80, when: ["desk", true] }, text: { t: "area", label: "Text", max: 240, when: ["desk", true] },
+    button: { t: "line", label: "Button", max: 40, tip: "Opens the phone's share menu, so people can send the address to themselves. Leave empty to hide it.", when: ["desk", true] },
+    picture: { t: "picture", label: "Picture", tip: "Leave empty to show the studio.", when: ["desk", true] },
+  }, make: () => ({ desk: true, title: "Experience Side\u00a0B on desktop", text: "Make beats, record, play guitar and split songs. It's free and runs in your browser.", button: "Send the link", picture: "" }) },
 };
 
 /* ---------- a page ---------- */
@@ -271,7 +276,7 @@ export function cleanPage(name: string, v: unknown): PageDoc {
   const start = PAGES_START[name], from = (v ?? {}) as Partial<PageDoc>, seen = new Set<string>(), names = new Set<string>();
   const { blocks: _, ...head } = start ?? { ...PAGE_BLANK, blocks: [] };
   const blocks = Array.isArray(from.blocks) ? from.blocks.slice(0, MOST_BLOCKS).flatMap((b) => cleanBlock(b, seen, names, start?.blocks.find((s) => s.id === (b as Block)?.id)) ?? []) : structuredClone(start?.blocks ?? []);
-  return { ...(clean(PAGE_FIELDS, from, head as unknown as Values) as PageCard), blocks: name === "side-b" ? structuredClone(start.blocks) : blocks.filter((b) => !KINDS[b.type].built) };
+  return { ...(clean(PAGE_FIELDS, from, head as unknown as Values) as PageCard), blocks: name === "side-b" ? start.blocks.map((b) => ({ ...structuredClone(b), v: clean(KINDS.studio.fields, Array.isArray(from.blocks) ? from.blocks[0]?.v : null, KINDS.studio.make()) })) : blocks.filter((b) => !KINDS[b.type].built) };
 }
 
 /* ---------- the rest ---------- */

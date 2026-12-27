@@ -26,7 +26,7 @@ export async function fake({ port = 0, owner = null, life = 3600 } = {}) {
   await db.exec(AUTH);
   for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
   /** `next` is who Google says is signing in. */
-  const state = { on: true, email: true, autoconfirm: false, mail: true, inbox: new Map(), links: new Map(), files: new Map(), down: false, life, next: { email: "asha@example.com", name: "Asha Rao" }, calls: [] }, codes = new Map(), refresh = new Map(), tokens = new Map();
+  const state = { on: true, email: true, autoconfirm: false, mail: true, inbox: new Map(), links: new Map(), files: new Map(), down: false, stuck: false, life, next: { email: "asha@example.com", name: "Asha Rao" }, calls: [] }, codes = new Map(), refresh = new Map(), tokens = new Map();
   let line = Promise.resolve();
   const as = (id, sql, params) => (line = line.catch(() => {}).then(async () => {
     await db.exec(`select set_config('request.jwt.claim.sub', '${id ?? ""}', false); set role ${id ? "authenticated" : "anon"}`);
@@ -99,6 +99,7 @@ export async function fake({ port = 0, owner = null, life = 3600 } = {}) {
       if (req.headers.authorization && !id) return send(401, { message: "JWT" });
       if (url.pathname === "/auth/v1/logout") { await db.query(p.get("scope") === "others" ? "delete from auth.sessions where user_id = (select user_id from auth.sessions where id = $1) and id <> $1" : "delete from auth.sessions where id = $1", [t?.sid]); return send(204); }
       if (url.pathname === "/auth/v1/user" && req.method === "PUT") { if (body.password === "password") return send(422, { error_code: "weak_password" }); await db.query("update auth.users set password = $1 where id = $2", [body.password, id]); return send(200, {}); }
+      if (url.pathname === "/rest/v1/cms_live" && state.stuck) return;
       if (url.pathname === "/rest/v1/cms_live") return state.down ? send(503, {}) : send(200, await as(id, "select id, body, published_at from public.cms_live"));
       if (url.pathname === "/rest/v1/cms_drafts") return send(200, await as(id, "select id, body, rev, updated_at from public.cms_drafts"));
       if (url.pathname === "/rest/v1/cms_history") return send(200, p.get("n") ? await as(id, "select n, id, at, body from public.cms_history where n = $1", [eq("n")]) : p.get("id")?.startsWith("eq.") ? await as(id, "select n, id, at from public.cms_history where id = $1 order by n desc", [eq("id")]) : await as(id, "select n, id, at from public.cms_history order by n desc"));

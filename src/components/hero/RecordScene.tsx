@@ -324,6 +324,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
     let disc: THREE.Group | null = null;
     let slow = 0;
     let quality = 1;
+    let warm = false;
     let fadeMats: THREE.Material[] = [];
     let raf = 0;
     let last = performance.now();
@@ -549,6 +550,9 @@ export default function RecordScene({ reduced, onReady }: Props) {
       refl.rotation.z = 0.85;
       refl.position.set(-0.52, 0.007, 0.3);
       scene.add(refl);
+      // The graphics chip gets ready on its own time, so a finger that is already scrolling isn't held up.
+      const set = () => { warm = true; };
+      renderer.compileAsync(scene, camera).then(set, set);
     } catch {
       useGL = false;
     }
@@ -592,7 +596,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
     const tick = (now: number) => {
       if (disposed) return;
       raf = requestAnimationFrame(tick);
-      if (!visible || !onScreen || director.still) {
+      if (!visible || !onScreen || director.still || (useGL && !warm)) {
         last = now;
         return;
       }

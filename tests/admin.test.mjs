@@ -110,6 +110,24 @@ test("the owner's editor", { skip: built ? false : "run npm run build first" }, 
     try { const r = await site("/privacy"); assert.equal(r.status, 200); assert.ok(r.text.includes("What we keep"), "the last known version stays"); assert.deepEqual([(await me.go("/api/admin")).status, (await me.go("/api/admin")).body.error], [503, "down"]); } finally { sb.state.down = false; }
   });
 
+  await t.test("a database that never answers doesn't hold a page up", async () => {
+    sb.state.stuck = true; await sleep(3300);
+    try { const at = Date.now(), r = await site("/privacy"); assert.equal(r.status, 200); assert.ok(r.text.includes("What we keep")); assert.ok(Date.now() - at < 3000, `it took ${Date.now() - at} ms`); } finally { sb.state.stuck = false; }
+  });
+
+  await t.test("the owner decides whether phones may open Side B", async () => {
+    for (const u of ["/side-b", "/studio"]) { const r = await site(u); assert.match(r.text, /class="sb-hand"/, u); assert.match(r.text, /Experience Side\u00a0B on desktop/, u); }
+    await sleep(8200); // the question it never answered runs out
+    const page = await live("page:side-b"); page.blocks[0].v.title = "Come back on a computer"; await put("page:side-b", page);
+    assert.match((await site("/guitar")).text, /Come back on a computer/);
+    page.blocks[0].v.desk = false; await put("page:side-b", page);
+    for (const u of ["/side-b", "/studio"]) { const r = await site(u); assert.doesNotMatch(r.text.replace(/<script[^]*?<\/script>/g, ""), /sb-hand|Come back/, u); assert.match(r.text, /sideb-[\w-]+\.css/, u); }
+  });
+
+  await t.test("every page names its one address, and has a picture for when it's shared", async () => {
+    for (const u of ["/", "/plans", "/studio"]) { const { text: html } = await site(u); assert.ok(html.includes(`<link rel="canonical" href="${BASE}${u}"`), u); assert.ok(html.includes(`content="${BASE}/share.jpg"`), u); }
+  });
+
   await t.test("signing out ends it, and ten tries are enough", async () => {
     const rt = me.jar.get("cms_rt"); assert.equal((await say({ do: "out" })).status, 200); assert.equal(me.jar.size, 0); assert.equal((await me.go("/api/admin")).status, 401);
     const back = browser(); back.jar.set("cms_rt", rt); assert.equal((await back.go("/api/admin")).status, 401, "the old sign-in is dead");

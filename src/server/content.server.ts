@@ -12,7 +12,9 @@ import { supa } from "./supa.server";
 */
 type Row = { id: string; published_at: string; body?: unknown };
 const pages = new Map<string, PageDoc>();
-let stamp: string | null = null, asked: { at: number; p: Promise<void> } | null = null;
+let stamp: string | null = null, asked: { at: number; p: Promise<void> } | null = null, busy: Promise<void> | null = null, rest = 0;
+/** How long a visitor waits for the database: hardly, when this server has a version to show, and longer when it has none. How long it is left alone after it failed. */
+const WAIT = 1200, FIRST = 5000, REST = 3000;
 
 /** A hidden section stays in /admin. Its words must not travel to visitors inside the page either. */
 const shown = (p: PageDoc): PageDoc => ({ ...p, blocks: p.blocks.filter((b) => b.on) });
@@ -44,12 +46,15 @@ export const known = () => stamp !== null || TEST;
 export function fresh(): Promise<void> {
   // Questions asked in the same moment share one answer.
   if (asked && Date.now() - asked.at < 250) return asked.p;
-  const p = look().catch((e: Error) => console.error("[content]", e.message));
+  if (Date.now() < rest) return Promise.resolve();
+  const mine = busy ??= look().then(() => { content.sure = true; }, (e: Error) => { console.error("[content]", e.message); if (busy === mine) rest = Date.now() + REST; }).finally(() => { if (busy === mine) busy = null; });
+  let t: ReturnType<typeof setTimeout>;
+  const p = Promise.race([mine, new Promise<void>((ok) => { t = setTimeout(ok, stamp === null ? FIRST : WAIT); })]).finally(() => clearTimeout(t));
   asked = { at: Date.now(), p };
   return p;
 }
 /** After a change in /admin: ask again, whatever was asked a moment ago. */
-export const stale = () => { asked = null; stamp = null; };
+export const stale = () => { asked = busy = null; stamp = null; rest = 0; };
 export async function pageOf(name: string) {
   if (!SLUG.test(name) || FIXED.includes(name)) return null;
   await fresh();

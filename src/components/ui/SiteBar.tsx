@@ -1,5 +1,5 @@
-import { ChatButton } from "@/chat/ChatHost";
-import { useEffect, useRef } from "react";
+import { ChatAgain, ChatButton } from "@/chat/ChatHost";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CONFIG, SHOP } from "@/config";
 import { AccountLink, SignButton } from "@/account/AccountLink";
@@ -48,6 +48,33 @@ function SiteMenu() {
 
 /** The top right corner of every page: your account, and the menu where there is no room for links. */
 export const Corner = () => <div className="corner"><ChatButton />{useContent().site.signin && <SignButton />}<SiteMenu /></div>;
+
+/** The same bar again, on the way back up. Reading has the whole screen; whoever turns round has the menu at once, wherever they are. */
+export function BarAgain() {
+  const [on, setOn] = useState(false), box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let last = scrollY, turn = last, up = false;
+    const look = () => {
+      const y = Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight)), going = y < last; // an iPhone bounces past both ends
+      if (y === last) return;
+      if (going !== up) { up = going; turn = last; }
+      last = y;
+      const own = document.querySelector(".bar, .hero > .corner");
+      if (!own || y < 8 || own.getBoundingClientRect().bottom > 0) setOn(false);
+      else if (up ? turn - y > 48 : y - turn > 8) setOn(up || !!box.current?.contains(document.activeElement));
+    };
+    addEventListener("scroll", look, { passive: true });
+    return () => removeEventListener("scroll", look);
+  }, []);
+  useEffect(() => { document.documentElement.toggleAttribute("data-again", on); }, [on]);
+  return (
+    <header ref={box} className="again" data-on={on || undefined} inert={!on}>
+      <Link className="bar-logo" to="/" search={(prev) => prev} aria-label={w("{brand}, front page", { brand: CONFIG.brand })}><Name /></Link>
+        <nav className="bar-links" aria-label={w("Site")}><SiteLinks /></nav>
+        <div className="corner"><ChatAgain />{useContent().site.signin && <SignButton />}<button type="button" className="menu-btn" aria-haspopup="dialog" aria-label={w("Menu")} onClick={() => (document.getElementById("menu") as HTMLDialogElement | null)?.showModal()}><i /><i /></button></div>
+    </header>
+  );
+}
 
 export function SiteBar({ className = "" }: { className?: string }) {
   return (

@@ -21,6 +21,13 @@ export function PreviewPane({ view, setView, pick, onPick, onOpen }: { view: str
     addEventListener("message", on);
     return () => removeEventListener("message", on);
   }, []);
+  // What there is to set about Side B is what a phone shows, so that is what stands next to it. The size chosen before comes back afterwards.
+  useEffect(() => {
+    if (view !== "side-b") return;
+    let was: keyof typeof SIZES = "phone";
+    setSize((s) => { was = s; return "phone"; });
+    return () => setSize(was);
+  }, [view]);
   // Only the parts that changed since last time, at most once a frame.
   useEffect(() => {
     if (!ready) return;

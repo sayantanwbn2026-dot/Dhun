@@ -20,6 +20,7 @@ import { Route as DeskRouteImport } from './routes/desk'
 import { Route as GuitarRouteImport } from './routes/guitar'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PlansRouteImport } from './routes/plans'
 import { Route as PremiumRouteImport } from './routes/premium'
@@ -119,6 +120,11 @@ const HelpRoute = HelpRouteImport.update({
 const HowItWorksRoute = HowItWorksRouteImport.update({
   id: '/how-it-works',
   path: '/how-it-works',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
+  id: '/manifest.webmanifest',
+  path: '/manifest.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrdersRoute = OrdersRouteImport.update({
@@ -359,6 +365,7 @@ export interface FileRoutesByFullPath {
   '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/orders': typeof OrdersRoute
   '/plans': typeof PlansRoute
   '/premium': typeof PremiumRoute
@@ -417,6 +424,7 @@ export interface FileRoutesByTo {
   '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/orders': typeof OrdersRoute
   '/plans': typeof PlansRoute
   '/premium': typeof PremiumRoute
@@ -476,6 +484,7 @@ export interface FileRoutesById {
   '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/orders': typeof OrdersRoute
   '/plans': typeof PlansRoute
   '/premium': typeof PremiumRoute
@@ -536,6 +545,7 @@ export interface FileRouteTypes {
     | '/guitar'
     | '/help'
     | '/how-it-works'
+    | '/manifest.webmanifest'
     | '/orders'
     | '/plans'
     | '/premium'
@@ -594,6 +604,7 @@ export interface FileRouteTypes {
     | '/guitar'
     | '/help'
     | '/how-it-works'
+    | '/manifest.webmanifest'
     | '/orders'
     | '/plans'
     | '/premium'
@@ -652,6 +663,7 @@ export interface FileRouteTypes {
     | '/guitar'
     | '/help'
     | '/how-it-works'
+    | '/manifest.webmanifest'
     | '/orders'
     | '/plans'
     | '/premium'
@@ -711,6 +723,7 @@ export interface RootRouteChildren {
   GuitarRoute: typeof GuitarRoute
   HelpRoute: typeof HelpRoute
   HowItWorksRoute: typeof HowItWorksRoute
+  ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   OrdersRoute: typeof OrdersRoute
   PlansRoute: typeof PlansRoute
   PremiumRoute: typeof PremiumRoute
@@ -835,6 +848,13 @@ declare module '@tanstack/react-router' {
       path: '/how-it-works'
       fullPath: '/how-it-works'
       preLoaderRoute: typeof HowItWorksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manifest.webmanifest': {
+      id: '/manifest.webmanifest'
+      path: '/manifest.webmanifest'
+      fullPath: '/manifest.webmanifest'
+      preLoaderRoute: typeof ManifestDotwebmanifestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/orders': {
@@ -1167,6 +1187,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuitarRoute: GuitarRoute,
   HelpRoute: HelpRoute,
   HowItWorksRoute: HowItWorksRoute,
+  ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   OrdersRoute: OrdersRoute,
   PlansRoute: PlansRoute,
   PremiumRoute: PremiumRoute,

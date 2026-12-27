@@ -4,7 +4,7 @@ import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-r
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { End } from "@/components/sections/End";
 import { Frame } from "@/components/ui/Frame";
-import { SiteBar } from "@/components/ui/SiteBar";
+import { BarAgain, SiteBar } from "@/components/ui/SiteBar";
 import { Go } from "@/content/Go";
 import { mediaUrl } from "@/content/Pic";
 import { designCss } from "@/content/design";
@@ -39,6 +39,8 @@ export const Route = createRootRoute({
       // Asked for with the page, not once the styles have been read.
       ...[sans, mono].map((href) => ({ rel: "preload", as: "font", type: "font/woff2", href, crossOrigin: "anonymous" as const })),
       content.site.icon ? { rel: "icon", href: mediaUrl(content.site.icon) } : { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "apple-touch-icon", href: content.site.icon ? mediaUrl(content.site.icon) : "/apple-touch-icon.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
     ],
   }),
   shellComponent: Shell,
@@ -50,7 +52,7 @@ function Site() {
   const { design } = useContent();
   // An emailed link that Supabase sends to the front page instead still ends up where it is understood.
   useEffect(() => { if (location.pathname === "/" && /[#&](refresh_token|error_code)=/.test(location.hash)) location.replace(`/sign-in${location.hash}`); }, []);
-  return <MotionConfig reducedMotion={design.motion ? "user" : "always"}><Outlet /><ChatHost /><CheckoutHost /></MotionConfig>;
+  return <MotionConfig reducedMotion={design.motion ? "user" : "always"}><Outlet /><BarAgain /><ChatHost /><CheckoutHost /></MotionConfig>;
 }
 function Lost() {
   const { site } = useContent(), say = useSay();
