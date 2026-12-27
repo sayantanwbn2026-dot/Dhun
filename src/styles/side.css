@@ -6,6 +6,7 @@
 .sb-page { min-height: 100dvh; }
 .st.sb { --side: clamp(1rem, 2.6vw, 3rem); display: grid; grid-template: 3.25rem minmax(0, 1fr) / minmax(0, 1fr); height: 100dvh; background: #050506; user-select: auto; } .st.sb[data-every] { height: auto; min-height: 100dvh; }
 .sb .st-head { grid-area: auto; position: sticky; top: 0; z-index: 10; padding: 0 calc(var(--side) - 0.75rem) 0 var(--side); background: #050506; }
+.st.sb .sb-logo.sb-logo { font-size: 1.875rem; }
 .sb main { display: grid; grid-template-rows: auto minmax(0, 27rem) auto; align-content: start; min-height: 0; padding: 0 var(--side) clamp(0.75rem, 3dvh, 2rem); } .sb :is(h1, h2, p) { margin: 0; }
 .sb h1 { padding: clamp(0.5rem, 4dvh, 3rem) 0 clamp(1rem, 4dvh, 2.5rem); font-size: clamp(1.75rem, 5.6dvh, 3.25rem); font-weight: 300; line-height: 1.1; letter-spacing: -0.045em; }
 .sb-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-height: 0; border-block: 1px solid var(--edge); } [data-every] .sb-tools { height: 50dvh; }

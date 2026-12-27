@@ -9,7 +9,7 @@ import { saveProject } from "@/sideb/project";
 import { store } from "@/sideb/store";
 import { Btn, FileButton, MIDI_FILES, Menu, PIECE_FILES, SOUND_FILES, saveFile, under } from "@/sideb/view/parts";
 import { LINES } from "./art";
-import { End, Mark } from "./Top";
+import { End, Logo } from "./Top";
 import { TOOLS } from "./tools";
 
 const go = (to: string) => { location.href = to; };
@@ -35,7 +35,7 @@ export default function Start() {
   const rows = [...(list ?? []).map((k) => <Row key={k.id} k={k} look={look} gone={setGone} />), ...kept.map((b) => <Saved key={b.id} b={b} />)];
   return (
     <div className="st sb" data-every={every || undefined}>
-      <header className="st-head sb-head"><div className="st-left"><Mark /></div><div className="st-right"><End /></div></header>
+      <header className="st-head sb-head"><div className="st-left"><Logo /></div><div className="st-right"><End /></div></header>
       <main>
         <h1>{w("What do you want to do?")}</h1>
         <nav className="sb-tools" data-ready={list ? "" : undefined} aria-label={w("Tools")}>
