@@ -3,7 +3,8 @@ import { fill, planOf, price } from "@/shop/money";
 import { unusedPart } from "@/shop/unused";
 import { known as pricesKnown } from "./content.server";
 import { q, tx, type Q, type Row } from "./db.server";
-import { APART, hash, open, plainly, random, same, seal, sign, unseal } from "./env.server";
+import { COINS, coinOf, type Chain, type CoinId } from "@/shop/pay/coins";
+import { APART, hash, open, plainly, random, same, seal, sign, unseal, ways } from "./env.server";
 import { enqueue } from "./outbox.server";
 import { down, pay } from "./pay/index.server";
 import type { PaymentStatus, ProviderEvent } from "./pay/types";
@@ -12,7 +13,7 @@ export type Status = "pending" | "paid" | "failed" | "expired" | "preparing" | "
 const NEXT: Record<Status, Status[]> = {
   pending: ["paid", "failed", "expired"],
   failed: ["pending"],
-  expired: [],
+  expired: ["paid"], // crypto only: it can still arrive after the time was up
   paid: ["preparing", "refunded", "disputed"],
   preparing: ["delivered", "refunded", "disputed"],
   delivered: ["refunded", "disputed"],
@@ -20,6 +21,10 @@ const NEXT: Record<Status, Status[]> = {
   disputed: ["refunded"],
 };
 const PAID: Status[] = ["paid", "preparing", "delivered", "refunded", "disputed"];
+/** For the browser: how long the amount still holds, so that a wrong clock there does no harm. */
+const held = (c: Chain | null) => c && { ...c, left: (c.until ?? 0) - Date.now() };
+/** How a crypto order is being paid. Null for a card or a phone wallet. */
+const chainOf = (o: Row) => (o.crypto ? (JSON.parse(o.crypto) as Chain) : null);
 const isPaid = (s: Status) => PAID.includes(s);
 
 /** The only place an order's status changes. Anything off the paths above is refused. */
@@ -56,16 +61,18 @@ export async function under(key: string, max: number, minutes: number) {
   return r.hits <= max;
 }
 
-export type CheckoutIn = { plan: PlanId; currency: CurrencyCode; email: string; key: string };
+export type CheckoutIn = { plan: PlanId; currency: CurrencyCode; email: string; key: string; coin?: CoinId };
 export type CheckoutOut =
-  | { ok: true; id: string; token: string; clientToken: string; amount: number; currency: string }
-  | { ok: false; error: "closed" | "down" | "busy" | "restart" | "price" }
+  | { ok: true; id: string; token: string; clientToken: string; amount: number; currency: string; chain?: Chain }
+  | { ok: false; error: "closed" | "down" | "busy" | "restart" | "price" | "coin" }
   | { ok: false; error: "paid" | "checking"; id: string; token: string };
 
 /** One session key makes one order, however many times it is sent. */
 export async function checkout(input: CheckoutIn, ctx: { ip: string; country: string | null; limited: boolean; userId?: string | null }): Promise<CheckoutOut> {
   if (!open()) return { ok: false, error: "closed" };
-  if (down() || !pricesKnown()) return { ok: false, error: "down" };
+  const way = input.coin ? "crypto" : "card";
+  if (!ways()[way]) return { ok: false, error: "closed" };
+  if (down(way) || !pricesKnown()) return { ok: false, error: "down" };
   const plan = planOf(input.plan), amount = plan.price[input.currency];
   if (!amount) return { ok: false, error: "price" };
   if (ctx.limited && !((await under(`ip:${ctx.ip}`, 10, 10)) && (await under(`email:${input.email}`, 5, 10)))) return { ok: false, error: "busy" };
@@ -82,11 +89,12 @@ export async function checkout(input: CheckoutIn, ctx: { ip: string; country: st
   if (seen.status === "expired") return { ok: false, error: "restart" };
 
   // An unfinished payment for something else has to be closed before a new one is made.
-  const changed = seen.plan_id !== plan.id || seen.currency !== input.currency || seen.amount !== amount;
+  // A crypto amount that has run out counts as something else too.
+  const had = chainOf(seen), changed = seen.plan_id !== plan.id || seen.currency !== input.currency || seen.amount !== amount || (had?.coin ?? null) !== (input.coin ?? null) || (!!had?.until && had.until < Date.now());
   if (seen.status === "pending" && changed && seen.provider_payment_id) {
     try {
       const { state } = await pay.getStatus(seen.provider_payment_id);
-      if (state !== "open" && state !== "failed") return { ok: false, error: "checking", ...known };
+      if (state !== "open" && state !== "failed" && state !== "refunded") return { ok: false, error: "checking", ...known };
       await pay.cancel(seen.provider_payment_id);
     } catch { return { ok: false, error: "down" }; }
   }
@@ -98,15 +106,26 @@ export async function checkout(input: CheckoutIn, ctx: { ip: string; country: st
     if (o.status !== "pending") return o;
     [o] = await q(
       `update orders set email = $2, plan_id = $3, months = $4, currency = $5, amount = $6, tried_at = now()
-       ${again ? ", attempt = attempt + 1, provider_payment_id = null, fail_reason = null" : ""} where id = $1 returning *`,
-      [o.id, input.email, plan.id, plan.months, input.currency, amount]);
+       ${again ? ", attempt = attempt + 1, provider_payment_id = null, fail_reason = null, crypto = $7" : ", crypto = coalesce(crypto, $7)"} where id = $1 returning *`,
+      [o.id, input.email, plan.id, plan.months, input.currency, amount, input.coin ? JSON.stringify({ coin: input.coin }) : null]);
     return o;
   });
   if (order.status !== "pending") return { ok: false, error: isPaid(order.status) ? "paid" : "restart", ...known } as CheckoutOut;
 
+  // The same address for every repeat, so nobody is shown two.
+  const same = order.provider_payment_id ? chainOf(order) : null;
+  if (same?.amount) return { ok: true, ...known, clientToken: "", amount: order.amount, currency: order.currency, chain: held(same)! };
   try {
     // The key is the same for every repeat of this attempt, so repeats return the same payment.
-    const p = await pay.createPayment({ publicId: order.public_id, amount: order.amount, currency: order.currency, email: order.email }, `${order.public_id}-${order.attempt}`, { challenge: order.declines >= 3 });
+    const p = await pay.createPayment({ publicId: order.public_id, amount: order.amount, currency: order.currency, email: order.email }, `${order.public_id}-${order.attempt}`, { challenge: order.declines >= 3, coin: input.coin });
+    if (!p) return { ok: false, error: "coin" };
+    if (p.chain) {
+      const [mine] = await q("update orders set provider_payment_id = $2, crypto = $4 where id = $1 and attempt = $3 and provider_payment_id is null returning id", [order.id, p.paymentId, order.attempt, JSON.stringify(p.chain)]);
+      // Pressed twice at once: the first one's address counts for both.
+      const chain = mine ? p.chain : chainOf((await q("select crypto from orders where id = $1", [order.id]))[0]);
+      if (!chain?.amount) return { ok: false, error: "restart" };
+      return { ok: true, ...known, clientToken: "", amount: order.amount, currency: order.currency, chain: held(chain)! };
+    }
     await q("update orders set provider_payment_id = $2 where id = $1 and attempt = $3", [order.id, p.paymentId, order.attempt]);
     return { ok: true, ...known, clientToken: p.clientToken, amount: order.amount, currency: order.currency };
   } catch (e) {
@@ -119,7 +138,7 @@ export async function checkout(input: CheckoutIn, ctx: { ip: string; country: st
 
 async function gotPaid(q: Q, o: Row, p: { amount: number; currency: string; label?: string }) {
   if (isPaid(o.status)) return;
-  if (o.status === "expired") { await q("update orders set hold_reason = 'Paid after it expired. Refund it with the payment company.' where id = $1", [o.id]); return; }
+  if (o.status === "expired" && !o.crypto) { await q("update orders set hold_reason = 'Paid after it expired. Refund it with the payment company.' where id = $1", [o.id]); return; }
   if (o.status === "failed") await move(q, o.id, "pending");
   const right = p.amount === o.amount && p.currency.toUpperCase() === o.currency;
   const hours = SHOP.delivery.promiseHours;
@@ -170,6 +189,12 @@ async function prepare(q: Q, o: Row) {
   if (o.status !== "paid" || o.hold_reason || (SHOP.delivery.method === "manual" && !o.account_email)) return;
   await move(q, o.id, "preparing", { preparing_at: new Date() });
 }
+/** Crypto on its way, or too little of it. Too little waits for a person, who is told once. */
+async function gotSome(q: Q, o: Row, state: "seen" | "short", got?: string) {
+  const c = chainOf(o);
+  if (!c || isPaid(o.status) || (c.state === state && c.got === got)) return;
+  await q("update orders set crypto = $2, hold_reason = $3 where id = $1", [o.id, JSON.stringify({ ...c, state, got }), state === "short" ? `Only ${got} of ${c.amount} ${coinOf(c.coin).code} arrived. Write to the buyer: send it back, or ask for the rest.` : null]);
+}
 async function gotFailed(q: Q, o: Row, reason = "declined") {
   if (o.status !== "pending") return;
   await move(q, o.id, "failed", { fail_reason: reason });
@@ -188,10 +213,18 @@ export async function work(paymentId?: string) {
     if (!row) return;
     const e = (typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload) as ProviderEvent;
     const later = (why: string) => q("update events set error = $2 where id = $1", [id, why]);
-    const [o] = await q("select * from orders where provider_payment_id = $1 for update", [e.paymentId]);
+    let [o] = await q("select * from orders where provider_payment_id = $1 for update", [e.paymentId]);
+    // Sent to an address from before the buyer changed their mind. It is still their money, and their order.
+    if (!o && e.ref && (e.type === "succeeded" || e.type === "short")) {
+      [o] = await q("select * from orders where public_id = $1 for update", [e.ref]);
+      if (o && (isPaid(o.status) || e.type === "short")) { await q("update orders set hold_reason = $2 where id = $1", [o.id, `Crypto also arrived at an earlier address (payment ${e.paymentId.slice(3)}). Send it back.`]); await q("update events set processed_at = now(), order_id = $2, error = null where id = $1", [id, o.id]); return; }
+      if (o) [o] = await q("update orders set provider_payment_id = $2, crypto = $3 where id = $1 returning *", [o.id, e.paymentId, JSON.stringify({ coin: COINS.find((c) => e.label?.endsWith(c.name))?.id ?? "usdc" })]);
+    }
     if (!o) return void (await later("No order has this payment"));
     if (e.type === "succeeded") await gotPaid(q, o, e);
     else if (e.type === "failed") await gotFailed(q, o, e.reason);
+    else if (e.type === "seen" || e.type === "short") await gotSome(q, o, e.type, e.got);
+    else if (e.type === "noted") { /* nothing has moved yet */ }
     else {
       if (!isPaid(o.status)) return void (await later("Waiting for the payment itself"));
       if (e.type === "refunded") await gotRefund(q, o, e.amount > 0 && e.amount < o.amount ? e.amount : o.amount);
@@ -213,13 +246,17 @@ async function gotRefund(q: Q, o: Row, amount: number = o.amount) {
 /** Asks the payment company directly. Used when a webhook is late or never comes. */
 export async function settle(o: Row, giveUp = false) {
   if (o.status !== "pending") return;
+  // Someone may be typing the address into a wallet right now, so crypto gets an hour more than its amount holds.
+  const c = chainOf(o);
+  if (c?.until && c.until + 3_600_000 > Date.now()) giveUp = false;
   if (!o.provider_payment_id) { if (giveUp) await tx((q) => move(q, o.id, "expired")); return; }
   let s: PaymentStatus = await pay.getStatus(o.provider_payment_id);
-  if (s.state === "open" && giveUp) { await pay.cancel(o.provider_payment_id); s = await pay.getStatus(o.provider_payment_id); if (s.state !== "succeeded") return void (await tx((q) => move(q, o.id, "expired"))); }
+  if ((s.state === "open" || s.state === "short") && giveUp) { await pay.cancel(o.provider_payment_id); s = await pay.getStatus(o.provider_payment_id); if (s.state !== "succeeded") return void (await tx((q) => move(q, o.id, "expired"))); }
   await tx(async (q) => {
     const [now] = await q("select * from orders where id = $1 for update", [o.id]);
     if (now.provider_payment_id !== o.provider_payment_id) return;
     if (s.state === "succeeded") await gotPaid(q, now, s); else if (s.state === "failed") await gotFailed(q, now, s.reason);
+    else if (s.state === "processing" || s.state === "short") await gotSome(q, now, s.state === "short" ? "short" : "seen", s.got);
   });
   if (s.state === "succeeded") await serve();
 }
@@ -232,9 +269,9 @@ export async function find(publicId: string, token: string | null) {
   return o && same(hash(token), o.token_hash) ? o : null;
 }
 const asked = new Map<number, number>();
-/** While nothing has arrived, a waiting buyer makes us ask the payment company, at most every two seconds. */
+/** While nothing has arrived, a waiting buyer makes us ask the payment company, at most every two seconds. A network is slower, so fifteen. */
 export async function fresh(o: Row) {
-  if (o.status !== "pending" || Date.now() - new Date(o.tried_at).getTime() < 2500 || Date.now() - (asked.get(o.id) ?? 0) < 2000) return o;
+  if (o.status !== "pending" || Date.now() - new Date(o.tried_at).getTime() < 2500 || Date.now() - (asked.get(o.id) ?? 0) < (o.crypto ? 15_000 : 2000)) return o;
   asked.set(o.id, Date.now());
   if (asked.size > 5000) asked.clear();
   await settle(o).catch((e) => console.error("[settle]", plainly(e)));
@@ -245,6 +282,7 @@ const canFix = (o: Row) => isPaid(o.status) && !o.email_fixed && !o.delivered_at
 export async function view(o: Row) {
   const [d] = await q("select * from deliveries where order_id = $1", [o.id]), [r] = await q("select status, reason, amount from refunds where order_id = $1 order by id desc limit 1", [o.id]);
   return {
+    chain: o.status === "pending" ? held(chainOf(o)) : null, coin: chainOf(o)?.coin ?? null,
     id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, months: o.months as number,
     total: price(o.amount, o.currency), email: o.email as string, reason: o.fail_reason as string | null,
     paidAt: o.paid_at as Date | null, preparingAt: o.preparing_at as Date | null, deliveredAt: o.delivered_at as Date | null, promiseAt: o.promise_at as Date | null, endsAt: o.ends_at as Date | null,
@@ -269,8 +307,12 @@ export async function fixEmail(o: Row, email: string, proof: string): Promise<"o
   await tx(async (q) => { await q("update orders set email = $2, email_fixed = true, token_hash = $3 where id = $1", [o.id, email, hash(tokenOf({ ...o, email_fixed: true }))]); await enqueue(q, "receipt", o.id, {}, `receipt:${o.id}:fixed`); });
   return "ok";
 }
-export async function askRefund(o: Row, reason: string, note: string) {
+/** Crypto can only go back to an address the buyer gives us. Exchanges often send from one that isn't theirs. */
+export const needsAddress = (o: Row, to: string) => { const c = chainOf(o); return !!c && !coinOf(c.coin).address.test(to); };
+export async function askRefund(o: Row, reason: string, note: string, to = "") {
   if (!isPaid(o.status) || o.status === "refunded") return false;
+  const c = chainOf(o);
+  if (c) note = `Send ${coinOf(c.coin).name} on ${coinOf(c.coin).net} to ${to}${note ? `\n${note}` : ""}`;
   await tx(async (q) => {
     const made = await q("insert into refunds (order_id, amount, reason, note) values ($1,$2,$3,$4) on conflict do nothing returning id", [o.id, o.amount, reason, note || null]);
     if (made.length) await enqueue(q, "refund_asked", o.id, {}, `refund_asked:${made[0].id}`);
@@ -324,7 +366,7 @@ export const log = (q: Q, who: string, action: string, id: number | null) => q("
 export const deskLog = (who: string, action: string) => log(q, who, action, null);
 
 /** Orders a person has to do something about: not delivered yet, held, or with a refund request. A dispute is settled with the bank, so it isn't one of them. */
-export const WAITS = "(o.status in ('paid', 'preparing') or exists (select 1 from refunds r where r.order_id = o.id and r.status = 'requested'))";
+export const WAITS = "(o.status in ('paid', 'preparing') or exists (select 1 from refunds r where r.order_id = o.id and r.status = 'requested') or (o.hold_reason is not null and o.status in ('pending', 'failed', 'expired', 'delivered')))";
 export async function deskList(find: string) {
   const term = find.trim();
   return shown(term
@@ -339,7 +381,7 @@ export async function shown(rows: Row[]) {
   const logs = ids.length ? await q("select order_id, who, action, at from desk_log where order_id = any($1) order by id desc", [ids]) : [];
   return rows.map((o) => ({
     id: o.public_id as string, status: o.status as Status, plan: o.plan_id as PlanId, total: price(o.amount, o.currency), email: o.email as string, account: o.account_email as string | null, country: o.country as string | null,
-    paidAt: o.paid_at as Date | null, promiseAt: o.promise_at as Date | null, hold: o.hold_reason as string | null,
+    paidAt: o.paid_at as Date | null, promiseAt: o.promise_at as Date | null, hold: o.hold_reason as string | null, coin: o.crypto ? coinOf(chainOf(o)!.coin).name : null,
     part: ((n) => (n === null ? null : price(n, o.currency)))(unused(o)),
     refund: asks.find((a) => a.order_id === o.id) as { reason: string; note: string | null } | undefined,
     log: logs.filter((l) => l.order_id === o.id).slice(0, 6).map((l) => ({ who: l.who as string, action: l.action as string, at: l.at as Date })),
@@ -386,7 +428,7 @@ export async function deskAct(who: string, publicId: string, act: "deliver" | "r
     if (!kind) return "There is no email to send yet.";
     await tx(async (q) => { await enqueue(q, kind, o.id, {}); await log(q, who, `Sent the ${kind} email again`, o.id); });
   } else {
-    if (!o.hold_reason || o.status !== "paid") return "This order can't be released.";
+    if (!o.hold_reason || o.status === "disputed" || o.status === "refunded") return "This order can't be released.";
     await tx(async (q) => { const [n] = await q("update orders set hold_reason = null where id = $1 returning *", [o.id]); await prepare(q, n); await log(q, who, "Released from hold", o.id); });
     await serve();
   }

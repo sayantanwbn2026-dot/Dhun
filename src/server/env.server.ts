@@ -47,6 +47,11 @@ export function unseal(text: string) {
   return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8");
 }
 
+/** What a buyer can pay with here. A real way needs its keys, and a pretend one only works in a practice shop. */
+export const ways = () => ({
+  card: SHOP.provider === "live" ? LIVE_READY && !!env("PAYMENT_SECRET_KEY") && !!env("PAYMENT_WEBHOOK_SECRET") : TEST,
+  crypto: SHOP.crypto && (SHOP.cryptoProvider === "live" ? !!env("NOWPAYMENTS_API_KEY") && !!env("NOWPAYMENTS_IPN_SECRET") : TEST),
+});
 /** Everything that must be true before real money can move. Empty means open. */
 export function missing(): string[] {
   const out: string[] = [], need = (name: string, v: unknown) => { if (v === null || v === "" || v === false) out.push(name); };
@@ -57,9 +62,14 @@ export function missing(): string[] {
   for (const [k, v] of Object.entries(SHOP.support)) need(`support.${k}`, v);
   for (const [k, v] of Object.entries(SHOP.links)) need(`links.${k}`, v);
   for (const p of SHOP.plans) need(`plans.${p.id}.price.${SHOP.defaultCurrency}`, p.price[SHOP.defaultCurrency]);
-  if ((SHOP.provider as string) === "mock") out.push("provider (still the pretend one)");
-  need("LIVE_READY in src/server/pay/live.server.ts", LIVE_READY as boolean);
-  for (const name of ["APP_SECRET", "SITE_URL", "DATABASE_URL", "PAYMENT_SECRET_KEY", "PAYMENT_WEBHOOK_SECRET", "EMAIL_API_URL", "EMAIL_API_KEY", "EMAIL_FROM", "DESK_STAFF"]) need(name, env(name));
+  // One real way to pay is enough. The other stays hidden until it is ready too.
+  const { card, crypto } = ways();
+  if (!card && !crypto) {
+    if ((SHOP.provider as string) === "mock") out.push("provider (still the pretend one)");
+    need("LIVE_READY in src/server/pay/live.server.ts", LIVE_READY as boolean);
+    for (const name of ["PAYMENT_SECRET_KEY", "PAYMENT_WEBHOOK_SECRET"]) need(name, env(name));
+  }
+  for (const name of ["APP_SECRET", "SITE_URL", "DATABASE_URL", "EMAIL_API_URL", "EMAIL_API_KEY", "EMAIL_FROM", "DESK_STAFF"]) need(name, env(name));
   return out;
 }
 

@@ -2,7 +2,7 @@
  * THE SHOP'S STARTING VALUES
  *
  * The owner changes these at /admin, and what is saved there wins (src/content).
- * `mode` and `provider` are only here: whether money can move is never a setting
+ * `mode` and the two providers are only here: whether money can move is never a setting
  * on a screen.
  *
  * Prices are whole numbers in the smallest unit (cents), set by hand for each
@@ -20,6 +20,8 @@ export type Shop = {
   brand: string;
   legalName: string | null;
   provider: "mock" | "live";
+  cryptoProvider: "mock" | "live";
+  crypto: boolean;
   pricesConfirmed: boolean;
   defaultPlan: PlanId;
   defaultCurrency: CurrencyCode;
@@ -40,6 +42,8 @@ export const SHOP: Shop = {
   brand: "Dhun", // working name
   legalName: null, // the registered business, as it appears on bank statements
   provider: "mock", // "live" once a payment company has approved the business
+  cryptoProvider: "mock", // "live" once NOWPayments has approved the business and its keys are set
+  crypto: true, // the choice at checkout. The owner switches it at /admin
   pricesConfirmed: false, // the prices below are drafts. Set to true once they are yours
   defaultPlan: "yearly",
   defaultCurrency: "USD",
@@ -76,4 +80,4 @@ const read = () => ({
 /** What the pages read. All of it comes from SHOP, so a price exists once. */
 export const CONFIG = read();
 /** Takes in what the owner saved. Every part of the site reads these two objects when it draws. */
-export const setShop = (s: Omit<Shop, "mode" | "provider" | "accounts" | "renews" | "defaultCurrency">) => { Object.assign(SHOP, s); Object.assign(CONFIG, read()); };
+export const setShop = (s: Omit<Shop, "mode" | "provider" | "cryptoProvider" | "accounts" | "renews" | "defaultCurrency">) => { Object.assign(SHOP, s); Object.assign(CONFIG, read()); };

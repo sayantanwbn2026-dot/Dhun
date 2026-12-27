@@ -13,7 +13,7 @@ export type SiteDoc = {
   foot: { line: string; button: string; one: LinkRow[]; two: LinkRow[]; account: boolean; sounds: boolean; word: boolean; rise: boolean; legal: string };
   lost: { title: string; link: string };
 };
-export type ShopDoc = Omit<Shop, "mode" | "provider" | "accounts" | "renews" | "defaultCurrency">;
+export type ShopDoc = Omit<Shop, "mode" | "provider" | "cryptoProvider" | "accounts" | "renews" | "defaultCurrency">;
 export type CountriesDoc = typeof COUNTRY_START;
 export type DesignDoc = {
   colours: Record<"ink" | "ink2" | "paper" | "signal" | "yellow" | "amber" | "peach" | "orange" | "lilac" | "muted" | "track", string>;

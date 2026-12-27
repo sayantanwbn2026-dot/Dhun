@@ -197,3 +197,27 @@ html:has(.co-sheet[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .desk-more { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); } .desk-more .link { min-height: 44px; padding: 0; border: 0; background: none; } .desk-log { font-size: 0.875rem; color: var(--muted); }
 .desk-main { padding-top: var(--s6); } .desk-letter { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 44rem; } .desk-write { display: grid; gap: var(--s3); max-width: 44rem; } .desk-write .co-area { height: 8rem; } .desk-write .btn { min-height: 44px; padding: 0 var(--s6); }
 @media (max-width: 539px) { .desk-acts, .desk-top { grid-template-columns: minmax(0, 1fr); } .desk-do > .desk-acts { flex: 1 0 100%; } }
+
+/* ---------- paying with crypto ---------- */
+.co .co-ways { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 1rem; border-bottom: 1px solid var(--rule); }
+.co-ways label { position: relative; display: grid; place-items: center; height: 2.75rem; color: var(--muted); font-weight: 500; }
+.co-ways label::after { content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: transparent; }
+.co-ways label:hover, .co-ways label[data-on] { color: var(--paper); } .co-ways label[data-on]::after { background: var(--signal); }
+:is(.co-ways, .co-coins) input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } :is(.co-ways, .co-coins) label:has(:focus-visible) { outline: 2px solid var(--signal); outline-offset: 2px; z-index: 2; }
+.co-coins label { position: relative; display: grid; grid-template-columns: 1.5rem auto minmax(0, 1fr); align-items: center; gap: 0.75rem; height: clamp(2.875rem, 6svh, 3.375rem); margin-bottom: -1px; padding: 0 1rem 0 0.875rem; border: 1px solid var(--rule); }
+.co .co-coins { padding-bottom: 1px; } .co-coins label > :last-child { text-align: right; color: var(--muted); } .co-coins label:hover { background: var(--ink-2); }
+.co-coins label[data-on] { z-index: 1; border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); background: var(--ink-2); }
+.co-mark { width: 1.5rem; height: 1.5rem; }
+
+.co-chain { gap: 1.25rem; } .co-chain-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; } .co .title:focus { outline: 0; } :is(.co-chain, .co-wait) .title { scroll-margin-top: 4.75rem; }
+.co-chain-go { display: grid; } .co-chain-go > .co-go { margin-top: 0; } .co-chain-go > .btn { margin-top: 0.5rem; min-height: 3rem; } a.co-go { text-decoration: none; } .co-chain-go .co-or { height: auto; padding-top: 1.25rem; }
+.co-send { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); border: 1px solid var(--rule); } .co-send[data-touch] { grid-template-columns: minmax(0, 1fr); }
+.co-qr { display: block; width: 100%; height: 100%; min-height: 11.5rem; background: #fff; }
+.co-send dl { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; } .co-send dl > div { display: grid; align-content: center; gap: 0.125rem; position: relative; min-height: 3.875rem; padding: 0.5rem 5.5rem 0.5rem 1rem; } .co-send dl > div + div { border-top: 1px solid var(--rule-soft); }
+.co-send dt { font-size: 0.8125rem; line-height: 1.3; color: var(--muted); } .co-send dd { line-height: 1.35; overflow-wrap: anywhere; } .co-address b { font-weight: 600; color: var(--signal); }
+.co-copy { position: absolute; inset: 0 0 0 auto; width: 5.5rem; padding: 0 1rem 0 0; border: 0; background: none; color: var(--signal); font-size: 1rem; font-weight: 500; text-align: right; } .co-copy:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+.co-chain .co-note { padding: 0; color: var(--paper); text-wrap: pretty; }
+.co-status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; } .co-status .co-working { color: var(--signal); }
+.co-chain .co-other { justify-self: start; min-height: 2.75rem; margin-top: -0.75rem; } .co-quiet { color: var(--muted); } .co-wait .co-go { margin-top: 0.5rem; }
+.co-qr-more .co-qr { width: min(15rem, 100%); height: auto; aspect-ratio: 1; margin: 0 auto 1.25rem; }
+@media (max-width: 599px) { .co-send { grid-template-columns: minmax(0, 1fr); }  }

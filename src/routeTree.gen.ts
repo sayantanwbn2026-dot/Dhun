@@ -64,6 +64,7 @@ import { Route as ApiMeIndexRouteImport } from './routes/api/me/index'
 import { Route as ApiMeDeleteRouteImport } from './routes/api/me/delete'
 import { Route as ApiMeSafetyRouteImport } from './routes/api/me/safety'
 import { Route as ApiOrderIdRouteImport } from './routes/api/order/$id'
+import { Route as ApiWebhooksCryptoRouteImport } from './routes/api/webhooks/crypto'
 import { Route as ApiWebhooksPaymentRouteImport } from './routes/api/webhooks/payment'
 import { Route as ApiOrderIdActRouteImport } from './routes/api/order/$id_.$act'
 
@@ -342,6 +343,11 @@ const ApiOrderIdRoute = ApiOrderIdRouteImport.update({
   path: '/api/order/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebhooksCryptoRoute = ApiWebhooksCryptoRouteImport.update({
+  id: '/api/webhooks/crypto',
+  path: '/api/webhooks/crypto',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebhooksPaymentRoute = ApiWebhooksPaymentRouteImport.update({
   id: '/api/webhooks/payment',
   path: '/api/webhooks/payment',
@@ -406,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
+  '/api/webhooks/crypto': typeof ApiWebhooksCryptoRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
   '/api/admin/': typeof ApiAdminIndexRoute
   '/api/desk/': typeof ApiDeskIndexRoute
@@ -465,6 +472,7 @@ export interface FileRoutesByTo {
   '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
+  '/api/webhooks/crypto': typeof ApiWebhooksCryptoRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
   '/api/admin': typeof ApiAdminIndexRoute
   '/api/desk': typeof ApiDeskIndexRoute
@@ -525,6 +533,7 @@ export interface FileRoutesById {
   '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
+  '/api/webhooks/crypto': typeof ApiWebhooksCryptoRoute
   '/api/webhooks/payment': typeof ApiWebhooksPaymentRoute
   '/api/admin/': typeof ApiAdminIndexRoute
   '/api/desk/': typeof ApiDeskIndexRoute
@@ -586,6 +595,7 @@ export interface FileRouteTypes {
     | '/api/me/delete'
     | '/api/me/safety'
     | '/api/order/$id'
+    | '/api/webhooks/crypto'
     | '/api/webhooks/payment'
     | '/api/admin/'
     | '/api/desk/'
@@ -645,6 +655,7 @@ export interface FileRouteTypes {
     | '/api/me/delete'
     | '/api/me/safety'
     | '/api/order/$id'
+    | '/api/webhooks/crypto'
     | '/api/webhooks/payment'
     | '/api/admin'
     | '/api/desk'
@@ -704,6 +715,7 @@ export interface FileRouteTypes {
     | '/api/me/delete'
     | '/api/me/safety'
     | '/api/order/$id'
+    | '/api/webhooks/crypto'
     | '/api/webhooks/payment'
     | '/api/admin/'
     | '/api/desk/'
@@ -764,6 +776,7 @@ export interface RootRouteChildren {
   ApiMeDeleteRoute: typeof ApiMeDeleteRoute
   ApiMeSafetyRoute: typeof ApiMeSafetyRoute
   ApiOrderIdRoute: typeof ApiOrderIdRoute
+  ApiWebhooksCryptoRoute: typeof ApiWebhooksCryptoRoute
   ApiWebhooksPaymentRoute: typeof ApiWebhooksPaymentRoute
   ApiAdminIndexRoute: typeof ApiAdminIndexRoute
   ApiDeskIndexRoute: typeof ApiDeskIndexRoute
@@ -1158,6 +1171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOrderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/webhooks/crypto': {
+      id: '/api/webhooks/crypto'
+      path: '/api/webhooks/crypto'
+      fullPath: '/api/webhooks/crypto'
+      preLoaderRoute: typeof ApiWebhooksCryptoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhooks/payment': {
       id: '/api/webhooks/payment'
       path: '/api/webhooks/payment'
@@ -1228,6 +1248,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMeDeleteRoute: ApiMeDeleteRoute,
   ApiMeSafetyRoute: ApiMeSafetyRoute,
   ApiOrderIdRoute: ApiOrderIdRoute,
+  ApiWebhooksCryptoRoute: ApiWebhooksCryptoRoute,
   ApiWebhooksPaymentRoute: ApiWebhooksPaymentRoute,
   ApiAdminIndexRoute: ApiAdminIndexRoute,
   ApiDeskIndexRoute: ApiDeskIndexRoute,

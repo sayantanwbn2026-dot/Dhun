@@ -44,7 +44,7 @@ export function Checkout() {
                 { key: "b", name: "Pressed Pay", n: d.pressed, text: d.pressed.toLocaleString("en"), more: share(d.pressed, d.opened) },
                 { key: "c", name: "Paid", n: d.paid, text: d.paid.toLocaleString("en"), more: share(d.paid, d.opened) }]} />
               {tip && <p className="ad-note da-note">{tip}</p>}
-              {d.paid > 0 && <p className="ad-tip">{d.seconds !== null && `Half of the buyers paid within ${d.seconds < 120 ? count(d.seconds, "second") : count(Math.round(d.seconds / 60), "minute")}. `}{share(d.wallet, d.paid)} used Apple Pay or Google Pay.</p>}
+              {d.paid > 0 && <p className="ad-tip">{d.seconds !== null && `Half of the buyers paid within ${d.seconds < 120 ? count(d.seconds, "second") : count(Math.round(d.seconds / 60), "minute")}. `}{share(d.wallet, d.paid)} used Apple Pay or Google Pay{d.crypto > 0 && `, ${share(d.crypto, d.paid)} crypto`}.</p>}
             </section>
             <div className="da-two">
               <section className="ad-group"><h2>Why payments failed</h2><Bars none="No payment was declined." rows={d.declines.map((r) => ({ key: r.reason, name: DECLINED[r.reason] ?? plainly(r.reason), n: r.n, text: String(r.n) }))} /></section>

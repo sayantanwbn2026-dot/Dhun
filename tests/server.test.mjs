@@ -76,6 +76,37 @@ test("money", opts, async (t) => {
       assert.equal((await confirm(o)).body.status, "bank");
       assert.equal((await confirm(o, "success", { bank: "ok" })).body.status, "succeeded");
     }),
+    t.test("crypto: seen, then paid, and the same address for every press", async () => {
+      const same = { key: key(), email: someone(), coin: "usdc" }, all = await Promise.all(Array.from({ length: 3 }, () => buy(same))), one = all.find((r) => r.body.ok).body;
+      assert.equal(one.chain.amount, "24.99"); assert.equal(one.chain.address, "", "a practice shop has no address to send to"); assert.ok(one.chain.left > 1_000_000);
+      for (const r of all) if (r.body.ok) assert.equal(r.body.chain.sample, one.chain.sample);
+      const net = (step, chain = one.chain) => post("/api/mock", { token: chain.sample, step, coin: "usdc" });
+      assert.equal((await net("seen")).status, 200); await until(async () => (await order(one)).chain?.state === "seen");
+      assert.equal((await buy(same)).body.error, undefined, "asking again shows the same payment"); assert.equal((await buy({ ...same, coin: undefined })).body.error, "checking", "money on its way can't be paid twice by card");
+      await net("done"); const o = await until(async () => { const o = await order(one); return o.paidAt && o; });
+      assert.equal(o.coin, "usdc"); assert.equal(o.chain, null); assert.equal((await net("done")).status, 409); assert.equal((await buy({ ...same, email: someone() })).body.error, "paid");
+      await until(() => mails(same.email).length); assert.ok(!mails(same.email)[0].includes("bank"));
+      const back = (to) => post(`/api/order/${one.id}/refund`, { token: one.token, reason: "I changed my mind", note: "hi", to });
+      assert.equal((await back("")).body.error, "address"); assert.equal((await back("TXYZ")).status, 400); assert.equal((await back("0x1111111111111111111111111111111111111111")).status, 200);
+    }),
+    t.test("crypto: too little waits for a person, and the rest still completes it", async () => {
+      const { body } = await buy({ coin: "btc" }), net = (step) => post("/api/mock", { token: body.chain.sample, step, coin: "btc" });
+      await net("short"); const o = await until(async () => { const o = await order(body); return o.chain?.state === "short" && o; });
+      assert.equal(o.status, "pending"); assert.equal(o.held, true); assert.ok(Number(o.chain.got) > 0 && Number(o.chain.got) < Number(o.chain.amount));
+      await net("done"); const done = await until(async () => { const o = await order(body); return o.paidAt && o; }); assert.equal(done.held, false);
+    }),
+    t.test("crypto: another coin, a card instead, and money sent to the first address", async () => {
+      const same = { key: key(), email: someone() }, one = (await buy({ ...same, coin: "usdc" })).body, two = (await buy({ ...same, coin: "eth" })).body;
+      assert.equal(two.id, one.id); assert.notEqual(two.chain.sample, one.chain.sample); assert.equal(two.chain.coin, "eth");
+      const card = (await buy(same)).body; assert.equal(card.id, one.id); assert.equal(card.chain, undefined);
+      // The company reports the first payment, long after the buyer moved on. The order's own number finds it.
+      await post("/api/webhooks/crypto", { id: "x", type: "succeeded" }).then((r) => assert.equal(r.status, 400, "unsigned"));
+      await webhook({ id: `evt_${key()}`, type: "succeeded", paymentId: one.chain.sample.split(".")[0], ref: one.id, amount: 2499, currency: "USD", label: "crypto, USDC" });
+      const o = await until(async () => { const o = await order(one); return o.paidAt && o; }); assert.equal(o.coin, "usdc"); assert.equal(o.held, false);
+      await webhook({ id: `evt_${key()}`, type: "succeeded", paymentId: two.chain.sample.split(".")[0], ref: one.id, amount: 2499, currency: "USD", label: "crypto, Ethereum" });
+      await until(async () => (await order(one)).held);
+      assert.equal((await buy({ coin: "doge" })).status, 400); assert.equal((await post("/api/mock", { token: "cx_a.b", step: "done", coin: "usdc" })).status, 400);
+    }),
     t.test("limits, origins, shapes and tokens", async () => {
       const me = ip(), to = someone();
       const byMail = []; for (let i = 0; i < 6; i++) byMail.push((await buy({ email: to })).status);

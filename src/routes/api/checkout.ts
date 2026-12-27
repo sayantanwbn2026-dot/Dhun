@@ -5,10 +5,11 @@ import { TEST, env } from "@/server/env.server";
 import { countryOf, email, ipOf, json, read, safely, z } from "@/server/http.server";
 import { checkout } from "@/server/orders.server";
 import { give, take } from "@/server/practice.server";
+import { COIN_IDS } from "@/shop/pay/coins";
 
 // A price is not part of this. If one is sent it is dropped without being read.
-const Shape = z.object({ plan: z.enum(PLAN_IDS), currency: z.enum(["USD", "EUR", "GBP"]), email, key: z.string().regex(/^[\w-]{20,64}$/) });
-const CODE = { closed: 503, down: 503, busy: 429, restart: 409, price: 400, paid: 409, checking: 409 };
+const Shape = z.object({ plan: z.enum(PLAN_IDS), currency: z.enum(["USD", "EUR", "GBP"]), email, coin: z.enum(COIN_IDS).optional(), key: z.string().regex(/^[\w-]{20,64}$/) });
+const CODE = { closed: 503, down: 503, busy: 429, restart: 409, price: 400, coin: 409, paid: 409, checking: 409 };
 
 export const Route = createFileRoute("/api/checkout")({
   server: { handlers: { POST: ({ request }) => safely("checkout", async () => {

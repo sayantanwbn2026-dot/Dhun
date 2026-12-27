@@ -34,7 +34,7 @@ export const mock: PaymentBrowser = {
     o.onWalletReady(name);
 
     const send = async (token: string, label: string, bank?: string) => {
-      const r = await ask("/api/mock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, how: script.how === "nowallet" ? "success" : script.how, label, bank }) });
+      const r = await ask("/api/mock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, how: script.how === "nowallet" || script.how === "short" ? "success" : script.how, label, bank }) });
       if (!r.ok) throw new Error(String(r.status));
       return (await r.json()) as { status: "succeeded" | "failed" | "bank"; reason?: string };
     };

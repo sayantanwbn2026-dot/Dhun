@@ -10,7 +10,7 @@ import type { Block, CountriesDoc, DesignDoc, Look, PageDoc, ShopDoc, SiteDoc, V
 export const LOOK: Look = { back: "none", picture: "", above: "own", below: "own", lines: "own", dots: "own", show: "all", anchor: "" };
 const block = (id: string, type: string, v: Values, look: Partial<Look> = {}): Block => ({ id, type, on: true, look: { ...LOOK, ...look }, v });
 
-const { mode: _m, provider: _p, accounts: _a, renews: _r, defaultCurrency: _c, ...shop } = SHOP;
+const { mode: _m, provider: _p, cryptoProvider: _x, accounts: _a, renews: _r, defaultCurrency: _c, ...shop } = SHOP;
 export const SHOP_START: ShopDoc = structuredClone(shop);
 export const COUNTRIES_START: CountriesDoc = structuredClone(COUNTRY_START);
 
@@ -156,7 +156,7 @@ const privacy = page({
   blocks: [block("clauses", "clauses", {
     title: "What we keep and why",
     parts: [
-      { title: "When you buy", text: "Your email address, the plan, the price and the country your connection comes from. We need these to deliver the plan, answer you and send money back.\n\nIf your plan is switched on by hand, the email of your Spotify account. We never ask for your Spotify password.\n\nYour card number goes straight to the payment company. It never reaches us." },
+      { title: "When you buy", text: "Your email address, the plan, the price and the country your connection comes from. We need these to deliver the plan, answer you and send money back.\n\nIf your plan is switched on by hand, the email of your Spotify account. We never ask for your Spotify password.\n\nYour card number goes straight to the payment company. It never reaches us. If you pay with crypto, we keep the coin, the amount and the address you paid to, and never ask for your wallet's secret words." },
       { title: "When you make an account", text: "With Google: your name and email address. We don't get your Google password, contacts or files.\n\nWith an email address: that address and a password. The password is stored scrambled, so nobody here can read it.\n\nYour country, city and phone number, which you type yourself. We use the phone number only when something about an order needs a call or a message.\n\nShort notes we make about your orders, so we can help you faster.\n\nPieces you choose to save on Side B. Songs you open there, and anything you record there, stay on your device and are never sent to us." },
       { title: "When you write to us", text: "What you write in the chat, the page you wrote from, and your email address if you give it. We use them to answer you.\n\nA chat is deleted a year after its last message, or with your account if you delete that sooner. A guest's chat that never got an answer goes after 90 days." },
       { title: "Who can see it", text: "You, and the person who runs this shop. Someone who helps with orders sees the order and its email addresses, never your phone number or your chat.\n\nAccounts and chats are stored with Supabase, in Mumbai, India. The website runs on Vercel. Google handles signing in if you choose it. A payment company handles paying, and an email company sends our emails.\n\nWe don't sell your details or show adverts." },
@@ -244,7 +244,7 @@ const refundsPage = page({
         { title: "It doesn't work", text: "Tell us first. If we can't fix it, we refund the time you couldn't use." },
         { title: "You changed your mind", text: "Before your plan is switched on, you get everything back. After that, ask, and a person will answer you.\n\nYou may have more rights where you live. Nothing here takes them away." },
         { title: "How to ask", text: "1. Open your order page from the link in your receipt. [Lost the link?](/orders)\n2. Press Request a refund and say what went wrong.\n3. A person reads it and answers by email." },
-        { title: "How it comes back", text: "To the card or wallet you paid with. Your bank decides how quickly it shows." },
+        { title: "How it comes back", text: "To the card or wallet you paid with. Your bank decides how quickly it shows.\n\nIf you paid with crypto, we send back the same value in US dollars, in the same coin, to an address you give us." },
       ],
     }),
     block("ask", "action", { title: "Want your money back?", text: "Open your order and ask from there.", buttons: [{ label: "Find your order", to: "/orders", style: "solid" }], align: "left" }),
@@ -353,7 +353,7 @@ const terms = page({
       { title: "Who you buy from", text: "{legal} runs {brand}. We're an independent reseller. We aren't Spotify, and Spotify doesn't endorse us." },
       { title: "What you buy", text: "Spotify's one-person plan from India for 1, 3 or 12 months, on one account. [What's in it](/premium)" },
       { title: "What Spotify says", text: "Spotify's terms say a plan is for the country you live in, and that plans can't be resold. It can end a plan bought this way. If that happens, we refund the time you didn't get." },
-      { title: "Paying", text: "The price on screen when you pay is the whole price, in US dollars. You pay once. Nothing renews.\n\nThe payment company handles your card. We never see the number." },
+      { title: "Paying", text: "The price on screen when you pay is the whole price, in US dollars. You pay once. Nothing renews.\n\nThe payment company handles your card. We never see the number.\n\nIf you pay with crypto, send the exact coin on the network shown at checkout. A crypto payment can't be undone once it is sent." },
       { title: "Delivery", text: "We send your plan by email. You can follow it on your order page. Check that your email address is right, because that's where it goes." },
       { title: "Refunds", text: "They're explained on the [refunds page](/refunds), which is part of these terms." },
       { title: "Your side", text: "Use the plan on one account. Don't sell it on. Don't pay with a card that isn't yours." },

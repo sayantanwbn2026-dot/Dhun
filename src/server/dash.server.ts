@@ -94,7 +94,7 @@ const SAME = "(n.user_id = o.user_id or lower(n.email) = lower(o.email))";
 const AGAIN = `exists (select 1 from orders n where n.id > o.id and n.paid_at is not null and n.status <> 'refunded' and ${SAME})`;
 async function todo(who: string, unread: number): Promise<Todo> {
   const [r] = await q(`select count(*) filter (where ${WAITS})::int as waiting, count(*) filter (where o.status = 'preparing' and o.hold_reason is null)::int as deliver, count(*) filter (where o.status in ('paid', 'preparing') and o.hold_reason is null and o.promise_at < now())::int as late,
-      count(*) filter (where o.status = 'paid' and o.hold_reason is null)::int as account, count(*) filter (where o.hold_reason is not null and o.status in ('paid', 'preparing'))::int as held,
+      count(*) filter (where o.status = 'paid' and o.hold_reason is null)::int as account, count(*) filter (where o.hold_reason is not null and o.status not in ('disputed', 'refunded'))::int as held,
       count(*) filter (where o.status = 'disputed' and exists (select 1 from events e where e.order_id = o.id and e.type = 'disputed' and e.received_at > now() - interval '90 days'))::int as disputes from orders o where o.status in ('paid', 'preparing', 'disputed') or ${WAITS}`);
   const [f] = await q("select count(*)::int as n from refunds where status = 'requested'"), [u] = await q("select count(*)::int as n from outbox where sent_at is null and next_try_at is null");
   const [e] = await q(`select count(*)::int as n from orders o where o.status = 'delivered' and o.ends_at > now() and o.ends_at < now() + interval '7 days' and not ${AGAIN}`);
@@ -162,19 +162,19 @@ async function remind(who: string, id: string): Promise<string | null> {
 }
 
 /* ---------- where buyers stop ---------- */
-export type Flow = { opened: number; pressed: number; paid: number; seconds: number | null; wallet: number; declines: { reason: string; n: number }[]; left: { field: string; n: number }[]; parts: Record<"plan" | "device" | "country", { key: string; opened: number; paid: number }[]> };
+export type Flow = { opened: number; pressed: number; paid: number; seconds: number | null; wallet: number; crypto: number; declines: { reason: string; n: number }[]; left: { field: string; n: number }[]; parts: Record<"plan" | "device" | "country", { key: string; opened: number; paid: number }[]> };
 async function flow(days: number, plan: PlanId | null): Promise<Flow> {
   await flush();
   const inside = "at > now() - $1 * interval '1 day' and ($2::text is null or plan = $2)", v = [days, plan];
   const part = async (what: string) => (await q(`select coalesce(${what}, '') as key, count(*) filter (where name = 'plan_opened')::int as opened, count(*) filter (where name = 'paid')::int as paid from measures where ${inside} group by 1 having count(*) filter (where name = 'plan_opened') > 0 order by 2 desc, 1 limit 12`, v)) as { key: string; opened: number; paid: number }[];
   const [[r], declines, left, byPlan, device, country] = await Promise.all([
-    q(`select count(*) filter (where name = 'plan_opened')::int as opened, count(*) filter (where name = 'pay_pressed')::int as pressed, count(*) filter (where name = 'paid')::int as paid, count(*) filter (where name = 'paid' and method = 'wallet')::int as wallet,
+    q(`select count(*) filter (where name = 'plan_opened')::int as opened, count(*) filter (where name = 'pay_pressed')::int as pressed, count(*) filter (where name = 'paid')::int as paid, count(*) filter (where name = 'paid' and method = 'wallet')::int as wallet, count(*) filter (where name = 'paid' and method = 'crypto')::int as crypto,
         (percentile_cont(0.5) within group (order by seconds) filter (where name = 'paid'))::int as seconds from measures where ${inside}`, v),
     q(`select coalesce(reason, 'other') as reason, count(*)::int as n from measures where name = 'declined' and ${inside} group by 1 order by 2 desc, 1 limit 8`, v),
     q(`select coalesce(reason, 'nothing') as field, count(*)::int as n from measures where name = 'closed' and ${inside} group by 1 order by 2 desc, 1 limit 8`, v),
     part("plan"), part("device"), part("country"),
   ]);
-  return { ...(r as Pick<Flow, "opened" | "pressed" | "paid" | "wallet" | "seconds">), declines: declines as Flow["declines"], left: left as Flow["left"], parts: { plan: byPlan, device, country } };
+  return { ...(r as Pick<Flow, "opened" | "pressed" | "paid" | "wallet" | "crypto" | "seconds">), declines: declines as Flow["declines"], left: left as Flow["left"], parts: { plan: byPlan, device, country } };
 }
 
 /* ---------- what is left over ---------- */
@@ -272,7 +272,7 @@ async function practice(a: Ask, who: string, unread: number): Promise<object | n
     case "orders": return { ...nothing, waiting: [], orders: [], total: 0 };
     case "buyers": return { ...nothing, buyers: [] };
     case "renewals": return { ...nothing, ended: 0, again: 0, list: [] };
-    case "flow": return { ...nothing, opened: 0, pressed: 0, paid: 0, seconds: null, wallet: 0, declines: [], left: [], parts: { plan: [], device: [], country: [] } } satisfies Flow & { practice: boolean };
+    case "flow": return { ...nothing, opened: 0, pressed: 0, paid: 0, seconds: null, wallet: 0, crypto: 0, declines: [], left: [], parts: { plan: [], device: [], country: [] } } satisfies Flow & { practice: boolean };
     case "sold": return { ...nothing, currency: null, currencies: [], sold: [] };
     case "shelves": return { ...nothing, method: shelf(), plans: [] };
     case "team": return { ...nothing, team: named().map((e): Helper => ({ email: e, fixed: true, last: null, done: 0 })) };

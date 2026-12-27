@@ -12,7 +12,7 @@ export const shopUi = {
 let opened = 0;
 export const startClock = () => { opened = performance.now(); };
 /** No cookies, no identifiers. */
-export function measure(name: string, extra: { plan?: PlanId; method?: "card" | "wallet"; reason?: string } = {}) {
+export function measure(name: string, extra: { plan?: PlanId; method?: "card" | "wallet" | "crypto"; reason?: string } = {}) {
   const device = matchMedia("(max-width: 1099px)").matches ? "phone" : "desktop";
   void fetch("/api/measure", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ name, device, seconds: Math.round((performance.now() - opened) / 1000), ...extra }) }).catch(() => {});
 }

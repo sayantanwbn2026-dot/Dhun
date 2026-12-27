@@ -68,10 +68,11 @@ export function Order({ o, method, done, go, alone }: { o: DeskOrder; method: st
         </form>
       )}
       <div className="desk-more">
-        {o.hold && o.status === "paid" && <button className="link" onClick={() => void act("release")}>Release from hold</button>}
+        {o.coin && sure && sure !== "no" && <p>Send it from your own crypto account first. Then press yes, and the buyer gets an email.</p>}
+        {o.hold && o.status !== "disputed" && <button className="link" onClick={() => void act("release")}>{["paid", "preparing"].includes(o.status) ? "Release from hold" : "Done, take it off the list"}</button>}
         {paid && <button className="link" onClick={() => void act("resend")}>Resend email</button>}
-        {paid && o.status !== "refunded" && o.part && (sure === "part" ? <button className="link desk-late" disabled={busy} onClick={() => void act("part")}>Yes, send {o.part} back</button> : <button className="link" onClick={() => setSure("part")}>Refund unused time, {o.part}</button>)}
-        {paid && o.status !== "refunded" && (sure === "refund" ? <button className="link desk-late" disabled={busy} onClick={() => void act("refund")}>Yes, send {o.total} back</button> : <button className="link" onClick={() => setSure("refund")}>{o.part ? "Refund everything" : "Refund"}</button>)}
+        {paid && o.status !== "refunded" && o.part && (sure === "part" ? <button className="link desk-late" disabled={busy} onClick={() => void act("part")}>{o.coin ? `Yes, I sent ${o.part} in ${o.coin}` : `Yes, send ${o.part} back`}</button> : <button className="link" onClick={() => setSure("part")}>Refund unused time, {o.part}</button>)}
+        {paid && o.status !== "refunded" && (sure === "refund" ? <button className="link desk-late" disabled={busy} onClick={() => void act("refund")}>{o.coin ? `Yes, I sent ${o.total} in ${o.coin}` : `Yes, send ${o.total} back`}</button> : <button className="link" onClick={() => setSure("refund")}>{o.part ? "Refund everything" : "Refund"}</button>)}
         {o.refund && sure !== "no" && <button className="link" onClick={() => setSure("no")}>Say no</button>}
       </div>
       </div>

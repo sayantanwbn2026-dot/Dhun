@@ -1,3 +1,4 @@
+import { coinOf } from "./pay/coins";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { SHOP } from "@/config";
 import { getOrder, orderHref, send, type OrderView, type Ref } from "./api";
@@ -40,7 +41,7 @@ export function OrderStatus({ order: given, fresh = false, page = false, onChang
     try {
       const r = await send(`/api/order/${order.id}/${act}`, { token: order.token, ...body });
       if (r.status === 200) { const { token, ...v } = r.body; if (token) { setNewer(token); if (!fresh) history.replaceState(history.state, "", orderHref({ id: given.id, token })); } take(v); return true; }
-      setSaid({ proof: w("That doesn't match how this order was paid."), busy: w("That was a lot of tries. Wait an hour."), used: w("This can't be changed any more.") }[r.body.error as string] ?? w("Check the address and try again."));
+      setSaid({ proof: w("That doesn't match how this order was paid."), busy: w("That was a lot of tries. Wait an hour."), used: w("This can't be changed any more."), address: w("That doesn't look like an address on this network. Copy it from your wallet.") }[r.body.error as string] ?? w("Check the address and try again."));
     } catch { setSaid(w("We couldn't reach the shop. Try again.")); }
     return false;
   }
@@ -59,7 +60,7 @@ export function OrderStatus({ order: given, fresh = false, page = false, onChang
       <H className="title" ref={head} tabIndex={-1}>{title}</H>
       <p className="os-id">{w("Order")} <b>{order.id}</b>{o && <>, {planOf(o.plan).label}, {o.total}</>}</p>
       {st !== "failed" && st !== "expired" && st !== "disputed" && !back && <ol className="os-steps">{rows.map(([name, is, at], i) => <li key={name} data-is={is}><i aria-hidden="true" /><span>{name}<span className="sr-only">{told[is]}</span></span><span>{is === "done" ? time(at ?? null) : is === "now" ? w("Now") : i === 2 && SHOP.delivery.promise}</span></li>)}</ol>}
-      {back && o?.back && <p className="os-say">{w("We sent {total} back to the card or wallet you paid with. Your bank decides how quickly it shows.", { total: o.back })}</p>}
+      {back && o?.back && <p className="os-say">{o.coin ? w("We sent {total} back in crypto, to the address you gave us.", { total: o.back }) : w("We sent {total} back to the card or wallet you paid with. Your bank decides how quickly it shows.", { total: o.back })}</p>}
       {o?.held && <p className="os-say">{w("A person is looking at this order. We'll email you.")}</p>}
 
       {o?.needsAccount && (
@@ -81,7 +82,7 @@ export function OrderStatus({ order: given, fresh = false, page = false, onChang
       {o?.endsAt && !back && <p className="os-say">{w("Your plan ends on {date}.", { date: day(o.endsAt) })} {!SHOP.renews && w("It won't renew by itself.")}</p>}
 
       {o?.paidAt && !out && !back && st !== "disputed" && !o.needsAccount && !o.held && <p className="os-say os-rest">{w("You have nothing left to do. We'll email you when it's ready.")}</p>}
-      {o?.paidAt && <p className="os-say">{TEST ? parts(w("This was a preview. Nothing was charged, and no email was sent to {email}."), { email: <b>{o.email}</b> }) : parts(w("Receipt sent to {email}. Your bank statement will say {name}."), { email: <b>{o.email}</b>, name: o.statement })} {o.canFixEmail && !back && <button type="button" className="link" aria-expanded={open === "email"} onClick={() => { setSaid(""); setOpen(open === "email" ? null : "email"); }}>{w("Wrong address?")}</button>}{o.wrongEmail && !back && <Ask about={w("My email on order {id} is wrong. It should be: ", { id: order.id })}>{w("Wrong address? Tell us")}</Ask>}</p>}
+      {o?.paidAt && <p className="os-say">{TEST ? parts(w("This was a preview. Nothing was charged, and no email was sent to {email}."), { email: <b>{o.email}</b> }) : o.coin ? parts(w("Receipt sent to {email}."), { email: <b>{o.email}</b> }) : parts(w("Receipt sent to {email}. Your bank statement will say {name}."), { email: <b>{o.email}</b>, name: o.statement })} {o.canFixEmail && !back && <button type="button" className="link" aria-expanded={open === "email"} onClick={() => { setSaid(""); setOpen(open === "email" ? null : "email"); }}>{w("Wrong address?")}</button>}{o.wrongEmail && !back && <Ask about={w("My email on order {id} is wrong. It should be: ", { id: order.id })}>{w("Wrong address? Tell us")}</Ask>}</p>}
       {open === "email" && o?.canFixEmail && (
         <form className="os-form" onSubmit={form(async (f) => { const v = asEmail(f); if (v && (await post("email", { email: v, proof: String(f.get("proof") ?? "") }))) setOpen(null); })} noValidate>
           <div className="co-field"><label htmlFor="os-email">{w("Right email address")}</label><input id="os-email" name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="off" spellCheck={false} /></div>
@@ -101,8 +102,9 @@ export function OrderStatus({ order: given, fresh = false, page = false, onChang
       {o?.refund === "requested" && <p className="os-say">{w(SHOP.support.replyTime ? "We have your refund request. A person will reply {time}." : "We have your refund request. A person will reply.", { time: SHOP.support.replyTime ?? "" })}</p>}
       {o?.refund === "declined" && !open && <p className="os-say">{w("We answered your refund request by email.")}</p>}
       {open === "refund" && o?.paidAt && (!o.refund || o.refund === "declined") && !back && (
-        <form className="os-form" onSubmit={form(async (f) => { if (await post("refund", { reason: f.get("reason"), note: String(f.get("note") ?? "") })) setOpen(null); })}>
+        <form className="os-form" onSubmit={form(async (f) => { if (await post("refund", { reason: f.get("reason"), note: String(f.get("note") ?? ""), to: String(f.get("to") ?? "").trim() })) setOpen(null); })}>
           <fieldset className="os-pick"><legend>{w("What went wrong?")}</legend>{REASONS.map((r, i) => <label key={r}><input type="radio" name="reason" value={r} defaultChecked={!i} />{w(r)}</label>)}</fieldset>
+          {o.coin && <><div className="co-field"><label htmlFor="os-to">{w("Your {coin} address on {network}", { coin: coinOf(o.coin).name, network: coinOf(o.coin).net })}</label><input id="os-to" name="to" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={120} required /></div><p>{w("From your own wallet. The address an exchange paid from may not be yours.")}</p></>}
           <div className="co-field co-area"><label htmlFor="os-note">{w("Anything we should know")}</label><textarea id="os-note" name="note" rows={3} maxLength={1000} /></div>
           <button className="btn">{w("Ask for a refund")}</button>
         </form>
