@@ -11,17 +11,15 @@ export const SplitArt = ({ className = "sp-art" }: { className?: string }) => (
     {HUES.map((c, i) => { const y = 14 + i * 28; return <g key={c} style={{ "--i": i } as CSSProperties}><path className="sp-art-way" d={`M176 84C230 84 220 ${y} 268 ${y}`} stroke={c} /><path d={wave(i + 1, 282, 474, y, 10)} stroke={c} /></g>; })}
   </svg>
 );
-/** Four pedals on one cable. */
-export const PedalArt = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 480 168" aria-hidden="true">
-    <path d="M0 112C24 112 18 84 40 84M136 84h24M256 84h24M376 84h24M440 84c22 0 16 28 40 28" stroke="#fcfcfc" />
-    {[[40, "#fca272", 3], [160, "#f2fb56", 3], [280, "#9b7bff", 2], [400, "#f79b34", 1]].map(([x, c, n], k) => { const X = +x, W = k === 3 ? 40 : 96, m = +n; return <g key={k}><rect x={X} y="14" width={W} height="140" fill={String(c)} stroke="none" />{Array.from({ length: m }, (_, i) => { const cx = X + (W / m) * (i + 0.5), a = (-120 + ((k * 67 + i * 95) % 240)) * (Math.PI / 180); return <g key={i}><circle cx={cx} cy="46" r="11" fill="#0d0d0f" stroke="none" /><path d={`M${cx} 46L${(cx + Math.sin(a) * 9).toFixed(1)} ${(46 - Math.cos(a) * 9).toFixed(1)}`} stroke="#fcfcfc" /></g>; })}<circle cx={X + W / 2} cy="122" r="12" fill="#0d0d0f" stroke="none" /></g>; })}
-  </svg>
-);
-/** The needle just before it reaches the middle. */
-export const TuneArt = ({ className }: { className?: string }) => (
-  <svg className={className} viewBox="0 0 480 168" aria-hidden="true">
-    {Array.from({ length: 25 }, (_, i) => { const x = 12 + i * 19, mid = i === 12, big = i % 6 === 0; return <path key={i} d={`M${x} 154V${mid ? 14 : big ? 78 : 108}`} stroke={mid ? "#fcfcfc" : big ? "#8a8a92" : "#4a4a50"} strokeWidth={mid ? 5 : 3} />; })}
-    <path d="M207 154V14" stroke="#f2fb56" strokeWidth="9" />
-  </svg>
-);
+
+/* The start page's four drawings: one line weight, one size, and yellow only on the part that matters. */
+const Line = ({ d, lit }: { d: string; lit: string }) => <svg className="sb-art" viewBox="0 0 96 64" aria-hidden="true"><path d={d} /><path d={lit} data-lit="" /></svg>;
+/** Clips on three tracks. */
+const StudioLine = <Line d="M2 24.5h40v15H2zM50 24.5h44v15H50zM26 45.5h52v15H26z" lit="M2 3.5h60v15H2z" />;
+/** A pedal on its cable. */
+const GuitarLine = <Line d="M28.5 4.5h39v55h-39zM2 32h26.5M67.5 32H94M42 44a6 6 0 1 0 12 0a6 6 0 1 0 -12 0" lit="M40 12v10M48 12v10M56 12v10" />;
+/** One wave becomes three. */
+const SplitterLine = <Line d="M3 26v12M9 18v28M15 8v48M21 20v24M27 27v10M36 32h10M46 32C54 32 52 54 60 54M46 32h14M66 28v8M72 25v14M78 29v6M84 24v16M90 29v6M66 51v6M72 47v14M78 50v8M84 52v4M90 49v10" lit="M46 32C54 32 52 10 60 10M66 7v6M72 3v14M78 6v8M84 4v12M90 8v4" />;
+/** The needle in the middle. */
+const TunerLine = <Line d="M4 36v24M15 46v14M26 46v14M37 46v14M59 46v14M70 46v14M81 46v14M92 36v24" lit="M48 4v56" />;
+export const LINES = { studio: StudioLine, guitar: GuitarLine, splitter: SplitterLine, tuner: TunerLine };
