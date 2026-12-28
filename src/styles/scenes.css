@@ -34,7 +34,7 @@
   --hue: color-mix(in oklab, var(--signal) clamp(0%, calc(var(--fall) * 280% - 180%), 100%), var(--day));
   position: absolute; inset: auto 0 0; height: calc(var(--level) + var(--ground));
 }
-.drop-box { position: absolute; inset: 0 0 var(--ground); overflow: clip; border-top: 1px solid var(--lilac); background: radial-gradient(circle, rgb(185 180 204 / 0.4) 1px, transparent 1.4px) 0 0 / 12px 12px; }
+.drop-box { position: absolute; inset: 0 0 var(--ground); overflow: clip; border-top: 1px solid var(--lilac); background: radial-gradient(circle, rgb(185 180 204 / 0.15) 1px, transparent 1.4px) 0 0 / 12px 12px; }
 .drop-box i { position: absolute; inset: 0; background: var(--hue); transform: translateY(var(--y)); will-change: transform; }
 .drop .drop-was { position: absolute; right: var(--margin); bottom: 100%; margin: 0; padding-bottom: var(--s2); color: var(--lilac); font-size: var(--t-data); opacity: calc(2 * var(--fall) - 0.6); }
 /* The figures stand on the edge; the tail of the dollar sign goes into the block. */
