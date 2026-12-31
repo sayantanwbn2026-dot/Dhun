@@ -12,5 +12,6 @@
 @import "./blocks.css";
 @import "./scenes.css";
 @import "./chat.css";
+@import "./essentials.css";
 /* Last, so it can adjust anything above without fighting for specificity. */
 @import "./responsive.css";

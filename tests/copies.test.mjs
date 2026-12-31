@@ -52,6 +52,12 @@ test("a practice shop in two copies", { skip: built ? false : "run npm run build
     assert.equal((await me.buy(B, mine)).body.error, "paid", "a paid order is never paid twice");
   });
 
+  await t.test("a gift made on one opens on the other, in the same tab", async () => {
+    const me = tab(), { body: o } = await me.buy(A); await me.pay(A, o); const r = await me.go(B, `/api/order/${o.id}/gift`, { token: o.token, to: "Mira", from: "", note: "Hello" }); assert.equal(r.status, 200);
+    const see = (port, who = me) => who.go(port, `/api/gift/${o.id}`, undefined, who.bag, { "x-order-key": r.body.gift.key }); for (const at of [A, B]) assert.equal((await see(at)).body.note, "Hello");
+    assert.equal((await tab().go(A, `/api/gift/${o.id}`, undefined, undefined, { "x-order-key": o.token })).status, 404); assert.equal((await me.see(A, o)).body.canReview, false); assert.deepEqual((await me.go(A, "/api/reviews")).body, { practice: true, n: 0, average: 0, list: [] });
+  });
+
   await t.test("a new address and a refund request travel too", async () => {
     const me = tab(), { body: o } = await me.buy(A), to = someone(); await me.pay(A, o);
     const fixed = await me.go(B, `/api/order/${o.id}/email`, { token: o.token, email: to, proof: "4242" }); assert.equal(fixed.status, 200);

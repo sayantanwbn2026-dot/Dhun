@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { Notice } from "@/components/ui/Notice";
 import { MotionConfig } from "framer-motion";
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
 import { createIsomorphicFn } from "@tanstack/react-start";
@@ -52,7 +53,7 @@ function Site() {
   const { design } = useContent();
   // An emailed link that Supabase sends to the front page instead still ends up where it is understood.
   useEffect(() => { if (location.pathname === "/" && /[#&](refresh_token|error_code)=/.test(location.hash)) location.replace(`/sign-in${location.hash}`); }, []);
-  return <MotionConfig reducedMotion={design.motion ? "user" : "always"}><Outlet /><BarAgain /><ChatHost /><CheckoutHost /></MotionConfig>;
+  return <MotionConfig reducedMotion={design.motion ? "user" : "always"}><Notice /><Outlet /><BarAgain /><ChatHost /><CheckoutHost /></MotionConfig>;
 }
 function Lost() {
   const { site } = useContent(), say = useSay();

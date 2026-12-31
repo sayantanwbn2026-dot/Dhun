@@ -92,6 +92,28 @@ test("desk", { skip: STAFF ? false : "Set DESK_STAFF for the server and for this
       const p = await paid(); for (let i = 0; i < 5; i++) await post(`/api/order/${p.id}/email`, { token: p.token, email: to, proof: `000${i}` });
       assert.equal((await post(`/api/order/${p.id}/email`, { token: p.token, email: to, proof: "4242" })).body.error, "busy", "five guesses a day");
     }),
+    t.test("a review: only from a buyer whose plan arrived, one each, and it can be changed or removed", async () => {
+      const o = await paid(), say = (r, token = o.token) => post(`/api/order/${o.id}/review`, { token, stars: 4, text: "", name: "", ...r }), all = async () => (await fetch(`${BASE}/api/reviews?${key()}`)).json(), text = `Came the same day ${key().replace(/[^a-z]/g, "")}`;
+      assert.equal((await order(o)).canReview, false); assert.equal((await say({ text })).status, 409, "nothing has arrived yet");
+      assert.equal((await act(o.id, "deliver", `${CODE}-R`)).status, 200); assert.equal((await order(o)).canReview, true);
+      assert.equal((await say({ text }, "wrong")).status, 404); for (const stars of [0, 6, 4.5, "5"]) assert.equal((await say({ stars })).status, 400);
+      for (const bad of ["Call +44 7700 900123", "me@example.com", "see https://x.example", "go to cheap-plans.shop", `my code was ${CODE}-R`, "SPT-99XK-22"]) assert.equal((await say({ text: bad })).body.error, "private", bad);
+      const r = await say({ stars: 2, text: `  ${text}\n\n<b>x</b> `, name: " Ana " }); assert.equal(r.status, 200); assert.deepEqual(r.body.review, { stars: 2, text: `${text} <b>x</b>`, name: "Ana", hidden: null });
+      const seen = (await all()).list.find((x) => x.text.startsWith(text)); assert.deepEqual([seen.stars, seen.name, seen.plan], [2, "Ana", "yearly"], "a bad one shows like any other"); assert.deepEqual(Object.keys(seen).sort(), ["at", "name", "plan", "stars", "text"], "nothing that points to the order");
+      await say({ stars: 5, text }); assert.equal((await all()).list.filter((x) => x.text.startsWith(text)).length, 1, "one for each order");
+      assert.equal((await post(`/api/order/${o.id}/unreview`, { token: o.token })).body.review, null); assert.ok(!(await all()).list.some((x) => x.text.startsWith(text)));
+    }),
+    t.test("a gift link shows the note and the code, and nothing about the buyer", async () => {
+      const o = await paid(), gift = (g, token = o.token) => post(`/api/order/${o.id}/gift`, { token, to: "Mira", from: "Leo", note: "Happy birthday", ...g }), open = (k, id = o.id) => fetch(`${BASE}/api/gift/${id}`, { headers: { "x-order-key": k } });
+      assert.equal((await gift({}, "wrong")).status, 404); assert.equal((await gift({ note: "read https://x.example" })).body.error, "private"); const one = (await gift()).body.gift; assert.equal(one.to, "Mira");
+      let g = await (await open(one.key)).json(); assert.deepEqual([g.is, g.secret, g.note], ["soon", null, "Happy birthday"]);
+      await act(o.id, "deliver", `${CODE}-G`); const text = await (await open(one.key)).text(); g = JSON.parse(text); assert.deepEqual([g.is, g.secret, g.by], ["ready", `${CODE}-G`, "code"]);
+      for (const no of [o.to, "24.99", "2499", "4242", o.token]) assert.ok(!text.includes(no), no);
+      assert.equal((await open(o.token)).status, 404, "the buyer's key isn't the gift's"); assert.equal((await look({ id: o.id, token: one.key })).status, 404, "and the gift's key opens no order"); assert.equal((await post(`/api/order/${o.id}/refund`, { token: one.key, reason: "It hasn't arrived", note: "" })).status, 404);
+      assert.equal((await gift({ note: "New words" })).body.gift.key, one.key, "changing the note keeps the link");
+      assert.equal((await post(`/api/order/${o.id}/ungift`, { token: o.token })).body.gift, null); assert.equal((await open(one.key)).status, 404); const two = (await gift()).body.gift; assert.notEqual(two.key, one.key); assert.equal((await open(one.key)).status, 404, "a stopped link stays stopped");
+      await act(o.id, "refund"); g = await until(async () => { const v = await (await open(two.key)).json(); return v.is === "off" && v; }); assert.equal(g.secret, null);
+    }),
     t.test("strangers can't act", async () => {
       const o = await paid();
       assert.equal((await post("/api/desk", { id: o.id, act: "refund" })).status, 401);

@@ -16,6 +16,7 @@ export const COUNTRIES_START: CountriesDoc = structuredClone(COUNTRY_START);
 
 export const SITE_START: SiteDoc = {
   logo: "", icon: "", share: "",
+  notice: { on: false, text: "", to: "" },
   links: [
     { label: "Plans and pricing", to: "/plans", where: "all" },
     { label: "How it works", to: "/how-it-works", where: "all" },
@@ -34,7 +35,7 @@ export const SITE_START: SiteDoc = {
       { label: "Refunds", to: "/refunds" }, { label: "Questions", to: "/questions" }, { label: "Side B", to: "/side-b" },
     ],
     two: [
-      { label: "Find your order", to: "/orders" }, { label: "Help", to: "/help" }, { label: "About", to: "/about" },
+      { label: "Find your order", to: "/orders" }, { label: "Help", to: "/help" }, { label: "Guides", to: "/guides" }, { label: "About", to: "/about" },
       { label: "Terms", to: "/terms" }, { label: "Privacy", to: "/privacy" },
     ],
     account: true, sounds: true, word: true, rise: true,
@@ -57,7 +58,7 @@ const PLANS: Values = {
     title: "Pick how long", pick: "Compare with Spotify in", compare: true,
     listTitle: "In every plan", list: ["Premium Standard for one account", "No ads, and downloads for offline", "One payment. It doesn't renew", "A refund for the rest if it stops early"].map((text) => ({ text })),
     link: "See everything in it", to: "/premium", best: "yearly",
-    month: "Each month", home: "Spotify at home", save: "You save", button: "Get {plan}",
+    near: "about {here}", month: "Each month", home: "Spotify at home", save: "You save", button: "Get {plan}",
     note: "We're not Spotify, and Spotify can end plans used outside their country. Home prices are Spotify's one-person plan in {the_country}, from its own website on {checked}, times the number of months. You're charged in US dollars.",
 };
 
@@ -70,6 +71,15 @@ const home = page({
       thin: "less", word: "Pricey", spoken: "Less pricey Spotify Premium, from India",
       line: "Spotify Premium at India's price, wherever you live.", small: "Independent reseller. Not affiliated with Spotify.",
       art: "record", picture: "", alt: "", glow: true, prices: true, button: "Get {plan}",
+    }),
+    block("promises", "promises", {
+      title: "What we promise",
+      items: [
+        { title: "Pay once", text: "By {ways}. It never renews." },
+        { title: "Unused time comes back", text: "If it stops early, we refund the rest." },
+        { title: "Your password stays yours", text: "We never ask for it." },
+        { title: "A person answers", text: "Write to us in the chat." },
+      ],
     }),
     block("drop", "drop", {
       title: "Wait for the drop.", text: "One month of Spotify Premium, at home and here.", pick: "Spotify at home in",
@@ -92,9 +102,13 @@ const home = page({
         { title: "Unused time comes back", text: "If it stops early, we refund the months you didn't get.", colour: "orange", art: "back" },
       ],
     }),
+    block("reviews", "reviews", {
+      title: "What buyers say", text: "Only people who bought here can write one. We show the bad ones too.", more: "Show more",
+    }, { anchor: "reviews" }),
     block("more", "cards", {
       title: "Before you buy", text: "", columns: 3, ratio: "own", lined: true,
       items: [
+        { title: "Will it work for you?", text: "Three questions, and you know.", to: "/premium#fit" },
         { title: "How it works", text: "Four steps from here to your headphones.", to: "/how-it-works" },
         { title: "Refunds", text: "If it stops early, the rest of your money comes back.", to: "/refunds" },
         { title: "Questions", text: "What Spotify allows, what you get, and why it costs less.", to: "/questions" },
@@ -123,6 +137,15 @@ const premium = page({
       title: "Cut the ads.", text: "On free Spotify, ads play between songs. With Premium, the music doesn't stop.",
       song: "La la la\nla la la\nla la la", ad: "Ad",
     }),
+    block("free", "compare", {
+      title: "Free or Premium?", text: "The same songs and the same playlists. This is what changes.", them: "Spotify Free", us: "Premium",
+      rows: [
+        { q: "Ads", them: "Between songs.", us: "None in music." },
+        { q: "Picking a song", them: "Limited on a phone.", us: "Any song, in any order." },
+        { q: "No signal", them: "Nothing to play.", us: "Your downloads play on." },
+        { q: "Sound", them: "Up to about 160 kbps.", us: "Up to about 320 kbps." },
+      ],
+    }),
     block("inside", "insert", {
       inTitle: "What you get",
       inside: [
@@ -139,6 +162,26 @@ const premium = page({
       ],
       end: "If Spotify ends it early, we refund the time you didn't get.", link: "See how much", to: "/refunds",
     }),
+    block("fit", "fit", {
+      title: "Will it work for you?", text: "Three questions, and you know.",
+      items: [
+        { q: "What do you have now?", options: [
+          { label: "Spotify Free", is: "yes", text: "Good. Your playlists and likes stay where they are." },
+          { label: "Premium I pay for", is: "first", text: "Cancel it first. It keeps playing until the day you've paid for, so buy close to that day." },
+          { label: "Family, Duo, Student", is: "first", text: "Leave that plan first. This one is for a single account." },
+        ] },
+        { q: "Who is it for?", options: [
+          { label: "Me", is: "yes", text: "One account is what you get." },
+          { label: "Someone else", is: "yes", text: "Pay with your own email. Your order page makes a gift link to send them." },
+          { label: "Several people", is: "first", text: "Each plan is for one account, so make one order for each person." },
+        ] },
+        { q: "Spotify can end plans used outside their country. Is that all right?", options: [
+          { label: "Yes, if I get the rest back", is: "yes", text: "You do. We refund the time you didn't get." },
+          { label: "No", is: "no", text: "Then buy from Spotify itself. That is the safe way, and we'd rather say so now." },
+        ] },
+      ],
+      yes: "Yes, this fits you.", first: "Yes, after one thing.", no: "This one isn't for you.", button: "Get {plan}",
+    }, { anchor: "fit" }),
   ],
 });
 
@@ -158,6 +201,7 @@ const privacy = page({
     parts: [
       { title: "When you buy", text: "Your email address, the plan, the price and the country your connection comes from. We need these to deliver the plan, answer you and send money back.\n\nIf your plan is switched on by hand, the email of your Spotify account. We never ask for your Spotify password.\n\nYour card number goes straight to the payment company. It never reaches us. If you pay with crypto, we keep the coin, the amount and the address you paid to, and never ask for your wallet's secret words." },
       { title: "When you make an account", text: "With Google: your name and email address. We don't get your Google password, contacts or files.\n\nWith an email address: that address and a password. The password is stored scrambled, so nobody here can read it.\n\nYour country, city and phone number, which you type yourself. We use the phone number only when something about an order needs a call or a message.\n\nShort notes we make about your orders, so we can help you faster.\n\nPieces you choose to save on Side B. Songs you open there, and anything you record there, stay on your device and are never sent to us." },
+      { title: "When you leave a review or send a gift", text: "A review is public: your stars, your words, the plan, the month, and a name if you add one. Change or remove it on your order page.\n\nFor a gift we keep the two names and the note you write, until 30 days after the plan ends. Whoever has the gift link sees them and how to switch the plan on, never your email or what you paid." },
       { title: "When you write to us", text: "What you write in the chat, the page you wrote from, and your email address if you give it. We use them to answer you.\n\nA chat is deleted a year after its last message, or with your account if you delete that sooner. A guest's chat that never got an answer goes after 90 days." },
       { title: "Who can see it", text: "You, and the person who runs this shop. Someone who helps with orders sees the order and its email addresses, never your phone number or your chat.\n\nAccounts and chats are stored with Supabase, in Mumbai, India. The website runs on Vercel. Google handles signing in if you choose it. A payment company handles paying, and an email company sends our emails.\n\nWe don't sell your details or show adverts." },
       { title: "Cookies", text: "One kind keeps you signed in. The other keeps your chat yours, so only this browser can open it. There are no advertising or tracking cookies.\n\nWe count visits to checkout without anything that points to you. To stop abuse, we also count tries per connection for up to a day." },
@@ -192,6 +236,7 @@ const plansPage = page({
         { label: "Delivery", text: "By email, to the address you give at checkout." },
         { label: "If it stops early", text: "We refund the time you didn't get. [See how much](/refunds)" },
         { label: "What's in the plan", text: "The one-person plan from India. [See what you get](/premium)" },
+        { label: "As a gift", text: "Your order page makes a gift link with your note on it. [How to send one](/guides#gift)" },
       ],
     }),
   ],
@@ -256,6 +301,9 @@ const questions = page({
   title: "Questions and straight answers | {brand}",
   text: "What Spotify allows, what you're buying, why it costs less, and what happens if something goes wrong.",
   blocks: [
+    block("find", "answers", {
+      title: "What do you want to know?", label: "Search the answers", tries: ["refund", "cancel", "gift", "offline"].map((text) => ({ text })), none: "Nothing about that yet.",
+    }),
     block("questions", "questions", {
       title: "Straight answers", first: true,
       items: [
@@ -271,7 +319,7 @@ const questions = page({
       items: [
         { q: "Do I need an account here?", a: "No. An email address is enough. With an [account](/sign-in) you see all your orders in one place and can save what you make on Side B." },
         { q: "Do you need my Spotify password?", a: "No, never. If someone asks for it in our name, it isn't us." },
-        { q: "Can I buy it for someone else?", a: "Yes. Pay with your own email address, then pass on the steps we send you. The plan works on one account." },
+        { q: "Can I buy it for someone else?", a: "Yes. Pay with your own email address, then press Make it a gift on your order page. You get a link with your note on it to send them. The plan works on one account. [How it works](/guides#gift)" },
         { q: "Can I buy more than one?", a: "Yes, one order at a time. Each is for one account." },
       ],
     }),
@@ -310,10 +358,72 @@ const help = page({
       items: [
         { title: "Find your order", text: "We'll send the link to your order page again.", to: "/orders" },
         { title: "Get your money back", text: "When we refund, how much, and how to ask.", to: "/refunds" },
-        { title: "Read the answers", text: "The things people ask most.", to: "/questions" },
+        { title: "Read the answers", text: "Search them all, or read what people ask most.", to: "/questions" },
+        { title: "Follow a guide", text: "Switching over, downloads, better sound and gifts.", to: "/guides" },
       ].map((c) => ({ picture: "", alt: "", label: "", ...c })),
     }),
     block("write", "contact", { title: "Write to us", text: "This chat goes straight to the person who runs the shop. The answer comes back here." }, { anchor: "write" }),
+  ],
+});
+
+/* What Spotify itself says about each of these is on support.spotify.com. */
+const guides = page({
+  name: "Guides", buy: false,
+  title: "Guides | {brand}",
+  text: "How to switch over from the plan you have, download music, get better sound and send Premium as a gift.",
+  blocks: [
+    block("list", "cards", {
+      title: "Guides", text: "Short ones. Each takes a minute.", columns: 3, ratio: "own", lined: true,
+      items: [
+        { title: "Switch over from the plan you have", text: "Without paying twice.", to: "/guides#switch" },
+        { title: "Play without a signal", text: "Download your music to your phone.", to: "/guides#offline" },
+        { title: "Get the best sound", text: "One setting, three taps.", to: "/guides#sound" },
+        { title: "Send it as a gift", text: "A link with your note on it.", to: "/guides#gift" },
+        { title: "If Premium stops", text: "What to check, and how to get your money back.", to: "/guides#stopped" },
+      ].map((c) => ({ picture: "", alt: "", label: "", ...c })),
+    }),
+    block("switch", "numbered", {
+      title: "Switch over from the plan you have", numbers: true,
+      items: [
+        { title: "See when it's paid until", text: "Sign in at [spotify.com/account](https://www.spotify.com/account) and look at your plan." },
+        { title: "Cancel it there", text: "Premium keeps playing until that day. If you pay through a phone company, cancel with them." },
+        { title: "On Family or Duo? Leave it", text: "Leaving takes only you off it. If you're the one who pays, cancelling ends it for everyone on it." },
+        { title: "Buy close to that day", text: "Then you don't pay twice. Your playlists and likes stay, because it's the same account." },
+      ],
+    }, { anchor: "switch" }),
+    block("offline", "numbered", {
+      title: "Play without a signal", numbers: true,
+      items: [
+        { title: "Open a playlist or album", text: "On your phone, while you're on Wi-Fi." },
+        { title: "Press the download arrow", text: "Songs that are ready get a small arrow next to them." },
+        { title: "Go online once every 30 days", text: "Spotify checks your plan then. If it can't, the downloads go away." },
+      ],
+    }, { anchor: "offline" }),
+    block("sound", "numbered", {
+      title: "Get the best sound", numbers: true,
+      items: [
+        { title: "Open the settings", text: "Press your picture, then Settings and privacy." },
+        { title: "Find the quality setting", text: "It's called Media quality or Audio quality, depending on your version." },
+        { title: "Pick Very high", text: "That's about 320 kbps. It uses more data, so you can set mobile data lower than Wi-Fi." },
+      ],
+    }, { anchor: "sound" }),
+    block("gift", "numbered", {
+      title: "Send it as a gift", numbers: true,
+      items: [
+        { title: "Buy it with your own email", text: "The receipt and any refund stay with you." },
+        { title: "Press Make it a gift", text: "It's on your order page. Add their name and a note." },
+        { title: "Send them the link", text: "They see your note and how to switch Premium on. They don't see your email or the price." },
+      ],
+    }, { anchor: "gift" }),
+    block("stopped", "numbered", {
+      title: "If Premium stops", numbers: true,
+      items: [
+        { title: "Check the account", text: "Make sure you're signed in to the one you switched it on with. Then close Spotify and open it again." },
+        { title: "Open your order", text: "It shows the day your plan ends. [Lost the link?](/orders)" },
+        { title: "Ask for the rest back", text: "Press Request a refund. If it stopped before that day, we [send back the time you didn't get](/refunds)." },
+      ],
+    }, { anchor: "stopped" }),
+    block("ask", "action", { title: "Still stuck?", text: "", buttons: [{ label: "Write to us", to: "/help", style: "solid" }], align: "left" }),
   ],
 });
 
@@ -357,6 +467,7 @@ const terms = page({
       { title: "Delivery", text: "We send your plan by email. You can follow it on your order page. Check that your email address is right, because that's where it goes." },
       { title: "Refunds", text: "They're explained on the [refunds page](/refunds), which is part of these terms." },
       { title: "Your side", text: "Use the plan on one account. Don't sell it on. Don't pay with a card that isn't yours." },
+      { title: "Reviews", text: "You can write one once your plan has arrived. We publish it as you wrote it, good or bad. We take one down only for abuse, for private details, or because it isn't about this shop, and its stars still count." },
       { title: "Side B", text: "What you make on Side B is yours. If you bring in a song, make sure you're allowed to use it. Songs and recordings stay on your device." },
       { title: "Your rights", text: "You may have rights as a buyer where you live. Nothing here takes them away." },
       { title: "Changes", text: "If these terms change, the ones shown when you paid still apply to that order." },
@@ -366,6 +477,6 @@ const terms = page({
 });
 
 export const PAGES_START: Record<string, PageDoc> = {
-  home, plans: plansPage, "how-it-works": how, premium, refunds: refundsPage, questions, "side-b": sideB, orders, help, about, terms, privacy,
+  home, plans: plansPage, "how-it-works": how, premium, refunds: refundsPage, questions, "side-b": sideB, orders, help, guides, about, terms, privacy,
 };
 export const FIXED = Object.keys(PAGES_START);

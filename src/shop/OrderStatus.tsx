@@ -6,6 +6,7 @@ import { emailProblem, tidy } from "./email";
 import { planOf } from "./money";
 import { Ask } from "@/chat/Ask";
 import { k, parts, w } from "@/content/say";
+import { GotIt, Keep, MakeGift, Review } from "./After";
 
 const TEST = SHOP.mode === "test";
 
@@ -17,7 +18,7 @@ const REASONS = [k("It hasn't arrived"), k("It doesn't work"), k("I changed my m
 export function OrderStatus({ order: given, fresh = false, page = false, onChange, start, asked }: { order: Ref; fresh?: boolean; page?: boolean; onChange?: (o: OrderView) => void; start?: OrderView; asked?: "refund" | "stop" }) {
   // Correcting the address changes the key.
   const [newer, setNewer] = useState<string | null>(null), order = { id: given.id, token: newer ?? given.token };
-  const [o, setO] = useState<OrderView | null>(start ?? null), [open, setOpen] = useState<"email" | "refund" | null>(null), [said, setSaid] = useState(""), [copied, setCopied] = useState(false);
+  const [o, setO] = useState<OrderView | null>(start ?? null), [open, setOpen] = useState<"email" | "refund" | "gift" | null>(null), [said, setSaid] = useState("");
   const head = useRef<HTMLHeadingElement>(null);
   const take = useCallback((v: OrderView) => { setO(v); onChange?.(v); }, [onChange]);
   useEffect(() => {
@@ -37,12 +38,14 @@ export function OrderStatus({ order: given, fresh = false, page = false, onChang
   useEffect(() => { if (fresh) head.current?.focus(); }, [fresh]);
   useEffect(() => { if (asked === "refund") setOpen("refund"); if (asked === "stop") void post("reminders", { on: false }).then((ok) => ok && setSaid(w("You won't get any more reminders about this order."))); }, []);
 
-  async function post(act: string, body: object) {
+  /** `tell`: where to say what went wrong, for a form further down the page. */
+  async function post(act: string, body: object, tell: (t: string) => void = setSaid) {
+    tell("");
     try {
       const r = await send(`/api/order/${order.id}/${act}`, { token: order.token, ...body });
       if (r.status === 200) { const { token, ...v } = r.body; if (token) { setNewer(token); if (!fresh) history.replaceState(history.state, "", orderHref({ id: given.id, token })); } take(v); return true; }
-      setSaid({ proof: w("That doesn't match how this order was paid."), busy: w("That was a lot of tries. Wait an hour."), used: w("This can't be changed any more."), address: w("That doesn't look like an address on this network. Copy it from your wallet.") }[r.body.error as string] ?? w("Check the address and try again."));
-    } catch { setSaid(w("We couldn't reach the shop. Try again.")); }
+      tell({ proof: w("That doesn't match how this order was paid."), busy: w("That was a lot of tries. Wait an hour."), used: w("This can't be changed any more."), address: w("That doesn't look like an address on this network. Copy it from your wallet."), private: w("Leave out links, email addresses, phone numbers and codes.") }[r.body.error as string] ?? w("Check the address and try again."));
+    } catch { tell(w("We couldn't reach the shop. Try again.")); }
     return false;
   }
   const form = (run: (f: FormData) => Promise<unknown>) => (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setSaid(""); void run(new FormData(e.currentTarget)); };
@@ -70,15 +73,7 @@ export function OrderStatus({ order: given, fresh = false, page = false, onChang
           <p>{w("We will never ask for your password. If someone does, it is not us.")}</p>
         </form>
       )}
-      {o?.secret && o.deliveredBy === "code" && (
-        <div className="os-got"><p className="os-code">{o.secret}</p>
-          <button type="button" className="btn" onClick={() => void navigator.clipboard.writeText(o.secret!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })}>{copied ? w("Copied") : w("Copy code")}</button>
-          <ol><li>{parts(w("Open {link}."), { link: <a className="link" href="https://www.spotify.com/redeem" target="_blank" rel="noreferrer">{w("spotify.com/redeem")}</a> })}</li><li>{w("Sign in to your own account.")}</li><li>{w("Paste the code and confirm.")}</li></ol></div>
-      )}
-      {o?.secret && o.deliveredBy === "link" && (
-        <div className="os-got"><a className="btn" href={o.secret} target="_blank" rel="noreferrer">{w("Open activation link")}</a><ol><li>{w("Open the link.")}</li><li>{w("Sign in to your own account.")}</li><li>{w("Follow the steps on the page.")}</li></ol></div>
-      )}
-      {st === "delivered" && o?.deliveredBy === "manual" && <p className="os-say">{w("Premium is on. Close Spotify and open it again to see it.")}</p>}
+      {st === "delivered" && <GotIt by={o!.deliveredBy} secret={o!.secret} />}
       {o?.endsAt && !back && <p className="os-say">{w("Your plan ends on {date}.", { date: day(o.endsAt) })} {!SHOP.renews && w("It won't renew by itself.")}</p>}
 
       {o?.paidAt && !out && !back && st !== "disputed" && !o.needsAccount && !o.held && <p className="os-say os-rest">{w("You have nothing left to do. We'll email you when it's ready.")}</p>}
@@ -98,7 +93,10 @@ export function OrderStatus({ order: given, fresh = false, page = false, onChang
         {!fresh && st === "delivered" && !SHOP.renews && <a className="btn btn-line" href={`/checkout?plan=${o!.plan}#renew=${order.id}.${order.token}`}>{w("Get {plan} more", { plan: planOf(o!.plan).label })}</a>}
         <Ask about={w("About order {id}: ", { id: order.id })}>{w("Get help")}</Ask>
         {!fresh && o?.paidAt && !back && (!o.refund || o.refund === "declined") && <button type="button" className="link" aria-expanded={open === "refund"} onClick={() => setOpen(open === "refund" ? null : "refund")}>{w("Request a refund")}</button>}
+        {!fresh && o?.paidAt && !back && st !== "disputed" && <button type="button" className="link" aria-expanded={open === "gift"} onClick={() => { setSaid(""); setOpen(open === "gift" ? null : "gift"); }}>{o.gift ? w("Your gift link") : w("Make it a gift")}</button>}
+        {!fresh && o?.paidAt && <Keep o={o} />}
       </div>
+      {open === "gift" && o?.paidAt && !back && <MakeGift o={o} post={post} />}
       {o?.refund === "requested" && <p className="os-say">{w(SHOP.support.replyTime ? "We have your refund request. A person will reply {time}." : "We have your refund request. A person will reply.", { time: SHOP.support.replyTime ?? "" })}</p>}
       {o?.refund === "declined" && !open && <p className="os-say">{w("We answered your refund request by email.")}</p>}
       {open === "refund" && o?.paidAt && (!o.refund || o.refund === "declined") && !back && (
@@ -109,6 +107,7 @@ export function OrderStatus({ order: given, fresh = false, page = false, onChang
           <button className="btn">{w("Ask for a refund")}</button>
         </form>
       )}
+      {!fresh && o?.canReview && <Review key={o.review ? "has" : "new"} o={o} post={post} />}
     </div>
   );
 }

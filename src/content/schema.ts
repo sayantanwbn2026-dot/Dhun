@@ -118,10 +118,34 @@ export const KINDS: Record<string, Kind> = {
       title, compare: { t: "switch", label: "Compare with the visitor's country" }, pick: { t: "line", label: "Words above the country list", when: ["compare", true] },
       best: { t: "pick", label: "Plan in yellow", of: [["monthly", "1 month"], ["quarterly", "3 months"], ["yearly", "12 months"], ["", "None"]] },
       listTitle: { t: "line", label: "List heading" }, list: rows("In every plan", "line", 10, { text: { t: "line", label: "Text" } }, "text"), link: { t: "line", label: "Link words" }, to: { t: "link", label: "Link opens" },
-      month: { t: "line", label: "Label: price a month" }, home: { t: "line", label: "Label: price at home", when: ["compare", true] }, save: { t: "line", label: "Label: saving", when: ["compare", true] }, button: { t: "line", label: "Button", max: 60 },
+      near: { t: "line", label: "Under the price", tip: "Hidden for people who pay in US dollars at home. Leave empty for none.", max: 40, fill: ["here"], when: ["compare", true] }, month: { t: "line", label: "Label: price a month" }, home: { t: "line", label: "Label: price at home", when: ["compare", true] }, save: { t: "line", label: "Label: saving", when: ["compare", true] }, button: { t: "line", label: "Button", max: 60 },
       note: { t: "area", label: "Note at the bottom", tip: "Says where the prices come from and what Spotify can do. Keep both true." },
     },
     make: shopStart("home", "plans"),
+  },
+  promises: {
+    name: "Promises in a row", tip: "Two to four short promises next to each other. Keep every one true.", group: "From the shop",
+    fields: { title: { t: "line", label: "Read aloud as", tip: "What the row is called for people who listen to the page." }, items: rows("Promises", "promise", 4, { title: { t: "line", label: "Promise", max: 40 }, text: { t: "area", label: "Small line", max: 120 } }) },
+    make: shopStart("home", "promises"),
+  },
+  reviews: {
+    name: "Reviews from buyers", tip: "Real ones only: buyers write them on their order page. The section stays hidden until there is one. You see them all in the dashboard.", group: "From the shop",
+    fields: { title, text: { ...intro, label: "Text under the heading", tip: "Says how reviews are handled. Keep it true." }, more: { t: "line", label: "Button for more", max: 40 } },
+    make: shopStart("home", "reviews"),
+  },
+  fit: {
+    name: "Will it work for you?", tip: "A few questions with buttons. Each answer says what to do, and together they say yes, almost or no.", group: "From the shop",
+    fields: {
+      title, text: { ...intro, label: "Text under the heading" },
+      items: rows("Questions", "question", 5, { q: { t: "line", label: "Question", max: 80 }, options: rows("Answers", "answer", 4, { label: { t: "line", label: "Answer", max: 40 }, is: { t: "pick", label: "Means", of: [["yes", "Fine"], ["first", "Something to do first"], ["no", "Not for them"]] }, text: { t: "area", label: "What it says then", max: 300 } }, "label") }, "q"),
+      yes: { t: "line", label: "When all is fine", max: 80 }, first: { t: "line", label: "When there is something to do first", max: 80 }, no: { t: "line", label: "When it isn't for them", max: 80 }, button: { t: "line", label: "Button", max: 60 },
+    },
+    make: shopStart("premium", "fit"),
+  },
+  answers: {
+    name: "Search the answers", tip: "Looks through the questions, rules and guides on all of the shop's own pages while people type.", group: "From the shop",
+    fields: { title, label: { t: "line", label: "In the search box", max: 40 }, tries: rows("Suggestions", "suggestion", 8, { text: { t: "line", label: "Word", max: 24 } }, "text"), none: { t: "line", label: "When nothing fits", max: 120, tip: "A link to write to you stands behind it." } },
+    make: shopStart("questions", "answers"),
   },
   steps: {
     name: "How it works", tip: "Steps that scroll past a picture made of dots.", group: "From the shop",
@@ -260,7 +284,7 @@ export const PAGE_FIELDS: Fields = {
 const PAGE_BLANK: PageCard = { name: "New page", kind: "page", title: "", text: "", image: "", find: true, card: { title: "", text: "", image: "", note: "" }, bar: true, end: true, buy: false };
 export const SLUG = /^[a-z0-9]([a-z0-9-]{0,58}[a-z0-9])?$/;
 /** Addresses the site already uses for something else. */
-export const TAKEN = [...FIXED, "account", "admin", "api", "assets", "checkout", "dashboard", "desk", "favicon", "guitar", "index", "media", "order", "preview", "sign-in", "welcome", "robots", "sitemap", "splitter", "studio", "tuner"];
+export const TAKEN = [...FIXED, "account", "admin", "api", "assets", "checkout", "dashboard", "desk", "favicon", "gift", "guitar", "index", "media", "order", "preview", "sign-in", "welcome", "robots", "sitemap", "splitter", "studio", "tuner"];
 export const MOST_BLOCKS = 60;
 
 function cleanBlock(v: unknown, seen: Set<string>, names: Set<string>, start?: Block): Block | null {
@@ -285,6 +309,7 @@ export const SITE_FIELDS: Fields = {
   logo: { t: "picture", label: "Logo", tip: "Shown instead of the name. A light logo on a clear background works best. Leave empty to show the name." },
   icon: { t: "picture", label: "Icon in browser tabs", tip: "A small square." },
   share: { t: "picture", label: "Picture when links are shared", tip: "Used by every page that has none of its own. 1200 by 630 fits everywhere." },
+  notice: { t: "group", label: "News line at the very top", of: { on: { t: "switch", label: "Show it", tip: "On every page people read. They can close it, and a new text shows again." }, text: { t: "line", label: "Words", max: 90, when: ["on", true] }, to: { t: "link", label: "Opens", when: ["on", true] } } },
   links: LINKS("Menu", true), signin: { t: "switch", label: "Show the sign in button" }, chat: { t: "switch", label: "Show the chat button", tip: "Bottom right on every shop page. What people write arrives under Chats." },
   player: { t: "switch", label: "The bar at the bottom plays the page", tip: "A thin line fills as people scroll down, and a small record turns." },
   foot: { t: "group", label: "Footer", of: { line: { t: "line", label: "Sentence" }, button: { t: "line", label: "Button", max: 60, tip: "Leave empty to hide it." }, one: LINKS("First list of links"), two: LINKS("Second list of links"), account: { t: "switch", label: "Link to the visitor's account" }, sounds: { t: "switch", label: "Switch for button sounds" }, word: { t: "switch", label: "The shop's name, very large" }, rise: { t: "switch", label: "The large name rises as the page ends", when: ["word", true] }, legal: { t: "area", label: "Legal line", tip: "Says you are independent of Spotify. Keep it." } } },

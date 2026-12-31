@@ -9,6 +9,7 @@ import { nudge } from "./jobs.server";
 import { flush } from "./measure.server";
 import { KEPT, WAITS, buyers, deskList, deskLog, log, print, serve, shelf, shown, type Status } from "./orders.server";
 import { enqueue } from "./outbox.server";
+import { REASONS, allReviews, hide } from "./reviews.server";
 import { named } from "./staff.server";
 import { supa } from "./supa.server";
 
@@ -257,6 +258,8 @@ export const DashAsk = z.discriminatedUnion("do", [
   z.object({ do: z.literal("join"), email }),
   z.object({ do: z.literal("part"), email: z.string().max(254) }),
   z.object({ do: z.literal("did"), before: z.number().int().min(0).default(0) }),
+  z.object({ do: z.literal("reviews") }),
+  z.object({ do: z.literal("review"), id: order, hide: z.enum(REASONS).nullable() }),
   z.object({ do: z.literal("kept") }),
   z.object({ do: z.literal("replies"), replies: Replies }),
   z.object({ do: z.literal("costs"), costs: Costs }),
@@ -277,6 +280,7 @@ async function practice(a: Ask, who: string, unread: number): Promise<object | n
     case "shelves": return { ...nothing, method: shelf(), plans: [] };
     case "team": return { ...nothing, team: named().map((e): Helper => ({ email: e, fixed: true, last: null, done: 0 })) };
     case "did": return { ...nothing, did: [] };
+    case "reviews": return { ...nothing, list: [], stars: [] };
     default: return null;
   }
 }
@@ -319,6 +323,8 @@ export async function dash(e: Editor, a: Ask): Promise<Response> {
       if (gone.length) await deskLog(who, `Took ${a.email.toLowerCase()} off the team`);
       return ok(gone.length ? null : "They aren't on the list.");
     }
+    case "reviews": return json({ practice: false, ...(await allReviews()) });
+    case "review": await hide(who, a.id, a.hide); return ok(null);
     case "did": return json({ practice: false, did: await did(a.before) });
   }
 }

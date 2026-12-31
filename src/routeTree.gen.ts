@@ -17,6 +17,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DeskRouteImport } from './routes/desk'
+import { Route as GuidesRouteImport } from './routes/guides'
 import { Route as GuitarRouteImport } from './routes/guitar'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
@@ -46,7 +47,9 @@ import { Route as ApiJobsRouteImport } from './routes/api/jobs'
 import { Route as ApiMeasureRouteImport } from './routes/api/measure'
 import { Route as ApiMockRouteImport } from './routes/api/mock'
 import { Route as ApiNotifyRouteImport } from './routes/api/notify'
+import { Route as ApiReviewsRouteImport } from './routes/api/reviews'
 import { Route as ApiShopRouteImport } from './routes/api/shop'
+import { Route as GiftIdRouteImport } from './routes/gift.$id'
 import { Route as MediaNameRouteImport } from './routes/media.$name'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
 import { Route as ApiAdminIndexRouteImport } from './routes/api/admin/index'
@@ -60,6 +63,7 @@ import { Route as ApiAuthGoogleRouteImport } from './routes/api/auth/google'
 import { Route as ApiAuthOutRouteImport } from './routes/api/auth/out'
 import { Route as ApiDeskIndexRouteImport } from './routes/api/desk/index'
 import { Route as ApiDeskLoginRouteImport } from './routes/api/desk/login'
+import { Route as ApiGiftIdRouteImport } from './routes/api/gift/$id'
 import { Route as ApiMeIndexRouteImport } from './routes/api/me/index'
 import { Route as ApiMeDeleteRouteImport } from './routes/api/me/delete'
 import { Route as ApiMeSafetyRouteImport } from './routes/api/me/safety'
@@ -106,6 +110,11 @@ const DashboardRoute = DashboardRouteImport.update({
 const DeskRoute = DeskRouteImport.update({
   id: '/desk',
   path: '/desk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidesRoute = GuidesRouteImport.update({
+  id: '/guides',
+  path: '/guides',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuitarRoute = GuitarRouteImport.update({
@@ -253,9 +262,19 @@ const ApiNotifyRoute = ApiNotifyRouteImport.update({
   path: '/api/notify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReviewsRoute = ApiReviewsRouteImport.update({
+  id: '/api/reviews',
+  path: '/api/reviews',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiShopRoute = ApiShopRouteImport.update({
   id: '/api/shop',
   path: '/api/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiftIdRoute = GiftIdRouteImport.update({
+  id: '/gift/$id',
+  path: '/gift/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MediaNameRoute = MediaNameRouteImport.update({
@@ -323,6 +342,11 @@ const ApiDeskLoginRoute = ApiDeskLoginRouteImport.update({
   path: '/api/desk/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGiftIdRoute = ApiGiftIdRouteImport.update({
+  id: '/api/gift/$id',
+  path: '/api/gift/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMeIndexRoute = ApiMeIndexRouteImport.update({
   id: '/api/me/',
   path: '/api/me/',
@@ -368,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRoute
   '/dashboard': typeof DashboardRoute
   '/desk': typeof DeskRoute
+  '/guides': typeof GuidesRoute
   '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -397,7 +422,9 @@ export interface FileRoutesByFullPath {
   '/api/measure': typeof ApiMeasureRoute
   '/api/mock': typeof ApiMockRoute
   '/api/notify': typeof ApiNotifyRoute
+  '/api/reviews': typeof ApiReviewsRoute
   '/api/shop': typeof ApiShopRoute
+  '/gift/$id': typeof GiftIdRoute
   '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
   '/api/admin/dash': typeof ApiAdminDashRoute
@@ -409,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
+  '/api/gift/$id': typeof ApiGiftIdRoute
   '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
@@ -428,6 +456,7 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRoute
   '/dashboard': typeof DashboardRoute
   '/desk': typeof DeskRoute
+  '/guides': typeof GuidesRoute
   '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -457,7 +486,9 @@ export interface FileRoutesByTo {
   '/api/measure': typeof ApiMeasureRoute
   '/api/mock': typeof ApiMockRoute
   '/api/notify': typeof ApiNotifyRoute
+  '/api/reviews': typeof ApiReviewsRoute
   '/api/shop': typeof ApiShopRoute
+  '/gift/$id': typeof GiftIdRoute
   '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
   '/api/admin/dash': typeof ApiAdminDashRoute
@@ -469,6 +500,7 @@ export interface FileRoutesByTo {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
+  '/api/gift/$id': typeof ApiGiftIdRoute
   '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
@@ -489,6 +521,7 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRoute
   '/dashboard': typeof DashboardRoute
   '/desk': typeof DeskRoute
+  '/guides': typeof GuidesRoute
   '/guitar': typeof GuitarRoute
   '/help': typeof HelpRoute
   '/how-it-works': typeof HowItWorksRoute
@@ -518,7 +551,9 @@ export interface FileRoutesById {
   '/api/measure': typeof ApiMeasureRoute
   '/api/mock': typeof ApiMockRoute
   '/api/notify': typeof ApiNotifyRoute
+  '/api/reviews': typeof ApiReviewsRoute
   '/api/shop': typeof ApiShopRoute
+  '/gift/$id': typeof GiftIdRoute
   '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
   '/api/admin/dash': typeof ApiAdminDashRoute
@@ -530,6 +565,7 @@ export interface FileRoutesById {
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/auth/out': typeof ApiAuthOutRoute
   '/api/desk/login': typeof ApiDeskLoginRoute
+  '/api/gift/$id': typeof ApiGiftIdRoute
   '/api/me/delete': typeof ApiMeDeleteRoute
   '/api/me/safety': typeof ApiMeSafetyRoute
   '/api/order/$id': typeof ApiOrderIdRoute
@@ -551,6 +587,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/dashboard'
     | '/desk'
+    | '/guides'
     | '/guitar'
     | '/help'
     | '/how-it-works'
@@ -580,7 +617,9 @@ export interface FileRouteTypes {
     | '/api/measure'
     | '/api/mock'
     | '/api/notify'
+    | '/api/reviews'
     | '/api/shop'
+    | '/gift/$id'
     | '/media/$name'
     | '/order/$id'
     | '/api/admin/dash'
@@ -592,6 +631,7 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/auth/out'
     | '/api/desk/login'
+    | '/api/gift/$id'
     | '/api/me/delete'
     | '/api/me/safety'
     | '/api/order/$id'
@@ -611,6 +651,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/dashboard'
     | '/desk'
+    | '/guides'
     | '/guitar'
     | '/help'
     | '/how-it-works'
@@ -640,7 +681,9 @@ export interface FileRouteTypes {
     | '/api/measure'
     | '/api/mock'
     | '/api/notify'
+    | '/api/reviews'
     | '/api/shop'
+    | '/gift/$id'
     | '/media/$name'
     | '/order/$id'
     | '/api/admin/dash'
@@ -652,6 +695,7 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/auth/out'
     | '/api/desk/login'
+    | '/api/gift/$id'
     | '/api/me/delete'
     | '/api/me/safety'
     | '/api/order/$id'
@@ -671,6 +715,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/dashboard'
     | '/desk'
+    | '/guides'
     | '/guitar'
     | '/help'
     | '/how-it-works'
@@ -700,7 +745,9 @@ export interface FileRouteTypes {
     | '/api/measure'
     | '/api/mock'
     | '/api/notify'
+    | '/api/reviews'
     | '/api/shop'
+    | '/gift/$id'
     | '/media/$name'
     | '/order/$id'
     | '/api/admin/dash'
@@ -712,6 +759,7 @@ export interface FileRouteTypes {
     | '/api/auth/google'
     | '/api/auth/out'
     | '/api/desk/login'
+    | '/api/gift/$id'
     | '/api/me/delete'
     | '/api/me/safety'
     | '/api/order/$id'
@@ -732,6 +780,7 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRoute
   DashboardRoute: typeof DashboardRoute
   DeskRoute: typeof DeskRoute
+  GuidesRoute: typeof GuidesRoute
   GuitarRoute: typeof GuitarRoute
   HelpRoute: typeof HelpRoute
   HowItWorksRoute: typeof HowItWorksRoute
@@ -761,7 +810,9 @@ export interface RootRouteChildren {
   ApiMeasureRoute: typeof ApiMeasureRoute
   ApiMockRoute: typeof ApiMockRoute
   ApiNotifyRoute: typeof ApiNotifyRoute
+  ApiReviewsRoute: typeof ApiReviewsRoute
   ApiShopRoute: typeof ApiShopRoute
+  GiftIdRoute: typeof GiftIdRoute
   MediaNameRoute: typeof MediaNameRoute
   OrderIdRoute: typeof OrderIdRoute
   ApiAdminDashRoute: typeof ApiAdminDashRoute
@@ -773,6 +824,7 @@ export interface RootRouteChildren {
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiAuthOutRoute: typeof ApiAuthOutRoute
   ApiDeskLoginRoute: typeof ApiDeskLoginRoute
+  ApiGiftIdRoute: typeof ApiGiftIdRoute
   ApiMeDeleteRoute: typeof ApiMeDeleteRoute
   ApiMeSafetyRoute: typeof ApiMeSafetyRoute
   ApiOrderIdRoute: typeof ApiOrderIdRoute
@@ -840,6 +892,13 @@ declare module '@tanstack/react-router' {
       path: '/desk'
       fullPath: '/desk'
       preLoaderRoute: typeof DeskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides': {
+      id: '/guides'
+      path: '/guides'
+      fullPath: '/guides'
+      preLoaderRoute: typeof GuidesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guitar': {
@@ -1045,11 +1104,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNotifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/reviews': {
+      id: '/api/reviews'
+      path: '/api/reviews'
+      fullPath: '/api/reviews'
+      preLoaderRoute: typeof ApiReviewsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/shop': {
       id: '/api/shop'
       path: '/api/shop'
       fullPath: '/api/shop'
       preLoaderRoute: typeof ApiShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gift/$id': {
+      id: '/gift/$id'
+      path: '/gift/$id'
+      fullPath: '/gift/$id'
+      preLoaderRoute: typeof GiftIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/media/$name': {
@@ -1143,6 +1216,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDeskLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gift/$id': {
+      id: '/api/gift/$id'
+      path: '/api/gift/$id'
+      fullPath: '/api/gift/$id'
+      preLoaderRoute: typeof ApiGiftIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/me/': {
       id: '/api/me/'
       path: '/api/me'
@@ -1204,6 +1284,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRoute,
   DashboardRoute: DashboardRoute,
   DeskRoute: DeskRoute,
+  GuidesRoute: GuidesRoute,
   GuitarRoute: GuitarRoute,
   HelpRoute: HelpRoute,
   HowItWorksRoute: HowItWorksRoute,
@@ -1233,7 +1314,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMeasureRoute: ApiMeasureRoute,
   ApiMockRoute: ApiMockRoute,
   ApiNotifyRoute: ApiNotifyRoute,
+  ApiReviewsRoute: ApiReviewsRoute,
   ApiShopRoute: ApiShopRoute,
+  GiftIdRoute: GiftIdRoute,
   MediaNameRoute: MediaNameRoute,
   OrderIdRoute: OrderIdRoute,
   ApiAdminDashRoute: ApiAdminDashRoute,
@@ -1245,6 +1328,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiAuthOutRoute: ApiAuthOutRoute,
   ApiDeskLoginRoute: ApiDeskLoginRoute,
+  ApiGiftIdRoute: ApiGiftIdRoute,
   ApiMeDeleteRoute: ApiMeDeleteRoute,
   ApiMeSafetyRoute: ApiMeSafetyRoute,
   ApiOrderIdRoute: ApiOrderIdRoute,

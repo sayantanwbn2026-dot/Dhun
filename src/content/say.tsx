@@ -31,6 +31,7 @@ function known(k: string, q: Quote): string | number | undefined {
     case "legal": return SHOP.legalName ?? w("Our team");
     case "support": return fill(SHOP.support.channel, "support contact");
     case "reply": return fill(SHOP.support.replyTime, "reply time");
+    case "ways": return SHOP.crypto ? w("card or crypto") : w("card");
     case "delivery": return fill(SHOP.delivery.promise, "delivery promise");
     case "plan": return q.plan.label;
     case "plan_word": return q.plan.adj;

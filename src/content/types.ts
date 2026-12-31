@@ -8,6 +8,7 @@ export type LinkRow = { label: string; to: To; where?: "all" | "menu" };
 
 export type SiteDoc = {
   logo: string; icon: string; share: string;
+  /** One line above everything, for news. */ notice: { on: boolean; text: string; to: To };
   links: LinkRow[];
   signin: boolean; chat: boolean; /** The buying bar shows how far down the page you are. */ player: boolean;
   foot: { line: string; button: string; one: LinkRow[]; two: LinkRow[]; account: boolean; sounds: boolean; word: boolean; rise: boolean; legal: string };

@@ -15,7 +15,7 @@ const getPage = createServerFn({ method: "GET" }).validator((slug: string) => St
 /** What people type or remember, and the page that is meant. A page the owner made under one of these names comes first. */
 const MEANT = new Map(Object.entries({
   pricing: "/plans", prices: "/plans", plan: "/plans", buy: "/plans", shop: "/plans", spotify: "/premium", features: "/premium", faq: "/questions", faqs: "/questions", contact: "/help", support: "/help", chat: "/help",
-  refund: "/refunds", tos: "/terms", login: "/sign-in", signin: "/sign-in", "log-in": "/sign-in", signup: "/sign-in", "sign-up": "/sign-in", register: "/sign-in", order: "/orders", sideb: "/side-b", home: "/", index: "/", "index.html": "/",
+  guide: "/guides", "how-to": "/guides", refund: "/refunds", tos: "/terms", login: "/sign-in", signin: "/sign-in", "log-in": "/sign-in", signup: "/sign-in", "sign-up": "/sign-in", register: "/sign-in", order: "/orders", sideb: "/side-b", home: "/", index: "/", "index.html": "/",
 }));
 
 export const Route = createFileRoute("/$slug")({

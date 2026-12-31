@@ -12,13 +12,14 @@ import { Orders } from "./Orders";
 import { Overview } from "./Overview";
 import { Profit } from "./Profit";
 import { Renewals } from "./Renewals";
+import { Reviews } from "./Reviews";
 import { enter, keepLooking, useNow } from "./state";
 import { Activity, Team } from "./Team";
 
 /** What the menu holds, in the order a day goes. The number says how much of it waits for a person. */
 const MENU: [head: string, parts: [id: string, name: string, n?: (t: Todo) => number][]][] = [
   ["", [["home", "Overview"]]],
-  ["Clients", [["orders", "Orders", (t) => t.waiting], ["chats", "Chats", (t) => t.unread], ["customers", "Customers"], ["renewals", "Renewals"]]],
+  ["Clients", [["orders", "Orders", (t) => t.waiting], ["chats", "Chats", (t) => t.unread], ["customers", "Customers"], ["renewals", "Renewals"], ["reviews", "Reviews"]]],
   ["Business", [["checkout", "Checkout"], ["profit", "Profit"]]],
   ["Set up", [["codes", "Automatic delivery"], ["team", "Team"], ["activity", "Activity"]]],
 ];
@@ -57,7 +58,7 @@ function Desk({ at, sec, go }: { at: string; sec: string; go: Go }) {
       </nav>
       <main className="ad-edit" ref={body}>
         {at === "home" ? <Overview go={open} /> : at === "orders" ? <Orders sec={sec} go={open} /> : at === "chats" ? <Chats id={sec} go={open} /> : at === "customers" ? <Customers id={sec} go={open} /> : at === "renewals" ? <Renewals go={open} />
-          : at === "checkout" ? <Checkout /> : at === "profit" ? <Profit /> : at === "codes" ? <Codes /> : at === "team" ? <Team /> : <Activity go={open} />}
+          : at === "reviews" ? <Reviews go={open} /> : at === "checkout" ? <Checkout /> : at === "profit" ? <Profit /> : at === "codes" ? <Codes /> : at === "team" ? <Team /> : <Activity go={open} />}
       </main>
       <div className="ad-tabbar" role="group" aria-label="Show">{QUICK.map((id) => <button key={id} type="button" aria-pressed={!menu && at === id} onClick={() => open(id)}>{NAMES[id]}{number(id)}</button>)}<button type="button" aria-pressed={menu || !QUICK.includes(at)} onClick={() => setMenu(!menu)}>Menu</button></div>
       <p className="ad-toast" role="status">{s.toast && <span>{s.toast}</span>}</p>

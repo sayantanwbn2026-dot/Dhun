@@ -46,7 +46,7 @@ const memory = {
 let last: Kept | null = null;
 
 export function Checkout({ onClose, page = false }: { onClose: () => void; page?: boolean }) {
-  const { plan: planId, setPlan } = useShop(), plan = planOf(planId), amount = plan.price[CUR];
+  const { plan: planId, setPlan, quote: q } = useShop(), plan = planOf(planId), amount = plan.price[CUR];
   const [phase, setPhase] = useState<Phase>("choose"), [problem, setProblem] = useState<Problem>(null), [order, setOrder] = useState<Ref | null>(null);
   const [wallet, setWallet] = useState<string | null | undefined>(undefined);
   const [errors, setErrors] = useState<Partial<Record<"email" | CardField, string>>>({}), [hint, setHint] = useState<ReturnType<typeof meant>>(null);
@@ -243,6 +243,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
             <div>
               <S className="title">{w("Spotify Premium, {plan}", { plan: plan.label })}</S>
               <Odometer value={total} className="price co-total" />
+              {q.region.currency !== CUR && <p className="co-near">{w("About {here}. Charged in USD.", { here: q.fmt(q.here) })}</p>}
             </div>
           </div>
           <fieldset className="spines co-plans" disabled={phase !== "choose"}>

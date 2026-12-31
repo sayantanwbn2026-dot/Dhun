@@ -5,7 +5,9 @@ import { known as pricesKnown } from "./content.server";
 import { q, tx, type Q, type Row } from "./db.server";
 import { COINS, coinOf, type Chain, type CoinId } from "@/shop/pay/coins";
 import { APART, hash, open, plainly, random, same, seal, sign, unseal, ways } from "./env.server";
+import { giftOf } from "./gift.server";
 import { enqueue } from "./outbox.server";
+import { canReview, reviewOf } from "./reviews.server";
 import { down, pay } from "./pay/index.server";
 import type { PaymentStatus, ProviderEvent } from "./pay/types";
 
@@ -291,6 +293,8 @@ export async function view(o: Row) {
     canFixEmail: canFix(o), wrongEmail: isPaid(o.status) && !o.delivered_at && !canFix(o),
     secret: o.status === "delivered" && d?.secret_encrypted ? unseal(d.secret_encrypted) : null, deliveredBy: d?.method ?? null,
     refund: (r?.status ?? null) as "requested" | "sent" | "declined" | null, back: r?.status === "sent" ? price(r.amount, o.currency) : null, reminders: o.reminders as boolean,
+    // Never the digits: they prove who paid when the email address is corrected.
+    paidWith: (o.pay_label as string | null)?.replace(/^card\b.*/, "card") ?? null, gift: giftOf(o), canReview: canReview(o), review: await reviewOf(o),
   };
 }
 export type OrderView = Awaited<ReturnType<typeof view>>;

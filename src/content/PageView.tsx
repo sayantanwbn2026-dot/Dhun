@@ -15,6 +15,7 @@ import { End } from "@/components/sections/End";
 import { Grooves } from "@/components/sections/Grooves";
 import { Plans } from "@/components/sections/Plans";
 import { Questions } from "@/components/sections/Questions";
+import { Answers, Fit, Promises, Reviews } from "@/components/sections/Essentials";
 import { Refunds } from "@/components/sections/Refunds";
 import { Steps } from "@/components/sections/Steps";
 import { NowPlaying } from "@/components/ui/NowPlaying";
@@ -31,6 +32,7 @@ import type { Block, PageDoc, Values } from "./types";
 
 const VIEWS: Record<string, ComponentType<{ v: Values }>> = {
   plans: Plans, steps: Steps, grooves: Grooves, refunds: Refunds, compare: Crossfade, questions: Questions, term: Term, insert: Insert, clauses: Clauses, lookup: Lookup, contact: Contact,
+  promises: Promises, reviews: Reviews, fit: Fit, answers: Answers,
   drop: Drop, flip: Flip, years: Years, receipt: Receipt, cut: Cut, letter: Letter, lit: Lit, world: World,
   cover: Cover, text: Text, picture: Picture, split: Split, gallery: Gallery, cards: Cards, pages: Pages, facts: Facts, details: Details, line: Line, numbered: Numbered, action: Action, gap: Gap,
 };

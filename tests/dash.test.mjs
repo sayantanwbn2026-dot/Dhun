@@ -79,7 +79,7 @@ test("dashboard", { skip: built ? false : "run npm run build first" }, async (t)
   };
   const sum = (points, k) => points.reduce((n, p) => n + (p[k] ?? 0), 0);
 
-  const ALL = [{ do: "todo" }, { do: "look", range: "30", tz: "UTC" }, { do: "orders", show: "all" }, { do: "order", id: "PASTAAAAAB" }, { do: "buyers" }, { do: "renewals", show: "soon" }, { do: "remind", id: "PASTAAAAAB" }, { do: "flow", days: 30 }, { do: "sold", range: "30", tz: "UTC" }, { do: "shelves" }, { do: "stock", plan: "monthly", text: "SLY" }, { do: "unstock", plan: "monthly" }, { do: "team" }, { do: "join", email: "sly@example.com" }, { do: "part", email: "sly@example.com" }, { do: "did" }, { do: "kept" }, { do: "replies", replies: [] }, { do: "costs", costs: {} }];
+  const ALL = [{ do: "todo" }, { do: "look", range: "30", tz: "UTC" }, { do: "orders", show: "all" }, { do: "order", id: "PASTAAAAAB" }, { do: "buyers" }, { do: "renewals", show: "soon" }, { do: "remind", id: "PASTAAAAAB" }, { do: "flow", days: 30 }, { do: "sold", range: "30", tz: "UTC" }, { do: "shelves" }, { do: "stock", plan: "monthly", text: "SLY" }, { do: "unstock", plan: "monthly" }, { do: "team" }, { do: "join", email: "sly@example.com" }, { do: "part", email: "sly@example.com" }, { do: "did" }, { do: "kept" }, { do: "reviews" }, { do: "review", id: "PASTAAAAAB", hide: "abuse" }, { do: "replies", replies: [] }, { do: "costs", costs: {} }];
   await t.test("nobody but the main account gets an answer: not a stranger, a customer, a helper or another website", async () => {
     const customer = browser(), sly = browser(), helper = browser(), email = "cust@example.com", password = "blue-tram-42";
     await customer.go("/api/auth/email", { do: "up", email, password }); await customer.go("/api/auth/email", { do: "code", email, code: sb.state.inbox.get(`signup:${email}`), stay: true });
@@ -171,6 +171,14 @@ test("dashboard", { skip: built ? false : "run npm run build first" }, async (t)
     assert.equal((await main.ask({ do: "part", email })).status, 200); assert.equal((await helper.go("/api/desk")).status, 401, "out at once, though the link was good for hours"); assert.equal((await helper.go("/api/desk", { id: o.id, act: "refund" })).status, 401);
     assert.equal((await main.ask({ do: "part", email })).status, 409); assert.equal((await main.ask({ do: "part", email: "fixed@example.com" })).status, 409);
   });
+  await t.test("a review can be taken down for a reason, and its stars still count", async () => {
+    const by = browser(), o = await buy("review@example.com", "quarterly", { by }); await until(async () => (await o.see()).status === "preparing"); assert.equal((await main.go("/api/desk", { id: o.id, act: "deliver", text: "R-1" })).status, 200);
+    const write = (stars, text) => by.go(`/api/order/${o.id}/review`, { token: o.token, stars, text, name: "" }), pub = async () => (await by.go(`/api/reviews?${key()}`)).body;
+    assert.equal((await write(1, "Too slow for me")).status, 200); let d = await ask({ do: "reviews" }); assert.deepEqual([d.list.length, d.list[0].id, d.stars.at(-1)], [1, o.id, { stars: 1, n: 1 }]); assert.ok(!JSON.stringify(d).includes("review@example.com"));
+    assert.equal((await main.ask({ do: "review", id: o.id, hide: "bad for us" })).status, 400, "being bad isn't a reason"); assert.equal((await main.ask({ do: "review", id: o.id, hide: "abuse" })).status, 200);
+    assert.deepEqual([(await pub()).list.length, (await pub()).n, (await pub()).average], [0, 1, 1]); await write(1, "Still too slow"); assert.equal((await pub()).list.length, 0, "new words don't put it back"); assert.equal((await o.see()).review.hidden, "abuse");
+    assert.equal((await main.ask({ do: "review", id: o.id, hide: null })).status, 200); assert.equal((await pub()).list[0].text, "Still too slow"); assert.ok((await ask({ do: "did" })).did.some((x) => x.order === o.id && x.action === "Took a review down: abuse"));
+  });
   await t.test("saved replies and costs are kept for the main account", async () => {
     assert.deepEqual((await ask({ do: "kept" })).kept, {});
     const replies = [{ name: "Hello", text: "Hi {name}" }], costs = { USD: { monthly: 200, quarterly: null, yearly: 1500, percent: 2.9, fixed: 30 } };
@@ -182,7 +190,7 @@ test("dashboard", { skip: built ? false : "run npm run build first" }, async (t)
   await t.test("a practice shop says so, and never shows a made-up number", async () => {
     await start(PORT + 1, { VERCEL: "1", DATABASE_URL: "", DATA_DIR: await room("dash-practice") });
     const b = browser(`http://localhost:${PORT + 1}`); assert.equal((await b.go("/api/admin/login", { email: "owner@example.com", password: PASS })).status, 200);
-    for (const a of ALL.filter((a) => ["todo", "look", "orders", "buyers", "renewals", "flow", "sold", "shelves", "team", "did"].includes(a.do))) { const r = await b.ask(a); assert.deepEqual([r.status, r.body.practice], [200, true], a.do); assert.ok(!/[1-9]\d*\.\d\d/.test(r.text), a.do); }
+    for (const a of ALL.filter((a) => ["todo", "look", "orders", "buyers", "renewals", "flow", "sold", "shelves", "team", "did", "reviews"].includes(a.do))) { const r = await b.ask(a); assert.deepEqual([r.status, r.body.practice], [200, true], a.do); assert.ok(!/[1-9]\d*\.\d\d/.test(r.text), a.do); }
     for (const a of [{ do: "stock", plan: "monthly", text: "X" }, { do: "join", email: "a@example.com" }]) assert.equal((await b.ask(a)).status, 409, "nothing is taken that would be lost");
     assert.equal((await b.ask({ do: "kept" })).body.kept.replies.length, 1, "replies are kept with the accounts, so they work there too");
     assert.ok([401, 403].includes((await browser(`http://localhost:${PORT + 1}`).ask({ do: "todo" })).status));

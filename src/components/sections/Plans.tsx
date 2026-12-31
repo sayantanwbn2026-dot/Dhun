@@ -37,6 +37,7 @@ export function Plans({ v }: { v: Values }) {
               <S className="title">{p.label}</S>
               <div className="term-months" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} data-on={i < p.months || undefined} />)}</div>
               <p className="term-price">{usd(p.usd)}</p>
+              {v.compare && v.near && region.currency !== "USD" && <p className="term-near quiet"><Swap>{say(v.near, { here: q.fmt(q.here) })}</Swap></p>}
               <dl>
                 <div><dt>{say(v.month)}</dt><dd>{usd(q.perMonthUsd)}</dd></div>
                 {v.compare && <div><dt>{say(v.home)}</dt><dd><Swap>{q.fmt(q.home)}</Swap></dd></div>}

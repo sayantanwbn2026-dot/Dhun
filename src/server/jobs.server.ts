@@ -21,6 +21,7 @@ export async function sweep() {
     const over = "(o.ends_at < now() - interval '30 days' or o.refunded_at < now() - interval '30 days')";
     await q(`update deliveries d set secret_encrypted = null from orders o where o.id = d.order_id and d.secret_encrypted is not null and ${over}`);
     await q(`update orders o set account_email = null where o.account_email is not null and ${over}`);
+    await q(`update orders o set gift = null where o.gift is not null and ${over}`);
     await q("delete from waiting where created_at < now() - interval '30 days'");
     await q("delete from events where received_at < now() - interval '365 days'");
     // Sent or given up on. Two kinds stay with their order, so that they never go out twice.
