@@ -16,7 +16,12 @@ import { Sleeve } from "@/shop/Side";
 /** Write the card, watch it fill in, buy it. After paying, the order page turns it into a link to send. */
 export function GiftMaker({ v }: { v: Values }) {
   const H = useHeading(), say = useSay(), id = useId(), { plan, setPlan, quote: q } = useShop(), [g, setG] = useState<GiftDraft>({ to: "", from: "", note: "" });
-  useEffect(() => { const was = giftDraft(); if (was) setG(was); }, []);
+  // What was typed while a slow phone was still loading the page counts too.
+  useEffect(() => {
+    const was = giftDraft(), typed = (k: string) => (document.getElementById(id + k) as HTMLInputElement | null)?.value ?? "";
+    const n = { to: typed("t") || (was?.to ?? ""), from: typed("f") || (was?.from ?? ""), note: typed("n") || (was?.note ?? "") };
+    if (n.to || n.from || n.note) { setG(n); keepGift(n); }
+  }, [id]);
   const set = (k: keyof GiftDraft) => (e: { target: { value: string } }) => { const n = { ...g, [k]: e.target.value }; setG(n); keepGift(n); };
   return (
     <Frame label={say(v.title) || w("Make a gift")} rules="2" className="gb giver">

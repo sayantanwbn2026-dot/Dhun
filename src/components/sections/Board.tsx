@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CONFIG } from "@/config";
 import { BuyLink } from "@/components/ui/BuyButton";
 import { Frame } from "@/components/ui/Frame";
@@ -14,7 +14,8 @@ import { tick } from "@/lib/sound";
 
 /** What Spotify asks for one month in every country there is a price for, next to ours. Press one and it becomes your country everywhere on the site. */
 export function Board({ v }: { v: Values }) {
-  const H = useHeading(), say = useSay(), { plan, region, quote: q, setRegion } = useShop(), [term, setTerm] = useState(""), [az, setAz] = useState(false), [open, setOpen] = useState<string | null>(null);
+  const H = useHeading(), say = useSay(), { plan, region, quote: q, setRegion } = useShop(), [term, setTerm] = useState(""), [az, setAz] = useState(false), [open, setOpen] = useState<string | null>(null), box = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (box.current?.value) setTerm(box.current.value); }, []); // typed before the page was ready
   const typed = term.trim(), best = CONFIG.plans.yearly, ours = aMonth(best.usd, best.months), top = Math.max(ours, ...REGIONS.map((r) => r.usd));
   const rows = useMemo(() => {
     const near = typed ? findCountries(typed).map((c) => c.code) : null, own = typed.toLowerCase();
@@ -29,7 +30,7 @@ export function Board({ v }: { v: Values }) {
         <div className="ab board-side">
           <div className="gb-say">{v.title && <H className="head">{say(v.title)}</H>}{v.text && <div className="lead"><Rich text={say(v.text)} /></div>}</div>
           <div className="board-tools" role="search">
-            <label className="find-box"><Glass /><input type="search" aria-label={say(v.label) || w("Find your country")} placeholder={say(v.label)} value={term} onChange={(e) => setTerm(e.target.value)} autoComplete="off" spellCheck={false} enterKeyHint="search" /></label>
+            <label className="find-box"><Glass /><input ref={box} type="search" aria-label={say(v.label) || w("Find your country")} placeholder={say(v.label)} value={term} onChange={(e) => setTerm(e.target.value)} autoComplete="off" spellCheck={false} enterKeyHint="search" /></label>
             <fieldset className="board-sort" disabled={!!typed}><legend className="sr-only">{w("Order of the list")}</legend>{[say(v.dear), say(v.az)].map((t, i) => <label key={i} data-on={az === !!i || undefined}><input type="radio" name="board-sort" checked={az === !!i} onChange={() => { tick(1); setAz(!!i); }} />{t}</label>)}</fieldset>
           </div>
         </div>
