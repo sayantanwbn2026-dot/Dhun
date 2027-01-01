@@ -38,7 +38,7 @@
 /* ---------- order ---------- */
 .order { align-self: center; padding: var(--s6) var(--margin) var(--s8) var(--gutter); }
 .order-term { white-space: nowrap; } .order h1.head { font-size: var(--t-head); line-height: 1.04; } /* the price is the loud one here */
-.order-price { display: block; margin: var(--s4) 0 var(--s6); font-size: clamp(4rem, min(7.4vw, 16svh), 9rem); }
+.order-price { display: block; margin: var(--s4) 0 var(--s6); font-size: clamp(3.5rem, min(5.9vw, 14svh), 7.25rem); }
 .spines { margin: 0; padding: 0; border: 0; min-width: 0; }
 .spines label { position: relative; display: grid; grid-template-columns: 1fr 1fr 4.5rem; align-items: center; min-height: 3rem; padding: 0 var(--s4); border: 1px solid var(--paper); margin-top: -1px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; cursor: pointer; transition: background var(--fast), color var(--fast), padding var(--mid) var(--ease); }
 .spines label:hover { padding-left: var(--s6); }

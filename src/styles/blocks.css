@@ -27,7 +27,7 @@
 .gb p { margin: 0; text-wrap: pretty; }
 .gb img, .gb-split-pic, .gb-cover-pic { background: var(--ink-2); } .gb img { display: block; width: 100%; height: auto; }
 .gb [data-cut] img { aspect-ratio: var(--ratio); object-fit: cover; }
-.head[data-size="big"] { font-size: calc(var(--t-head) * 1.55); line-height: 1; letter-spacing: -0.05em; }
+.head[data-size="big"] { font-size: calc(var(--t-head) * 1.4); line-height: 1; letter-spacing: -0.05em; }
 .gb-btns { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s6); margin-top: var(--s8) !important; }
 .gb-btns .btn { padding-inline: var(--s6); min-width: 11rem; } .gb-btns .link { line-height: 2.75rem; }
 .gb-rich > * { margin: 0; } .gb :is(.gb-rich, .lead) > * + * { margin-top: 1em; } .gb-rich > .title { margin-top: 1.6em; } .gb-rich > .title:first-child { margin-top: 0; }

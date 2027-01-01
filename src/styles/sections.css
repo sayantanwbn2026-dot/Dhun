@@ -48,7 +48,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .stop-name { font-size: var(--t-title); line-height: 1.1; letter-spacing: -0.03em; }
 .stop-name .data { color: var(--signal); }
 .stop-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s4); }
-.stop-price > span:first-child { font-family: var(--mono); font-weight: 700; font-size: clamp(2.75rem, 5vw, 5.5rem); line-height: 1; letter-spacing: -0.07em; word-spacing: -0.32em; }
+.stop-price > span:first-child { font-family: var(--mono); font-weight: 700; font-size: clamp(2.25rem, 3.9vw, 4.25rem); line-height: 1; letter-spacing: -0.07em; word-spacing: -0.32em; }
 .stop-price > span:first-child:not(.sunrise) { color: var(--lilac); }
 .stop-price .dot { margin-inline: -0.13em -0.16em; }
 .stops .stop-india { min-height: var(--india); }
@@ -73,7 +73,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .term-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 14px; margin-top: var(--s6); }
 .term-months i { background: var(--track); } .term-months i[data-on] { background: var(--paper); }
 .term-card[data-best] .term-months i { background: var(--signal); }
-.term-price { width: max-content; margin: var(--s6) 0 var(--s4) -0.045em; padding-right: 0.08em; font-weight: 300; font-size: clamp(2.5rem, 4.3vw, 5rem); line-height: 1; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+.term-price { width: max-content; margin: var(--s6) 0 var(--s4) -0.045em; padding-right: 0.08em; font-weight: 300; font-size: clamp(2.125rem, 3.4vw, 4rem); line-height: 1; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
 .term-card[data-best] .term-price { color: var(--signal); font-weight: 400; }
 .term-card dl { margin: 0 0 var(--s6); }
 .term-card dl > div { display: flex; justify-content: space-between; gap: var(--s2); padding: 0.6rem 0; border-top: 1px solid var(--rule-soft); }
@@ -108,7 +108,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .steps li .title { color: var(--muted); transition: color 0.5s; }
 .steps li[data-on] .step-n { opacity: 1; }
 .steps li[data-on] .title { color: var(--paper); }
-.step-n { font-size: clamp(3.25rem, 4.6vw, 5.5rem); line-height: 0.8; margin-left: -0.05em; }
+.step-n { font-size: clamp(2.75rem, 3.6vw, 4.25rem); line-height: 0.8; margin-left: -0.05em; }
 .steps li .lead { margin-top: var(--s3); }
 
 /* ---------- refunds ---------- */

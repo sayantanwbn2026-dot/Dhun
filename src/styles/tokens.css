@@ -52,12 +52,12 @@
   --mono: "Geist Mono Variable", ui-monospace, monospace;
   --t-data: calc(clamp(0.8125rem, 0.76rem + 0.2vw, 0.9375rem) * var(--k-text));
   --t-ui: calc(1rem * var(--k-text));
-  --t-body: calc(clamp(1rem, 0.94rem + 0.26vw, 1.1875rem) * var(--k-text));
-  --t-lead: calc(clamp(1.125rem, 1.03rem + 0.38vw, 1.375rem) * var(--k-text));
-  --t-title: calc(clamp(1.375rem, 1.2rem + 0.62vw, 1.875rem) * var(--k-text));
-  --t-head: calc(clamp(1.875rem, 1.32rem + 1.7vw, 3.25rem) * var(--k-head)); /* names a section */
-  --t-page: calc(clamp(2.5rem, 1.5rem + 3.1vw, 5.25rem) * var(--k-head)); /* names the page, once */
-  --t-price: calc(clamp(4rem, 6.6vw, 8.5rem) * var(--k-head));
+  --t-body: calc(clamp(1rem, 0.96rem + 0.14vw, 1.125rem) * var(--k-text));
+  --t-lead: calc(clamp(1.0625rem, 1rem + 0.28vw, 1.25rem) * var(--k-text));
+  --t-title: calc(clamp(1.25rem, 1.16rem + 0.38vw, 1.625rem) * var(--k-text));
+  --t-head: calc(clamp(1.625rem, 1.4rem + 0.95vw, 2.5rem) * var(--k-head)); /* names a section */
+  --t-page: calc(clamp(2.125rem, 1.7rem + 1.72vw, 3.75rem) * var(--k-head)); /* names the page, once */
+  --t-price: calc(clamp(3.5rem, 5.3vw, 6.75rem) * var(--k-head));
 
   /* space: 4px base */
   --s1: 0.25rem;
