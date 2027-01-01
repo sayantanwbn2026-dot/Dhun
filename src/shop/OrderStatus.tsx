@@ -6,6 +6,7 @@ import { emailProblem, tidy } from "./email";
 import { planOf } from "./money";
 import { Ask } from "@/chat/Ask";
 import { k, parts, w } from "@/content/say";
+import { giftDraft } from "@/lib/giftDraft";
 import { GotIt, Keep, MakeGift, Review } from "./After";
 
 const TEST = SHOP.mode === "test";
@@ -36,6 +37,9 @@ export function OrderStatus({ order: given, fresh = false, page = false, onChang
     return () => { gone = true; clearTimeout(id); document.removeEventListener("visibilitychange", back); };
   }, [order.id, order.token, take]);
   useEffect(() => { if (fresh) head.current?.focus(); }, [fresh]);
+  // They wrote a card before buying, so the form that turns it into a link is open and filled in.
+  const paidNow = !!o?.paidAt && !o.gift && ["paid", "preparing", "delivered"].includes(o.status);
+  useEffect(() => { if (paidNow && !asked && giftDraft(true)) setOpen("gift"); }, [paidNow, asked]);
   useEffect(() => { if (asked === "refund") setOpen("refund"); if (asked === "stop") void post("reminders", { on: false }).then((ok) => ok && setSaid(w("You won't get any more reminders about this order."))); }, []);
 
   /** `tell`: where to say what went wrong, for a form further down the page. */
@@ -93,7 +97,7 @@ export function OrderStatus({ order: given, fresh = false, page = false, onChang
         {!fresh && st === "delivered" && !SHOP.renews && <a className="btn btn-line" href={`/checkout?plan=${o!.plan}#renew=${order.id}.${order.token}`}>{w("Get {plan} more", { plan: planOf(o!.plan).label })}</a>}
         <Ask about={w("About order {id}: ", { id: order.id })}>{w("Get help")}</Ask>
         {!fresh && o?.paidAt && !back && (!o.refund || o.refund === "declined") && <button type="button" className="link" aria-expanded={open === "refund"} onClick={() => setOpen(open === "refund" ? null : "refund")}>{w("Request a refund")}</button>}
-        {!fresh && o?.paidAt && !back && st !== "disputed" && <button type="button" className="link" aria-expanded={open === "gift"} onClick={() => { setSaid(""); setOpen(open === "gift" ? null : "gift"); }}>{o.gift ? w("Your gift link") : w("Make it a gift")}</button>}
+        {(!fresh || open === "gift") && o?.paidAt && !back && st !== "disputed" && <button type="button" className="link" aria-expanded={open === "gift"} onClick={() => { setSaid(""); setOpen(open === "gift" ? null : "gift"); }}>{o.gift ? w("Your gift link") : w("Make it a gift")}</button>}
         {!fresh && o?.paidAt && <Keep o={o} />}
       </div>
       {open === "gift" && o?.paidAt && !back && <MakeGift o={o} post={post} />}

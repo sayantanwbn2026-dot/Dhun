@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Frame } from "@/components/ui/Frame";
 import { useProgress } from "@/components/ui/useProgress";
 import { useHeading, useSubheading } from "@/content/look";
@@ -30,16 +30,24 @@ function Art({ kind }: { kind: string }) {
 }
 
 type Sleeve = { title: string; text: string; colour: string; art: string };
-/** A crate of sleeves, one promise on each. Scrolling flicks through it. */
+/** A crate of sleeves, one promise on each. Scrolling flicks through it; on a phone, a swipe does. */
 export function Flip({ v }: { v: Values }) {
   const H = useHeading(), S = useSubheading(), say = useSay(), box = useRef<HTMLDivElement>(null), list: Sleeve[] = v.items, turns = Math.max(1, list.length - 1);
-  const [at, setAt] = useState(0), now = useRef(0);
-  useProgress(box, { draw: (p) => { const i = Math.min(turns, Math.floor(p * turns * 1.12 + 0.45)); if (i !== now.current) { now.current = i; tick(0.7); setAt(i); } } });
+  const [at, setAt] = useState(0), now = useRef(0), crate = useRef<HTMLOListElement>(null);
+  const show = (i: number) => { if (i !== now.current) { now.current = i; tick(0.7); setAt(i); } };
+  /** On a phone the sleeves lie in a row that a thumb swipes, so the page doesn't have to be scrolled for them. */
+  const row = () => { const el = crate.current; return el && el.scrollWidth > el.clientWidth + 1 ? el : null; };
+  useProgress(box, { draw: (p) => { if (!row()) show(Math.min(turns, Math.floor(p * turns * 1.12 + 0.45))); } });
+  // Where it is a row, arrow keys can move it too.
+  useEffect(() => { const el = crate.current!, o = new ResizeObserver(() => { if (row()) el.tabIndex = 0; else el.removeAttribute("tabindex"); }); o.observe(el); return () => o.disconnect(); }, []);
+  const swiped = () => { const el = row(); if (el) show(Math.round((el.scrollLeft / (el.scrollWidth - el.clientWidth)) * turns)); };
   // A spine is a link to its own sleeve: the page scrolls to where that one is in front.
   const jump = (e: MouseEvent, i: number) => {
     const el = box.current;
     if (!el) return;
     e.preventDefault();
+    const line = row();
+    if (line) return line.scrollTo({ left: ((line.scrollWidth - line.clientWidth) * i) / turns, behavior: "smooth" });
     scrollTo({ top: scrollY + el.getBoundingClientRect().top + ((el.offsetHeight - innerHeight) * i) / (turns * 1.12) + 2, behavior: "smooth" });
   };
   if (!list.length) return null;
@@ -51,7 +59,7 @@ export function Flip({ v }: { v: Values }) {
             <div><H className="head">{say(v.title)}</H>{v.text && <p className="lead">{say(v.text)}</p>}</div>
             <ol className="flip-spines">{list.map((s, i) => <li key={i} style={{ "--ink-of": INK[s.colour] } as React.CSSProperties}><a href={`#sleeve-${i + 1}`} aria-label={say(s.title)} data-on={i <= at || undefined} onClick={(e) => jump(e, i)}><i /></a></li>)}</ol>
           </div>
-          <ol className="flip-crate">
+          <ol ref={crate} className="flip-crate" onScroll={swiped}>
             {list.map((s, i) => (
               <li key={i} id={`sleeve-${i + 1}`} className="flip-card" style={{ "--i": i, "--ink-of": INK[s.colour] } as React.CSSProperties}>
                 <Art kind={s.art} /><S className="head">{say(s.title)}</S><p>{say(s.text)}</p>

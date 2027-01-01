@@ -56,7 +56,7 @@ Eight sections tell their story as the visitor scrolls past: the falling price a
 
 One file each in `src/components/scenes`, with their styles in `src/styles/scenes.css`. `src/components/ui/useProgress.ts` measures how far the page is through a section and hands it to the styles as `--p`, from 0 to 1. Without scripts, and for people who ask for less motion, a section stands still, takes no extra height and shows its finished picture: keep it so in any new one.
 
-The numbers in them are never typed. Values such as `{keep}` or `{years}` are worked out in `src/content/say.tsx` from the prices in *Shop and prices* and *Prices by country*, and `src/content/values.ts` holds what the editor calls them.
+The numbers in them are never typed. Values such as `{keep}` or `{years}` are worked out in `src/content/say.tsx` from the prices in *Shop and prices* and *What Spotify charges*, and `src/content/values.ts` holds what the editor calls them.
 
 ## Side B
 

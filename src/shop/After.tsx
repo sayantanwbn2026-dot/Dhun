@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { SHOP } from "@/config";
 import { parts, w } from "@/content/say";
+import { dropGift, giftDraft } from "@/lib/giftDraft";
 import type { OrderView } from "./api";
 import { planOf } from "./money";
 import { Star, Stars } from "./Stars";
@@ -31,8 +32,8 @@ export function GotIt({ by, secret }: { by: string | null; secret: string | null
 /* ---------- a gift ---------- */
 export const giftHref = (id: string, key: string) => `/gift/${id}#k=${key}`;
 export function MakeGift({ o, post }: { o: OrderView; post: Post }) {
-  const [edit, setEdit] = useState(!o.gift), [bad, setBad] = useState(""), href = o.gift && giftHref(o.id, o.gift.key), full = href && new URL(href, location.href).href;
-  const send = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget), of = (n: string) => String(f.get(n) ?? ""); if (await post("gift", { to: of("to"), from: of("from"), note: of("note") }, setBad)) setEdit(false); };
+  const draft = useState(() => (o.gift ? null : giftDraft(true)))[0], [edit, setEdit] = useState(!o.gift), [bad, setBad] = useState(""), href = o.gift && giftHref(o.id, o.gift.key), full = href && new URL(href, location.href).href;
+  const send = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget), of = (n: string) => String(f.get(n) ?? ""); if (await post("gift", { to: of("to"), from: of("from"), note: of("note") }, setBad)) { dropGift(); setEdit(false); } };
   if (!edit && full) return (
     <div className="os-gift">
       <p className="os-say">{w("Send this link. They see your note and how to switch Premium on, never your email or the price.")}</p>
@@ -48,9 +49,9 @@ export function MakeGift({ o, post }: { o: OrderView; post: Post }) {
   return (
     <form className="os-form" onSubmit={(e) => void send(e)}>
       <p>{w("You get a page to send them, with your note on it.")}</p>
-      <div className="os-two"><div className="co-field"><label htmlFor="gift-to">{w("Their name")}</label><input id="gift-to" name="to" maxLength={40} defaultValue={o.gift?.to} autoComplete="off" /></div>
-        <div className="co-field"><label htmlFor="gift-from">{w("Your name")}</label><input id="gift-from" name="from" maxLength={40} defaultValue={o.gift?.from} autoComplete="given-name" /></div></div>
-      <div className="co-field co-area"><label htmlFor="gift-note">{w("A note, if you like")}</label><textarea id="gift-note" name="note" maxLength={240} defaultValue={o.gift?.note} /></div>
+      <div className="os-two"><div className="co-field"><label htmlFor="gift-to">{w("Their name")}</label><input id="gift-to" name="to" maxLength={40} defaultValue={o.gift?.to ?? draft?.to} autoComplete="off" /></div>
+        <div className="co-field"><label htmlFor="gift-from">{w("Your name")}</label><input id="gift-from" name="from" maxLength={40} defaultValue={o.gift?.from ?? draft?.from} autoComplete="given-name" /></div></div>
+      <div className="co-field co-area"><label htmlFor="gift-note">{w("A note, if you like")}</label><textarea id="gift-note" name="note" maxLength={240} defaultValue={o.gift?.note ?? draft?.note} /></div>
       <Wrong>{bad}</Wrong>
       <button className="btn">{o.gift ? w("Save") : w("Make the link")}</button>
     </form>

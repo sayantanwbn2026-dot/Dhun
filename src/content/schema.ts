@@ -213,6 +213,20 @@ export const KINDS: Record<string, Kind> = {
     fields: { title, text: { ...intro, t: "area" }, tour: rows("Countries on the way", "country", 14, { code: { t: "country", label: "Country" } }, "code"), yours: { t: "line", label: "Label: the visitor's country" }, month: { t: "line", label: "Label: a month" }, about: { t: "line", label: "Label: in dollars", fill: ["usd"] }, end: { t: "line", label: "Last line" }, link: { t: "line", label: "Link words" }, to: { t: "link", label: "Link opens" } },
     make: shopStart("home", "grooves"),
   },
+  board: {
+    name: "Price board", tip: "Every country in Countries, with what Spotify costs there. People search it, and press one to see what they'd save.", group: "From the shop",
+    fields: {
+      title, text: { ...intro, t: "area" }, label: { t: "line", label: "In the search box", max: 40 }, dear: { t: "line", label: "Button: highest price first", max: 24 }, az: { t: "line", label: "Button: by name", max: 24 },
+      ours: { t: "line", label: "Line for your price", max: 60, tip: "It shows your 12-month plan for one month." }, india: { t: "line", label: "Under India", max: 60 }, button: { t: "line", label: "Button under a country", max: 60 },
+      note: { t: "area", label: "Note at the bottom", tip: "Says where the prices come from. Keep it true.", max: 400 },
+    },
+    make: shopStart("prices", "board"),
+  },
+  gift: {
+    name: "Gift maker", tip: "People write a card, see it, and buy it. Their order page turns it into a link.", group: "From the shop",
+    fields: { title, text: { ...intro, t: "area" }, length: { t: "line", label: "Above the three plans", max: 40 }, button: { t: "line", label: "Button", max: 40 }, small: { t: "area", label: "Small print", max: 200 } },
+    make: shopStart("gift", "gift"),
+  },
   refunds: {
     name: "Refund slider", tip: "Drag to any point in the plan and see what comes back.", group: "From the shop",
     fields: { title, text: { ...intro, t: "area" }, start: { t: "line", label: "Label: start" }, hint: { t: "line", label: "Label: what to do" }, stops: { t: "line", label: "Line under it", fill: ["when"] }, back: { t: "line", label: "Label: refund" }, left: { t: "line", label: "Line under the refund", fill: ["left", "all"] } },
@@ -312,6 +326,8 @@ export const SITE_FIELDS: Fields = {
   notice: { t: "group", label: "News line at the very top", of: { on: { t: "switch", label: "Show it", tip: "On every page people read. They can close it, and a new text shows again." }, text: { t: "line", label: "Words", max: 90, when: ["on", true] }, to: { t: "link", label: "Opens", when: ["on", true] } } },
   links: LINKS("Menu", true), signin: { t: "switch", label: "Show the sign in button" }, chat: { t: "switch", label: "Show the chat button", tip: "Bottom right on every shop page. What people write arrives under Chats." },
   player: { t: "switch", label: "The bar at the bottom plays the page", tip: "A thin line fills as people scroll down, and a small record turns." },
+  tune: { t: "switch", label: "The record can be played", tip: "A play button on the front page and in the bar at the bottom. The music was written for this site and only starts when someone presses it." },
+  search: { t: "switch", label: "Show the search", tip: "In the top bar on computers and in the menu on phones. It looks through your pages, answers and countries." },
   foot: { t: "group", label: "Footer", of: { line: { t: "line", label: "Sentence" }, button: { t: "line", label: "Button", max: 60, tip: "Leave empty to hide it." }, one: LINKS("First list of links"), two: LINKS("Second list of links"), account: { t: "switch", label: "Link to the visitor's account" }, sounds: { t: "switch", label: "Switch for button sounds" }, word: { t: "switch", label: "The shop's name, very large" }, rise: { t: "switch", label: "The large name rises as the page ends", when: ["word", true] }, legal: { t: "area", label: "Legal line", tip: "Says you are independent of Spotify. Keep it." } } },
   lost: { t: "group", label: "When a page doesn't exist", of: { title: { t: "line", label: "Heading" }, link: { t: "line", label: "Link words" } } },
 };

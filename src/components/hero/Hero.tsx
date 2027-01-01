@@ -9,6 +9,7 @@ import { Name } from "@/components/ui/Name";
 import { usd } from "@/lib/pricing";
 import { Corner, SiteLinks } from "@/components/ui/SiteBar";
 import { BuyLink } from "@/components/ui/BuyButton";
+import { TuneButton } from "@/components/ui/Tune";
 import ColorField from "./ColorField";
 import { Record } from "./Record";
 
@@ -34,6 +35,8 @@ export default function Hero({ v }: { v: Values }) {
       <Corner />
 
       <div className="record-slot">{v.art === "picture" && v.picture ? <Pic className="hero-pic" src={v.picture} alt={v.alt} eager sizes="(max-width: 1023px) 100vw, 60vw" /> : v.art === "record" && <Record reduced={reduced} live={mounted} />}</div>
+
+      {v.art === "record" && <TuneButton className="tune-btn" />}
 
       <h1 className="headline">
         <span className="sr-only">{say(v.spoken)}</span>

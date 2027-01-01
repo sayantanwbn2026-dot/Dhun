@@ -68,7 +68,7 @@ input[type="range"]::-moz-range-thumb { width: 1px; height: 1px; border: 0; back
 .terms-all li { padding: 0.6rem 0; line-height: 1.35; color: var(--muted); break-inside: avoid; text-wrap: balance; }
 .term-card { display: grid; grid-template-rows: auto auto auto 1fr auto; min-width: 0; background: linear-gradient(var(--rule-soft), var(--rule-soft)) 0 0 / 1px 100% no-repeat; } /* a painted rule takes no width */
 .cols.terms > .term-card:last-child { padding-right: var(--margin); }
-.term-card > .title { margin: 0; }
+.term-pick { display: none; } .term-card > .title { margin: 0; }
 /* twelve grooves, as many cut as there are months */
 .term-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 14px; margin-top: var(--s6); }
 .term-months i { background: var(--track); } .term-months i[data-on] { background: var(--paper); }

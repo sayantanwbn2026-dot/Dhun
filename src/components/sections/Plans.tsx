@@ -9,11 +9,12 @@ import { Frame } from "@/components/ui/Frame";
 import { Swap } from "@/components/ui/Odometer";
 import { quote, usd, percent } from "@/lib/pricing";
 import { useShop } from "@/lib/shop";
+import { tick } from "@/lib/sound";
 
-/** Three terms side by side, each with its own button. Nothing to work out first. */
+/** Three terms side by side, each with its own button. Nothing to work out first. On a phone: three rows, one of them open. */
 export function Plans({ v }: { v: Values }) {
   const H = useHeading(), S = useSubheading();
-  const { region, setRegion } = useShop(), say = useSay();
+  const { region, setRegion, plan, setPlan } = useShop(), say = useSay();
   return (
     <Frame label={w("Plans and pricing")} rules="" className="plans">
       <div className="cols plans-top">
@@ -33,7 +34,9 @@ export function Plans({ v }: { v: Values }) {
         {PLAN_IDS.map((id) => {
           const p = CONFIG.plans[id], q = quote(id, region), best = id === v.best;
           return (
-            <article key={id} className="term-card" data-best={best || undefined} aria-label={p.label}>
+            <article key={id} className="term-card" data-best={best || undefined} data-open={id === plan || undefined} aria-label={p.label}>
+              {/* On a phone the three are rows, and the one you press opens. The bar at the bottom follows it. */}
+              <button type="button" className="term-pick" aria-expanded={id === plan} onClick={() => { tick(1); setPlan(id); }}><span className="sr-only">{w("Show {plan}", { plan: p.label })}</span></button>
               <S className="title">{p.label}</S>
               <div className="term-months" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} data-on={i < p.months || undefined} />)}</div>
               <p className="term-price">{usd(p.usd)}</p>

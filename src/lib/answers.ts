@@ -27,8 +27,17 @@ const SMALL = new Set("a an and are as at be can do does for from have how i if 
 const SAME: Record<string, string> = { money: "refund", moneyback: "refund", return: "refund", reimburse: "refund", unsubscribe: "cancel", subscription: "plan", renewal: "renew", autorenew: "renew", bitcoin: "crypto", usdt: "crypto", usdc: "crypto", present: "gift", friend: "gift", legal: "allowed", ban: "allowed", banned: "allowed", safe: "allowed", scam: "refund", contact: "write", support: "write", download: "download", flight: "offline", plane: "offline", quality: "sound", bitrate: "sound", login: "password", signin: "password", cost: "price", cheap: "price", cheaper: "price", invoice: "receipt", bill: "receipt", lossless: "sound" };
 const root = (t: string) => t.replace(/(ing|ed|es|s)$/, (m) => (t.length - m.length >= 4 ? "" : m));
 
+/** What was typed, as the forms of each word that count. */
+const wordsOf = (term: string) => plain(term).split(" ").filter((t) => t && !SMALL.has(t)).slice(0, 8).map((t) => [...new Set([root(t), ...(SAME[t] ? [root(SAME[t])] : [])])]);
+/** Things whose name or line has every word that was typed. The name counts for more. */
+export function like<T>(all: T[], term: string, of: (x: T) => [name: string, line: string]): T[] {
+  const words = wordsOf(term); if (!words.length) return [];
+  return all.map((x) => { const [n, l] = of(x).map((t) => ` ${plain(t)}`); return { x, s: words.map((forms) => Math.max(...forms.map((f) => (n.includes(` ${f}`) ? 3 : l.includes(` ${f}`) ? 1 : 0)))) }; })
+    .filter((r) => r.s.every(Boolean)).sort((a, b) => b.s.reduce((m, n) => m + n) - a.s.reduce((m, n) => m + n)).map((r) => r.x);
+}
+
 export function find(all: Answer[], term: string, most = 6): Answer[] {
-  const words = plain(term).split(" ").filter((t) => t && !SMALL.has(t)).slice(0, 8).map((t) => [...new Set([root(t), ...(SAME[t] ? [root(SAME[t])] : [])])]);
+  const words = wordsOf(term);
   if (!words.length) return [];
   const ranked = all.map((h, i) => {
     const q = ` ${plain(h.q)}`, a = ` ${plain(h.a)}`, p = ` ${plain(`${h.page} ${h.to}`)}`;

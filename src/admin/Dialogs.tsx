@@ -7,7 +7,7 @@ import { Glyph } from "./Glyph";
 import { Box, Sure, ago } from "./parts";
 import { addPage, ask, change, changed, discard, movePage, own, pageOf, publish, reason, removePage, say, st, useAdmin } from "./state";
 
-export const PARTS: Record<string, string> = { site: "Menu and footer", shop: "Shop and prices", countries: "Prices by country", design: "Design", words: "Other words" };
+export const PARTS: Record<string, string> = { site: "Menu and footer", shop: "Shop and prices", countries: "What Spotify charges", design: "Design", words: "Other words" };
 export const nameOf = (id: string) => PARTS[id] ?? pageOf(id)?.name ?? id;
 export function Publish({ onClose, onOpen }: { onClose: () => void; onOpen: (id: string) => void }) {
   useAdmin();

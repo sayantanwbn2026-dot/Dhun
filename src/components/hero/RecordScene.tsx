@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { animate } from "framer-motion";
 import { scratch } from "@/lib/sound";
+import { beatTune, scratchTune, toggleTune } from "@/lib/tune";
+import { content } from "@/content/store";
 import { director } from "./director";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -358,6 +360,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
     const hit = hitRef.current;
     let held = false;
     let heldAngle = 0;
+    let far = 0, down = 0;
     let turned = 0;
     let speed = reduced ? 0 : CRUISE;
     let wobble = 0;
@@ -380,6 +383,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
       held = true;
       heldAngle = at.a;
       turned = 0;
+      far = 0; down = e.timeStamp;
       hit!.setPointerCapture(e.pointerId);
       hit!.dataset.held = "";
     };
@@ -397,11 +401,15 @@ export default function RecordScene({ reduced, onReady }: Props) {
         if (at.r > 0.12) sum += d;
       }
       turned += sum;
+      far += Math.abs(sum);
     };
-    const drop = () => {
+    const drop = (e: PointerEvent) => {
       if (!held) return;
       held = false;
       delete hit!.dataset.held;
+      scratchTune(null);
+      // A press that turned nothing is someone putting the needle down, or lifting it.
+      if (e.type === "pointerup" && far < 0.06 && e.timeStamp - down < 350 && content.site.tune) void toggleTune();
     };
     const raw = "onpointerrawupdate" in window ? "pointerrawupdate" : "pointermove";
     hit?.addEventListener("lostpointercapture", drop);
@@ -614,6 +622,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
         wobble += turned * 10;
         turned = 0;
         scratch(speed);
+        scratchTune(speed / CRUISE);
       } else {
         const target = m.spin ? CRUISE : 0;
         speed += (target - speed) * Math.min(1, dt * 2.6);
@@ -629,7 +638,7 @@ export default function RecordScene({ reduced, onReady }: Props) {
       slow = dt > 1 / 45 ? slow + dt : Math.max(0, slow - dt * 2);
       if (slow > 2 && quality > 0.5) { quality *= 0.75; slow = 0; resize(); }
 
-      const flare = m.streak + Math.min(0.5, Math.abs(wobble) * 0.02);
+      const flare = m.streak + Math.min(0.5, Math.abs(wobble) * 0.02) + beatTune() * 0.5;
       if (useGL) paintStreaks(flare, now / 1000);
 
       if (useGL && renderer && scene && camera && vinylUniforms) {

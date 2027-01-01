@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type PointerEvent } from "react";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { director } from "@/components/hero/director";
+import { hushTune } from "@/lib/tune";
 import { shopUi, startClock } from "./ui";
 
 type Panel = ComponentType<{ onClose: () => void }>;
@@ -40,12 +41,12 @@ function Sheet({ closing, onClose, children }: { closing: boolean; onClose: () =
     root.style.setProperty("--bar-w", `${window.innerWidth - root.clientWidth}px`);
     el.showModal();
     el.querySelector<HTMLElement>(".co-plans :checked")?.focus({ preventScroll: true });
-    director.still = true; startClock();
+    director.still = true; startClock(); hushTune(true);
     (window as unknown as { sb?: { fadeOut(s: number): void } }).sb?.fadeOut(0.4);
     // iPhone keyboards cover the page instead of resizing it, so the sheet follows what is visible.
     const fit = () => { if (vv) { el.style.setProperty("--seen", `${vv.height}px`); el.style.setProperty("--from", `${vv.offsetTop}px`); } };
     fit(); vv?.addEventListener("resize", fit); vv?.addEventListener("scroll", fit);
-    return () => { vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); director.still = false; };
+    return () => { vv?.removeEventListener("resize", fit); vv?.removeEventListener("scroll", fit); director.still = false; hushTune(false); };
   }, []);
   const down = (e: PointerEvent) => { if (e.pointerType !== "mouse" && (e.target as Element).closest(".co-bar") && !(e.target as Element).closest("button")) drag.current = { y: e.clientY, at: e.timeStamp }; };
   const move = (e: PointerEvent) => { if (drag.current) box.current!.style.translate = `0 ${Math.max(0, e.clientY - drag.current.y)}px`; };

@@ -10,6 +10,7 @@ import { useCompact } from "@/sideb/media";
 import { usd } from "@/lib/pricing";
 import { BuyLink } from "./BuyButton";
 import { Name } from "./Name";
+import { SearchButton } from "./SearchHost";
 
 /** The same links in the same order on every page. */
 export function SiteLinks({ all = false }: { all?: boolean }) {
@@ -22,6 +23,7 @@ const does = (command: "show-modal" | "close") => ({ command, commandfor: "menu"
 
 /** Phones and upright tablets: everything the wide top bar holds, one press away. */
 function SiteMenu() {
+  const { site } = useContent();
   const box = useRef<HTMLDialogElement>(null), compact = useCompact(), plan = CONFIG.plans[SHOP.defaultPlan];
   useEffect(() => { if (!compact) box.current?.close(); }, [compact]);
   return (
@@ -33,9 +35,10 @@ function SiteMenu() {
         <div className="menu-in">
           <div className="menu-bar">
             <Link className="bar-logo" to="/" search={(prev) => prev} aria-label={w("{brand}, front page", { brand: CONFIG.brand })}><Name /></Link>
+            <SearchButton className="menu-find" words before={() => box.current?.close()} />
             <button type="button" className="menu-btn" data-close="" aria-label={w("Close menu")} {...does("close")} onClick={() => box.current?.close()}><i /><i /></button>
           </div>
-          <nav className="menu-links" aria-label={w("Site")}><SiteLinks all /></nav>
+          <nav className="menu-links" aria-label={w("Site")} style={{ "--links": site.links.length } as React.CSSProperties}><SiteLinks all /></nav>
           <div className="menu-foot">
             <p>{useContent().site.signin && <AccountLink />}<Link to="/privacy">{w("Privacy")}</Link></p>
             <BuyLink plan={plan.id}><span>{w("Get {plan}", { plan: plan.label })}</span><span>{usd(plan.usd)}</span></BuyLink>
@@ -47,7 +50,7 @@ function SiteMenu() {
 }
 
 /** The top right corner of every page: your account, and the menu where there is no room for links. */
-export const Corner = () => <div className="corner"><ChatButton />{useContent().site.signin && <SignButton />}<SiteMenu /></div>;
+export const Corner = () => <div className="corner"><SearchButton className="ch-top find-btn" /><ChatButton />{useContent().site.signin && <SignButton />}<SiteMenu /></div>;
 
 /** The same bar again, on the way back up. Reading has the whole screen; whoever turns round has the menu at once, wherever they are. */
 export function BarAgain() {
@@ -71,7 +74,7 @@ export function BarAgain() {
     <header ref={box} className="again" data-on={on || undefined} inert={!on}>
       <Link className="bar-logo" to="/" search={(prev) => prev} aria-label={w("{brand}, front page", { brand: CONFIG.brand })}><Name /></Link>
         <nav className="bar-links" aria-label={w("Site")}><SiteLinks /></nav>
-        <div className="corner"><ChatAgain />{useContent().site.signin && <SignButton />}<button type="button" className="menu-btn" aria-haspopup="dialog" aria-label={w("Menu")} onClick={() => (document.getElementById("menu") as HTMLDialogElement | null)?.showModal()}><i /><i /></button></div>
+        <div className="corner"><SearchButton className="ch-top find-btn" /><ChatAgain />{useContent().site.signin && <SignButton />}<button type="button" className="menu-btn" aria-haspopup="dialog" aria-label={w("Menu")} onClick={() => (document.getElementById("menu") as HTMLDialogElement | null)?.showModal()}><i /><i /></button></div>
     </header>
   );
 }

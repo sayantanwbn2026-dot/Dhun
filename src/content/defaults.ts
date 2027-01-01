@@ -24,14 +24,16 @@ export const SITE_START: SiteDoc = {
     { label: "Refunds", to: "/refunds", where: "all" },
     { label: "Questions", to: "/questions", where: "all" },
     { label: "Side B", to: "/side-b", where: "all" },
+    { label: "Prices by country", to: "/prices", where: "menu" },
+    { label: "Send a gift", to: "/gift", where: "menu" },
     { label: "Find your order", to: "/orders", where: "menu" },
     { label: "Help", to: "/help", where: "menu" },
   ],
-  signin: true, chat: true, player: true,
+  signin: true, chat: true, player: true, tune: true, search: true,
   foot: {
     line: "Dhun is Hindi for a tune. Keep yours playing for {monthly} a month.", button: "Get {plan}",
     one: [
-      { label: "Plans and pricing", to: "/plans" }, { label: "How it works", to: "/how-it-works" }, { label: "What you get", to: "/premium" },
+      { label: "Plans and pricing", to: "/plans" }, { label: "How it works", to: "/how-it-works" }, { label: "What you get", to: "/premium" }, { label: "Prices by country", to: "/prices" }, { label: "Send a gift", to: "/gift" },
       { label: "Refunds", to: "/refunds" }, { label: "Questions", to: "/questions" }, { label: "Side B", to: "/side-b" },
     ],
     two: [
@@ -90,7 +92,7 @@ const home = page({
     block("why", "grooves", {
       title: "Same Spotify. Your country sets the price.", text: "Each groove is a country. The closer the needle gets to the label, the less people there pay each month.",
       tour: ["DK", "GB", "DE", "US", "AU", "SG", "AE"].map((code) => ({ code })), yours: "your country", month: "a month", about: "about {usd} a month",
-      end: "We buy here, add our margin, and you still pay less than at home.", link: "See your price", to: "/plans",
+      end: "We buy here, add our margin, and you still pay less than at home.", link: "See every country", to: "/prices",
     }, { anchor: "why" }),
     block("inside", "flip", {
       title: "Flick through what you get.", text: "Same Spotify, same account, for one payment.",
@@ -212,6 +214,35 @@ const privacy = page({
 });
 
 /* ---------- a page for every link in the menu ---------- */
+const prices = page({
+  name: "Prices by country",
+  title: "Spotify Premium prices by country | {brand}",
+  text: "What Spotify Premium costs each month in every country we have checked, and what you would pay here instead.",
+  blocks: [block("board", "board", {
+    title: "Spotify, country by country", text: "One person, one month.", label: "Find your country", dear: "Highest first", az: "A to Z",
+    ours: "Here, on the 12-month plan", india: "Where our plans come from", button: "Get {plan}",
+    note: "From Spotify's own website on {checked}, turned into US dollars at that day's rate. Spotify can end plans used outside their country. If yours stops early, we refund the rest.",
+  })],
+});
+const gift = page({
+  name: "Send a gift", buy: false,
+  title: "Send Spotify Premium as a gift | {brand}",
+  text: "Write a card, pick 1, 3 or 12 months of Spotify Premium, and send it as a link.",
+  blocks: [
+    block("make", "gift", {
+      title: "Give someone the music", text: "Write the card. You get a link to send them.", length: "How long", button: "Buy this gift",
+      small: "The card stays on this device until you've paid. Then your order page turns it into a link.",
+    }),
+    block("how", "details", {
+      title: "How it gets there",
+      items: [
+        { label: "You pay once", text: "The receipt and any refund stay with you." },
+        { label: "You send the link", text: "In a message, or however you like." },
+        { label: "They switch it on", text: "On their own Spotify account. They never see your email or the price." },
+      ],
+    }),
+  ],
+});
 const plansPage = page({
   name: "Plans and pricing",
   title: "Plans and pricing | {brand}",
@@ -236,7 +267,7 @@ const plansPage = page({
         { label: "Delivery", text: "By email, to the address you give at checkout." },
         { label: "If it stops early", text: "We refund the time you didn't get. [See how much](/refunds)" },
         { label: "What's in the plan", text: "The one-person plan from India. [See what you get](/premium)" },
-        { label: "As a gift", text: "Your order page makes a gift link with your note on it. [How to send one](/guides#gift)" },
+        { label: "As a gift", text: "Your order page makes a gift link with your note on it. [Write the card](/gift)" },
       ],
     }),
   ],
@@ -410,8 +441,8 @@ const guides = page({
     block("gift", "numbered", {
       title: "Send it as a gift", numbers: true,
       items: [
+        { title: "Write the card", text: "[Add their name and a note](/gift), or do it later on your order page." },
         { title: "Buy it with your own email", text: "The receipt and any refund stay with you." },
-        { title: "Press Make it a gift", text: "It's on your order page. Add their name and a note." },
         { title: "Send them the link", text: "They see your note and how to switch Premium on. They don't see your email or the price." },
       ],
     }, { anchor: "gift" }),
@@ -477,6 +508,6 @@ const terms = page({
 });
 
 export const PAGES_START: Record<string, PageDoc> = {
-  home, plans: plansPage, "how-it-works": how, premium, refunds: refundsPage, questions, "side-b": sideB, orders, help, guides, about, terms, privacy,
+  home, plans: plansPage, "how-it-works": how, premium, prices, gift, refunds: refundsPage, questions, "side-b": sideB, orders, help, guides, about, terms, privacy,
 };
 export const FIXED = Object.keys(PAGES_START);

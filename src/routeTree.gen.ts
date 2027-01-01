@@ -26,6 +26,7 @@ import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as PlansRouteImport } from './routes/plans'
 import { Route as PremiumRouteImport } from './routes/premium'
 import { Route as PreviewRouteImport } from './routes/preview'
+import { Route as PricesRouteImport } from './routes/prices'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as QuestionsRouteImport } from './routes/questions'
 import { Route as RefundsRouteImport } from './routes/refunds'
@@ -49,6 +50,7 @@ import { Route as ApiMockRouteImport } from './routes/api/mock'
 import { Route as ApiNotifyRouteImport } from './routes/api/notify'
 import { Route as ApiReviewsRouteImport } from './routes/api/reviews'
 import { Route as ApiShopRouteImport } from './routes/api/shop'
+import { Route as GiftIndexRouteImport } from './routes/gift.index'
 import { Route as GiftIdRouteImport } from './routes/gift.$id'
 import { Route as MediaNameRouteImport } from './routes/media.$name'
 import { Route as OrderIdRouteImport } from './routes/order.$id'
@@ -155,6 +157,11 @@ const PremiumRoute = PremiumRouteImport.update({
 const PreviewRoute = PreviewRouteImport.update({
   id: '/preview',
   path: '/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricesRoute = PricesRouteImport.update({
+  id: '/prices',
+  path: '/prices',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -270,6 +277,11 @@ const ApiReviewsRoute = ApiReviewsRouteImport.update({
 const ApiShopRoute = ApiShopRouteImport.update({
   id: '/api/shop',
   path: '/api/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiftIndexRoute = GiftIndexRouteImport.update({
+  id: '/gift/',
+  path: '/gift/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GiftIdRoute = GiftIdRouteImport.update({
@@ -401,6 +413,7 @@ export interface FileRoutesByFullPath {
   '/plans': typeof PlansRoute
   '/premium': typeof PremiumRoute
   '/preview': typeof PreviewRoute
+  '/prices': typeof PricesRoute
   '/privacy': typeof PrivacyRoute
   '/questions': typeof QuestionsRoute
   '/refunds': typeof RefundsRoute
@@ -427,6 +440,7 @@ export interface FileRoutesByFullPath {
   '/gift/$id': typeof GiftIdRoute
   '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
+  '/gift/': typeof GiftIndexRoute
   '/api/admin/dash': typeof ApiAdminDashRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
@@ -465,6 +479,7 @@ export interface FileRoutesByTo {
   '/plans': typeof PlansRoute
   '/premium': typeof PremiumRoute
   '/preview': typeof PreviewRoute
+  '/prices': typeof PricesRoute
   '/privacy': typeof PrivacyRoute
   '/questions': typeof QuestionsRoute
   '/refunds': typeof RefundsRoute
@@ -491,6 +506,7 @@ export interface FileRoutesByTo {
   '/gift/$id': typeof GiftIdRoute
   '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
+  '/gift': typeof GiftIndexRoute
   '/api/admin/dash': typeof ApiAdminDashRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
@@ -530,6 +546,7 @@ export interface FileRoutesById {
   '/plans': typeof PlansRoute
   '/premium': typeof PremiumRoute
   '/preview': typeof PreviewRoute
+  '/prices': typeof PricesRoute
   '/privacy': typeof PrivacyRoute
   '/questions': typeof QuestionsRoute
   '/refunds': typeof RefundsRoute
@@ -556,6 +573,7 @@ export interface FileRoutesById {
   '/gift/$id': typeof GiftIdRoute
   '/media/$name': typeof MediaNameRoute
   '/order/$id': typeof OrderIdRoute
+  '/gift/': typeof GiftIndexRoute
   '/api/admin/dash': typeof ApiAdminDashRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/media': typeof ApiAdminMediaRoute
@@ -596,6 +614,7 @@ export interface FileRouteTypes {
     | '/plans'
     | '/premium'
     | '/preview'
+    | '/prices'
     | '/privacy'
     | '/questions'
     | '/refunds'
@@ -622,6 +641,7 @@ export interface FileRouteTypes {
     | '/gift/$id'
     | '/media/$name'
     | '/order/$id'
+    | '/gift/'
     | '/api/admin/dash'
     | '/api/admin/login'
     | '/api/admin/media'
@@ -660,6 +680,7 @@ export interface FileRouteTypes {
     | '/plans'
     | '/premium'
     | '/preview'
+    | '/prices'
     | '/privacy'
     | '/questions'
     | '/refunds'
@@ -686,6 +707,7 @@ export interface FileRouteTypes {
     | '/gift/$id'
     | '/media/$name'
     | '/order/$id'
+    | '/gift'
     | '/api/admin/dash'
     | '/api/admin/login'
     | '/api/admin/media'
@@ -724,6 +746,7 @@ export interface FileRouteTypes {
     | '/plans'
     | '/premium'
     | '/preview'
+    | '/prices'
     | '/privacy'
     | '/questions'
     | '/refunds'
@@ -750,6 +773,7 @@ export interface FileRouteTypes {
     | '/gift/$id'
     | '/media/$name'
     | '/order/$id'
+    | '/gift/'
     | '/api/admin/dash'
     | '/api/admin/login'
     | '/api/admin/media'
@@ -789,6 +813,7 @@ export interface RootRouteChildren {
   PlansRoute: typeof PlansRoute
   PremiumRoute: typeof PremiumRoute
   PreviewRoute: typeof PreviewRoute
+  PricesRoute: typeof PricesRoute
   PrivacyRoute: typeof PrivacyRoute
   QuestionsRoute: typeof QuestionsRoute
   RefundsRoute: typeof RefundsRoute
@@ -815,6 +840,7 @@ export interface RootRouteChildren {
   GiftIdRoute: typeof GiftIdRoute
   MediaNameRoute: typeof MediaNameRoute
   OrderIdRoute: typeof OrderIdRoute
+  GiftIndexRoute: typeof GiftIndexRoute
   ApiAdminDashRoute: typeof ApiAdminDashRoute
   ApiAdminLoginRoute: typeof ApiAdminLoginRoute
   ApiAdminMediaRoute: typeof ApiAdminMediaRoute
@@ -955,6 +981,13 @@ declare module '@tanstack/react-router' {
       path: '/preview'
       fullPath: '/preview'
       preLoaderRoute: typeof PreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prices': {
+      id: '/prices'
+      path: '/prices'
+      fullPath: '/prices'
+      preLoaderRoute: typeof PricesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -1116,6 +1149,13 @@ declare module '@tanstack/react-router' {
       path: '/api/shop'
       fullPath: '/api/shop'
       preLoaderRoute: typeof ApiShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gift/': {
+      id: '/gift/'
+      path: '/gift'
+      fullPath: '/gift/'
+      preLoaderRoute: typeof GiftIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gift/$id': {
@@ -1293,6 +1333,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlansRoute: PlansRoute,
   PremiumRoute: PremiumRoute,
   PreviewRoute: PreviewRoute,
+  PricesRoute: PricesRoute,
   PrivacyRoute: PrivacyRoute,
   QuestionsRoute: QuestionsRoute,
   RefundsRoute: RefundsRoute,
@@ -1319,6 +1360,7 @@ const rootRouteChildren: RootRouteChildren = {
   GiftIdRoute: GiftIdRoute,
   MediaNameRoute: MediaNameRoute,
   OrderIdRoute: OrderIdRoute,
+  GiftIndexRoute: GiftIndexRoute,
   ApiAdminDashRoute: ApiAdminDashRoute,
   ApiAdminLoginRoute: ApiAdminLoginRoute,
   ApiAdminMediaRoute: ApiAdminMediaRoute,

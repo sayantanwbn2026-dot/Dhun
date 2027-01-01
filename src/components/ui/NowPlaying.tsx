@@ -6,10 +6,12 @@ import { w } from "@/content/say";
 import { useContent } from "@/content/store";
 import { BuyLink } from "./BuyButton";
 import { Name } from "./Name";
+import { PlanSheet } from "./PlanSheet";
+import { TuneButton } from "./Tune";
 
 /** The plan you have picked and the way to buy it, wherever the page has no other button for that in view. */
 export function BuyBar({ show }: { show: boolean }) {
-  const { quote, plan } = useShop(), { site: { player } } = useContent(), bar = useRef<HTMLElement>(null);
+  const { quote, plan } = useShop(), { site: { player, tune } } = useContent(), bar = useRef<HTMLElement>(null), [pick, setPick] = useState(false);
   // It plays the page: the line is full where the bar steps aside for the footer, and the record turns as far as you scroll.
   useEffect(() => {
     if (!show || !player) return;
@@ -22,15 +24,21 @@ export function BuyBar({ show }: { show: boolean }) {
     return () => { cancelAnimationFrame(raf); size.disconnect(); removeEventListener("scroll", ask); };
   }, [show, player]);
   return (
+    <>
     <AnimatePresence>
       {show && (
         <motion.aside ref={bar} className="now" data-plays={player || undefined} aria-label={w("Your plan")} initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}>
           <a className="now-brand" href="#top"><Name /><span className="sr-only">. {w("Back to top")}</span></a>
-          <p className="now-track">{player && <i className="now-disc" data-plan={plan} aria-hidden="true" />}<span>{w("Spotify Premium, {plan}", { plan: quote.plan.label })}</span><span className="now-month">{w("{price} a month", { price: usd(quote.perMonthUsd) })}</span></p>
+          {player && <TuneButton className="now-play"><i className="now-disc" data-plan={plan} /></TuneButton>}{player && !tune && <i className="now-play now-disc" data-plan={plan} aria-hidden="true" />}
+          <button type="button" className="now-track" aria-haspopup="dialog" onClick={() => setPick(true)}>
+            <span className="now-what">{w("Spotify Premium, {plan}", { plan: quote.plan.label })}</span><span className="now-short">{quote.plan.label}</span><span className="now-month">{w("{price} a month", { price: usd(quote.perMonthUsd) })}</span><span className="sr-only">. {w("Change your plan")}</span>
+          </button>
           <BuyLink plan={plan} className="now-go"><span>{w("Get {plan}", { plan: quote.plan.label })}</span><span>{usd(quote.plan.usd)}</span></BuyLink>
         </motion.aside>
       )}
     </AnimatePresence>
+    {pick && <PlanSheet onClose={() => setPick(false)} />}
+    </>
   );
 }
 
