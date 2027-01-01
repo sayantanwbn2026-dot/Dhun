@@ -97,6 +97,18 @@ test("the owner's editor", { skip: built ? false : "run npm run build first" }, 
     assert.deepEqual((await say({ do: "pictures" })).body.pictures.map((p) => p.name), ["sun-ab12_1x1.png"]); assert.equal((await say({ do: "drop", names: ["sun-ab12_1x1.png"] })).status, 200); assert.equal((await site("/media/sun-ab12_1x1.png")).status, 404);
   });
 
+  await t.test("the main account adds an admin, who can edit but not add, and is out the moment they are removed", async () => {
+    const PASS = "helper-pass-42x", helper = browser(); await sb.db.query("insert into auth.users (email, password, raw_app_meta_data, email_confirmed_at, confirmation_sent_at) values ('helper@gmail.com', $1, $2, now(), now())", [PASS, { provider: "email" }]);
+    assert.deepEqual((await helper.login("helper@gmail.com", PASS)).body, { error: "taken" }); assert.equal((await helper.go("/api/admin", { do: "admins" })).status, 401);
+    assert.deepEqual((await say({ do: "admin-add", email: "Helper@gmail.com" })).body, { joined: true }); assert.deepEqual((await say({ do: "admin-add", email: "later@gmail.com" })).body, { joined: false }); assert.equal((await say({ do: "admin-add", email: "helper@gmail.com" })).body.error, "admin-known"); assert.equal((await say({ do: "admin-add", email: "nope" })).status, 400);
+    const inn = await helper.go("/api/auth/email", { do: "in", email: "helper@gmail.com", password: PASS, stay: true }); assert.equal(inn.body?.to, "/dashboard", inn.text); assert.ok(helper.jar.has("dhun_cms_rt"));
+    const { me: seen } = (await helper.go("/api/me")).body; assert.deepEqual([seen.owner, seen.main], [true, false]); assert.equal((await me.go("/api/me")).body.me.main, true);
+    assert.equal((await helper.go("/api/admin")).status, 200); assert.equal((await helper.go("/api/admin", { do: "admin-add", email: "friend@gmail.com" })).body.error, "admin-main"); assert.equal((await helper.go("/api/admin", { do: "admin-remove", email: "later@gmail.com" })).status, 403);
+    const { body } = await helper.go("/api/admin", { do: "admins" }); assert.deepEqual([body.main, body.list.map((p) => [p.email, p.main, p.joined])], [false, [["editor@example.com", true, true], ["helper@gmail.com", false, true], ["later@gmail.com", false, false]]]);
+    assert.equal((await say({ do: "admin-remove", email: "helper@gmail.com" })).status, 200); assert.equal((await helper.go("/api/admin")).status, 401); assert.equal((await helper.go("/api/admin/shop", { do: "customers" })).status >= 400, true);
+    await say({ do: "admin-remove", email: "later@gmail.com" });
+  });
+
   await t.test("no other site can frame the editor, and nothing of it is kept or listed", async () => {
     const [admin, preview, home, dash] = await Promise.all(["/admin", "/preview", "/", "/dashboard"].map(site)), csp = (r) => r.head.get("content-security-policy");
     assert.match(csp(admin), /frame-ancestors 'none'/); assert.match(csp(dash), /frame-ancestors 'none'/); assert.match(csp(preview), /frame-ancestors 'self'/); assert.match(csp(home), /frame-ancestors 'none'/);

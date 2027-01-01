@@ -38,7 +38,7 @@ Words, pictures, prices, countries, colours, menus, sections and whole pages, wi
 Getting in, once:
 
 1. In Supabase, open the project `dhun`, then Authentication, Users, **Add user**, **Create new user**. Type an email and a password, leave **Auto Confirm User** on, and create it. The address must not already have an account on the site.
-2. Open `/admin` and sign in with them straight away. The first account made this way that signs in becomes the only editor. An account made on the website can never get in.
+2. Open `/admin` and sign in with them straight away. The first account made this way that signs in becomes the main account. An account made on the website gets in only if the main account adds its address under *Admins*.
 
 To hand the editor to another account, delete the first one in Supabase and do the same again.
 
@@ -111,7 +111,7 @@ The tables are already in the Supabase project `dhun` (`supabase/migrations`). T
    Authorised redirect URI: `https://tqjkqhgzcxggsxnumlox.supabase.co/auth/v1/callback`. Publish the consent screen, or only listed test users can sign in.
 2. **Supabase, Authentication, Sign In / Providers, Google.** Switch it on and paste the client ID and secret there. They never go in this code.
 3. **Supabase, Authentication, URL Configuration.** Site URL: your site. Redirect URLs: `https://your-domain/**` and `http://localhost:5174/**`. The links in the emails and Google both come back through these.
-4. **Make the main account.** In Supabase, Authentication, Users, *Add user*, with *Auto Confirm User* ticked. The first account made this way that signs in at `/admin` runs the shop, and stays the only one. It is never a customer: it can't be blocked, deleted from the website or written to in the chat. The same sign-in opens `/dashboard` for the business and `/admin` for the website. To move it to another address, empty `private.editors` in the SQL editor and sign in at `/admin` with the new account.
+4. **Make the main account.** In Supabase, Authentication, Users, *Add user*, with *Auto Confirm User* ticked. The first account made this way that signs in at `/admin` runs the shop, and is the only one that can add other admins (at `/admin`, *Admins*) or remove them. It is never a customer: it can't be blocked, deleted from the website or written to in the chat. The same sign-in opens `/dashboard` for the business and `/admin` for the website. To move it to another address, run `delete from private.editors where main` in the SQL editor and sign in at `/admin` with the new account.
 5. **Email and password.** Supabase's own sender is only for trying things out: it sends a couple of emails an hour for the whole site, then none, and may refuse addresses outside your team. Connect an email service before customers sign up. Under Authentication, Emails, SMTP Settings, add one (Resend, Brevo, Postmark or similar).
    The standard emails work as they are: the link in *Confirm signup* signs people in, and the one in *Reset password* lets them choose a new one. In another browser than the one that asked, they confirm or save and then sign in with the password, so nobody can be led into someone else's account.
    If you would rather send a code, put `<p>Your code: <strong>{{ .Token }}</strong></p>` in both templates. People type it under *My email has a code*. (Newer projects on the free plan can only change templates after an email service is connected.)
@@ -119,7 +119,7 @@ The tables are already in the Supabase project `dhun` (`supabase/migrations`). T
 
 Until steps 1 to 3 are done, the Google button says it isn't open yet. Until step 5 is done, new accounts by email can't be made. Buying works either way.
 
-How it is kept safe: tokens stay in cookies that scripts can't read, the database itself decides who sees which row, who runs the shop can't be changed from the website, the main account's cookies are sent from this site's own pages only and end after two weeks, and the server holds no secret Supabase key.
+How it is kept safe: tokens stay in cookies that scripts can't read, the database itself decides who sees which row, only the main account can add or remove admins and nobody can remove it from the website, the main account's cookies are sent from this site's own pages only and end after two weeks, and the server holds no secret Supabase key.
 `/privacy` says what is kept and why. Have it checked against the law where you sell.
 
 ## Run the shop: `/dashboard`

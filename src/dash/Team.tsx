@@ -19,7 +19,7 @@ export function Team() {
     <>
       <Head title="Team" />
       <div className="ad-body da-page">
-        <p className="da-lead">People who help you deliver orders. They sign in at {typeof location === "undefined" ? "" : location.host}/desk with a link we email them, and see only the orders. Never your numbers, your chats or anyone's phone number.</p>
+        <p className="da-lead">People who help you deliver orders. They sign in at {typeof location === "undefined" ? "" : location.host}/desk with a link we email them, and see only the orders. Never your numbers, your chats or anyone's phone number. To let someone run the whole shop, <a className="link" href="/admin?at=admins">make them an admin</a>.</p>
         {d?.practice && <Practice>This is a practice shop. You can add people once it has its own database.</Practice>}
         {d && !d.practice && <form className="da-add" onSubmit={add} noValidate><div className="co-field"><label htmlFor="helper">Their email address</label><input id="helper" name="email" type="email" autoComplete="off" /></div><button className="btn" disabled={busy}>Add them</button></form>}
         {bad && <p className="co-err" role="alert">{bad}</p>}

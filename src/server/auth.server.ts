@@ -9,7 +9,7 @@ import { Down, base, supa } from "./supa.server";
   Supabase as the visitor. It has no master key, so a mistake here still can't
   show one person another person's row.
 */
-export type Me = { id: string; email: string; name: string | null; country: string | null; city: string | null; phone: string | null; blocked: boolean; completed_at: string | null; created_at: string; owner: boolean };
+export type Me = { id: string; email: string; name: string | null; country: string | null; city: string | null; phone: string | null; blocked: boolean; completed_at: string | null; created_at: string; owner: boolean; /** The one owner nobody can remove. Every other owner is an admin it added. */ main?: boolean };
 export type Session = { me: Me; token: string; suggested: string; ways: { google: boolean; password: boolean }; set: string[] };
 /* ---------- cookies ---------- */
 const secure = (r: Request) => siteUrl(r).startsWith("https:");

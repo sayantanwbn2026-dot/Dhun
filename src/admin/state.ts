@@ -45,6 +45,8 @@ export const REASONS: Record<string, string> = {
   down: "The server didn't answer. Check your connection and try again.", failed: "That didn't work. Try again.", login: "Sign in again to carry on.",
   taken: "That address is already used. Choose another.", size: "That is too large to save.", newer: "This was changed in another window. Load the newest version first.",
   kind: "That file isn't a picture this site can show. Use a JPG, PNG, WebP, GIF or AVIF.", fixed: "This page is part of the shop, so it can't be removed.",
+  "admin-main": "Only the main account can change who the admins are.", "admin-email": "Enter their full email address.", "admin-known": "That address is already an admin.",
+  "admin-full": "You have 20 admins already. Remove one first.", "admin-blocked": "You blocked that customer. Unblock them on the dashboard first.",
 };
 /** The shop's own answers are whole sentences already. */
 export const reason = (e: unknown) => { const x = (e as Refused).why ?? ""; return REASONS[x] ?? (x.includes(" ") ? x : REASONS.failed); };

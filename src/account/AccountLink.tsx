@@ -45,7 +45,7 @@ function Profile({ me }: { me: MeView }) {
         <svg className="who-tip" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
       </button>
       <div className="who-menu" id={id} hidden={!open}>
-        <p><b>{me.owner ? w("Main account") : me.name ?? w("Almost there")}</b><span>{me.email}</span></p>
+        <p><b>{me.owner ? w(me.main ? "Main account" : "Admin") : me.name ?? w("Almost there")}</b><span>{me.email}</span></p>
         <ul>
           {me.owner ? MAIN.map(([to, name]) => <li key={to}><a href={to}>{name()}</a></li>) : me.complete ? VIEWS.map((v) => <li key={v.id}><Link to="/account" search={v.id === "home" ? {} : { view: v.id }} onClick={() => setOpen(false)}>{w(v.label)}</Link></li>) : <li><Link to="/welcome">{w("Finish your account")}</Link></li>}
         </ul>

@@ -118,6 +118,33 @@ test("content rules in the database", async (t) => {
     const { rows: [b] } = await db.query("select * from storage.buckets where id = 'site'"); assert.ok(b.public && Number(b.file_size_limit) <= 5_000_000 && !b.allowed_mime_types.some((m) => /svg|html/.test(m)));
   });
 
+  await t.test("the main account names other admins, and nobody else can", async () => {
+    const one = async (id, sql, params) => Object.values((await as(id, sql, params))[0])[0], add = (id, a) => one(id, "select public.admin_add($1)", [a]), drop = (id, a) => one(id, "select public.admin_remove($1)", [a]), list = (id) => one(id, "select public.admins()");
+    const main = async () => (await db.query("select user_id from private.editors where main")).rows.map((r) => r.user_id), before = await main();
+    for (const who of [null, buyer, second]) { await assert.rejects(add(who, "x@gmail.com"), /permission denied|admin_main/); await assert.rejects(drop(who, "x@gmail.com"), /permission denied|admin_main/); await assert.rejects(list(who), /permission denied|not_owner/); }
+    for (const who of [null, buyer, second, owner]) { await refused(as(who, "select * from private.admins")); await refused(as(who, "insert into private.admins (email) values ('x@gmail.com')")); }
+    for (const a of ["", "nobody", "a b@gmail.com", "<x>@gmail.com", null]) await assert.rejects(add(owner, a), /admin_email/);
+    // Named first, signs up later. An address that isn't confirmed gives nothing.
+    assert.equal(await add(owner, " Asha@Gmail.com "), false); await assert.rejects(add(owner, "asha@gmail.com"), /admin_known/);
+    const asha = await made("asha@gmail.com", { email_confirmed_at: null, confirmation_sent_at: new Date() }); assert.equal(await enter(asha), "taken"); await refused(save(asha, "shop", { brand: "Mine" }));
+    await db.query("update auth.users set email_confirmed_at = now() where id = $1", [asha]); assert.equal(await enter(asha), "in"); assert.ok(await one(asha, "select public.customers()"));
+    // Has an account already.
+    const ravi = await made("ravi@gmail.com", { provider: "google" }); assert.equal(await enter(ravi), "taken"); assert.equal(await add(owner, "ravi@gmail.com"), true); assert.equal(await enter(ravi), "in");
+    assert.deepEqual((await as(ravi, "select public.me() as m"))[0].m.owner, true); assert.equal((await as(ravi, "select public.me() as m"))[0].m.main, false); assert.equal((await as(owner, "select public.me() as m"))[0].m.main, true);
+    // An admin can't change who runs the shop, and can't touch the main account.
+    await assert.rejects(add(ravi, "friend@gmail.com"), /admin_main/); await assert.rejects(drop(ravi, "asha@gmail.com"), /admin_main/); await assert.rejects(one(ravi, "select public.set_blocked($1, true)", [owner]), /not_yourself/); assert.equal(await one(ravi, "select public.customer_delete($1)", [owner]), false);
+    const seen = await list(ravi); assert.equal(seen.main, false); assert.deepEqual(seen.list.map((p) => [p.main, p.joined]), [[true, true], [false, true], [false, true]]);
+    const mine = (await db.query("select email from auth.users where id = $1", [owner])).rows[0].email; await assert.rejects(add(owner, mine), /admin_known/); assert.equal(await drop(owner, mine), false); assert.equal(await enter(owner), "in");
+    // An account someone else started with that address, and never confirmed, is thrown away.
+    const trap = await made("meera@gmail.com", { email_confirmed_at: null }); await add(owner, "meera@gmail.com"); assert.equal((await db.query("select 1 from auth.users where id = $1", [trap])).rows.length, 0);
+    await db.query("update public.profiles set blocked = true where id = $1", [buyer]); const his = (await db.query("select email from public.profiles where id = $1", [buyer])).rows[0].email; await assert.rejects(add(owner, his), /admin_blocked/); await db.query("update public.profiles set blocked = false where id = $1", [buyer]);
+    // Taken off: out at once, everywhere.
+    await db.query("insert into auth.sessions (user_id) values ($1)", [ravi]); assert.equal(await drop(owner, "RAVI@gmail.com"), true); assert.equal(await enter(ravi), "taken"); await refused(save(ravi, "shop", { brand: "Mine" })); assert.equal((await db.query("select 1 from auth.sessions where user_id = $1", [ravi])).rows.length, 0);
+    await db.query("update auth.users set email_confirmed_at = now() where id = $1", [ravi]); assert.equal(await enter(ravi), "taken"); assert.equal(await drop(owner, "ravi@gmail.com"), false);
+    assert.deepEqual(await main(), before); await assert.rejects(db.query("insert into private.editors (user_id) values ($1)", [ravi]), /one_main/);
+    for (let i = 0; (await db.query("select count(*)::int n from private.admins")).rows[0].n < 20; i++) await add(owner, `n${i}@gmail.com`); await assert.rejects(add(owner, "more@gmail.com"), /admin_full/);
+  });
+
   await t.test("deleting the editor's account frees the place for another made by hand", async () => {
     await db.query("delete from auth.users where id = $1", [owner]);
     await refused(save(owner, "shop", { brand: "Ghost" }));

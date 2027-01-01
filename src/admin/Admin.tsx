@@ -5,6 +5,7 @@ import type { Fields } from "@/content/fields";
 import { pathOf } from "@/content/store";
 import type { Values } from "@/content/types";
 import { SHOP } from "@/config";
+import { Admins } from "./Admins";
 import { History, NewPage, PARTS, Publish } from "./Dialogs";
 import { Fills, Form, Picker } from "./Fields";
 import { Login } from "./Login";
@@ -31,7 +32,7 @@ export default function Admin({ at, sec, go }: { at: string; sec: string; go: (a
   if (s.phase === "wait") return <div className="adm ad-wait"><p>Opening the editor</p></div>;
   if (s.phase === "down") return <div className="adm ad-wait"><div><p>The editor can't reach the database right now. Your site is still up.</p><button type="button" className="btn" onClick={() => void load()}>Try again</button></div></div>;
   if (s.phase === "out") return <div className="adm"><Login title="Edit the site" then={load} /></div>;
-  return <Desk at={at in s.docs || at === "pictures" ? at : "page:home"} sec={sec} go={go} />;
+  return <Desk at={at in s.docs || at === "pictures" || at === "admins" ? at : "page:home"} sec={sec} go={go} />;
 }
 
 function Desk({ at, sec, go }: { at: string; sec: string; go: (at: string, sec?: string) => void }) {
@@ -55,7 +56,7 @@ function Desk({ at, sec, go }: { at: string; sec: string; go: (at: string, sec?:
     return () => { removeEventListener("keydown", key); removeEventListener("beforeunload", stay); document.removeEventListener("visibilitychange", hide); };
   }, [back]);
 
-  const wide = at === "pictures";
+  const wide = at === "pictures" || at === "admins";
   useEffect(() => { document.title = `Edit the site | ${SHOP.brand}`; }, []);
   const page = at.startsWith("page:"), form = FORMS[at], href = page ? pathOf(at.slice(5)) : "/", live = !page || !!s.docs[at]?.at || FIXED.includes(at.slice(5));
   const state = s.trouble === "newer" ? "Not saved" : s.trouble ? "Not saved, trying again" : s.busy || unsaved() ? "Saving" : list.length ? "Saved, not published" : "All published";
@@ -78,6 +79,8 @@ function Desk({ at, sec, go }: { at: string; sec: string; go: (at: string, sec?:
           <ul>{pageIds().map((id) => item(id, pageOf(id).name || id.slice(5)))}<li><button type="button" className="ad-new" onClick={() => setBox("new")}>New page</button></li></ul>
           <h2>Whole site</h2>
           <ul>{Object.entries(PARTS).map(([id, name]) => item(id, name))}{item("pictures", "Pictures")}</ul>
+          <h2>People</h2>
+          <ul>{item("admins", "Admins")}</ul>
           <div className="ad-who"><p title={s.who}>{s.who}</p><a className="link ad-out" href="/dashboard">Dashboard</a>{live && <a className="link ad-out" href={href} target="_blank" rel="noreferrer">Open the site</a>}<button type="button" className="link" onClick={() => void leave()}>Sign out</button></div>
         </nav>
         <div className="ad-edit" ref={body}>
@@ -85,11 +88,12 @@ function Desk({ at, sec, go }: { at: string; sec: string; go: (at: string, sec?:
           {s.trouble === "size" && <p className="ad-note" role="alert">This page has become too large to save. Remove a section or shorten its text.</p>}
           {page ? <PageEditor key={at} id={at} sec={sec} go={(x) => go(at, x)} open={(id) => open(id)} />
             : at === "words" ? <Words />
+            : at === "admins" ? <Admins />
             : at === "pictures" ? <><Head title="Pictures" /><div className="ad-body"><Library /></div></>
             : form && <Fills.Provider value={form.fills}><Head title={PARTS[at]}><button type="button" className="link" onClick={() => setBox("history")}>Earlier versions</button></Head><div className="ad-body"><p className="ad-tip">{form.tip}</p><Form fields={form.fields} v={s.now[at] as Values} onChange={(v, tag) => change(at, v, tag && at + tag)} /></div></Fills.Provider>}
         </div>
         {!wide && <PreviewPane view={seen} setView={(v) => { setSeen(v); if (`page:${v}` in s.docs && page) go(`page:${v}`); }} pick={page ? (at === `page:${seen}` && !/^(page|add.*)?$/.test(sec) ? sec : null) : spot} onPick={(id) => { go(`page:${seen}`, id); setTab("edit"); }} onOpen={(part) => open(part)} />}
-        <div className="ad-tabbar" role="group" aria-label="Show">{([["list", "Menu"], ["edit", wide ? "Pictures" : "Edit"], ...(wide ? [] : [["see", "See it"]])] as [Tab, string][]).map(([t, name]) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{name}</button>)}</div>
+        <div className="ad-tabbar" role="group" aria-label="Show">{([["list", "Menu"], ["edit", at === "admins" ? "Admins" : wide ? "Pictures" : "Edit"], ...(wide ? [] : [["see", "See it"]])] as [Tab, string][]).map(([t, name]) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{name}</button>)}</div>
         <p className="ad-toast" role="status">{s.toast && <span>{s.toast}</span>}</p>
         {box === "publish" && <Publish onClose={() => setBox("")} onOpen={(id) => open(id)} />}
         {box === "new" && <NewPage onClose={() => setBox("")} onOpen={(id) => open(id)} />}

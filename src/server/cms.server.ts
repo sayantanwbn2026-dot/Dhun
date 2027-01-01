@@ -4,7 +4,7 @@ import { goodPicture, smallOf } from "@/content/Pic";
 import { claims, forget, keepMain, pass, readCookie, withCookies, type Tokens } from "./auth.server";
 import { fresh, stale } from "./content.server";
 import { TEST, env } from "./env.server";
-import { ipOf, json, z } from "./http.server";
+import { email, ipOf, json, z } from "./http.server";
 import { under } from "./orders.server";
 import { Down, base, key, supa } from "./supa.server";
 
@@ -69,13 +69,19 @@ export const EditAsk = z.discriminatedUnion("do", [
   z.object({ do: z.literal("version"), id, n: z.number().int().min(1) }),
   z.object({ do: z.literal("pictures") }),
   z.object({ do: z.literal("drop"), names: z.array(z.string().refine((n) => n !== "" && goodPicture(n))).min(1).max(100) }),
+  z.object({ do: z.literal("admins") }),
+  z.object({ do: z.enum(["admin-add", "admin-remove"]), email }),
   z.object({ do: z.literal("out") }),
 ]);
 type Said = { message?: string; code?: string } | null;
+/** Someone who runs the shop. `joined` is false until they have signed in with that address. */
+export type Runner = { email: string; main: boolean; joined: boolean; last: string | null };
 /** The database's refusals, in the few words the page knows. */
 export function why(r: { status: number; body: unknown }) {
   const m = (r.body as Said)?.message ?? "";
   if (r.status === 401 || /not_editor|not_owner|row-level security|permission denied|JWT/i.test(m)) return no("login", 401);
+  const a = /admin_(main|email|known|full|blocked)/.exec(m)?.[1];
+  if (a) return no(`admin-${a}`, a === "main" ? 403 : a === "known" ? 409 : 400);
   if (/not_yourself/.test(m)) return no("main", 403);
   if (/cms_newer/.test(m)) return no("newer", 409);
   if (/cms_fixed/.test(m)) return no("fixed");
@@ -151,6 +157,9 @@ export async function edit(r: Request, e: Editor, a: z.infer<typeof EditAsk>): P
       const x = await supa<unknown>("/storage/v1/object/site", { token: e.token, method: "DELETE", body: { prefixes: a.names.flatMap((n) => [n, smallOf(n)]) } });
       return x.status < 300 ? json({ ok: true }) : why(x);
     }
+    case "admins": { const s = await rpc<{ main: boolean; list: Runner[] }>("admins", {}); return s.status < 300 ? json(s.body) : why(s); }
+    case "admin-add": { const s = await rpc<boolean>("admin_add", { address: a.email }); return s.status < 300 ? json({ joined: s.body }) : why(s); }
+    case "admin-remove": { const s = await rpc<boolean>("admin_remove", { address: a.email }); return s.status < 300 ? json({ ok: true }) : why(s); }
     case "out": {
       await supa("/auth/v1/logout?scope=local", { token: e.token, method: "POST" }).catch(() => {});
       e.set = forget(r);

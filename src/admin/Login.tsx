@@ -6,7 +6,7 @@ const SAY: Record<string, string> = {
   wrong: "That email and password don't match an account. Check both and try again.",
   unconfirmed: "This account hasn't been confirmed. In Supabase, open Authentication, then Users, delete it and add it again with Auto Confirm User ticked.",
   website: "This account was made on the website, so it can buy things but not run the shop. In Supabase, open Authentication, then Users, and add a new user with another email address.",
-  taken: "Another account is already the main account. Sign in with that one.",
+  taken: "This account isn't an admin. Ask the main account to add it at /admin, under Admins.",
   slow: "Too many tries. Wait fifteen minutes.",
   down: "Sign-in isn't answering right now. Try again in a minute.",
   failed: "That didn't work. Try again.",
@@ -32,7 +32,7 @@ export function Login({ title, then }: { title: string; /** What opens once some
         <div className="ad-f"><div className="co-field ad-pass"><label htmlFor={`${id}p`}>Password</label><input id={`${id}p`} name="password" type={seen ? "text" : "password"} autoComplete="current-password" maxLength={200} aria-invalid={!!bad.password || undefined} /><button type="button" onClick={() => setSeen(!seen)} aria-pressed={seen}>{seen ? "Hide" : "Show"}</button></div><p className="co-err ad-err" role="alert">{bad.password}</p></div>
         <p className="co-err" role="alert">{bad.all}</p>
         <button className="btn" disabled={busy}>{busy ? "Signing in" : "Sign in"}</button>
-        <p className="ad-tip">This is for the main account. To buy a plan or see your orders, <a className="link" href="/sign-in">sign in to the shop</a>.</p>
+        <p className="ad-tip">For the main account and its admins. If you use Google or forgot your password, <a className="link" href="/sign-in">sign in on the shop</a>.</p>
       </form>
     </main>
   );
