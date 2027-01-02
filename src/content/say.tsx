@@ -1,5 +1,5 @@
 import { Fragment, useCallback, type ReactNode } from "react";
-import { CONFIG, SHOP, type PlanId } from "@/config";
+import { CONFIG, SHOP, takesCards, type PlanId } from "@/config";
 import { DEFAULT_REGION, INDIA, PRICES_CHECKED, aMonth, money, percent, quote, regionByCode, usd, yearsFor } from "@/lib/pricing";
 import { useShop } from "@/lib/shop";
 import { fill } from "@/shop/money";
@@ -31,7 +31,7 @@ function known(k: string, q: Quote): string | number | undefined {
     case "legal": return SHOP.legalName ?? w("Our team");
     case "support": return fill(SHOP.support.channel, "support contact");
     case "reply": return fill(SHOP.support.replyTime, "reply time");
-    case "ways": return SHOP.crypto ? w("card or crypto") : w("card");
+    case "ways": return !SHOP.crypto ? w("card") : takesCards() ? w("card or crypto") : w("crypto");
     case "delivery": return fill(SHOP.delivery.promise, "delivery promise");
     case "plan": return q.plan.label;
     case "plan_word": return q.plan.adj;

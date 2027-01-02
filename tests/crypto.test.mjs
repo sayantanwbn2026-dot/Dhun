@@ -12,7 +12,7 @@ import { build } from "vite";
 const src = fileURLToPath(new URL("../src", import.meta.url));
 const made = await build({ configFile: false, logLevel: "error", resolve: { alias: { "@": src } }, publicDir: false, ssr: { noExternal: true }, build: { ssr: fileURLToPath(new URL("./crypto-entry.ts", import.meta.url)), write: false, minify: false } });
 const file = join(mkdtempSync(join(tmpdir(), "crypto-")), "m.mjs"); writeFileSync(file, (Array.isArray(made) ? made[0] : made).output[0].code);
-const { coins, payment, payFrom, ipnSign, nowpayments } = await import(pathToFileURL(file).href);
+const { coins, payment, payFrom, ipnSign, nowpayments, SHOP, sayPlain } = await import(pathToFileURL(file).href);
 const A = "0x1111111111111111111111111111111111111111", B = "0x2222222222222222222222222222222222222222", usdc = coins.coinOf("usdc"), eth = coins.coinOf("eth");
 
 test("amounts become the smallest unit exactly", () => {
@@ -70,4 +70,14 @@ test("the payment company", async (t) => {
     assert.ok((await hook({ ...good, payment_status: "finished", actually_paid: 12 })).amount < 1300, "half the money is never the whole price");
     answer = { ...good, payment_status: "finished", actually_paid: 25.004821 }; const s = await nowpayments.getStatus("np_5077125051"); assert.equal(s.state, "succeeded"); assert.equal(s.amount, 2499); assert.equal(asked.url, "/v1/payment/5077125051");
   });
+});
+
+test("no page promises cards while only crypto is open", () => {
+  const was = { ...SHOP };
+  try {
+    assert.equal(sayPlain("By {ways}."), "By card or crypto.");
+    SHOP.mode = "live"; SHOP.cryptoProvider = "live"; assert.equal(sayPlain("By {ways}."), "By crypto.");
+    SHOP.provider = "live"; assert.equal(sayPlain("By {ways}."), "By card or crypto.");
+    SHOP.crypto = false; assert.equal(sayPlain("By {ways}."), "By card.");
+  } finally { Object.assign(SHOP, was); }
 });

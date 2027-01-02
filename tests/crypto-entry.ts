@@ -2,3 +2,5 @@
 export * as coins from "@/shop/pay/coins";
 export { payment, payFrom } from "@/shop/pay/wallets";
 export { ipnSign, nowpayments } from "@/server/pay/crypto.server";
+export { SHOP } from "@/config";
+export { sayPlain } from "@/content/say";

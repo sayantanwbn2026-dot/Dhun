@@ -1,7 +1,7 @@
 import { Ask } from "@/chat/Ask";
 import { Suspense, lazy, useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { CONFIG, SHOP, type PlanId } from "@/config";
+import { CONFIG, SHOP, takesCards, type PlanId } from "@/config";
 import { Name } from "@/components/ui/Name";
 import { Odometer } from "@/components/ui/Odometer";
 import { useShop } from "@/lib/shop";
@@ -52,7 +52,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
   const [errors, setErrors] = useState<Partial<Record<"email" | CardField, string>>>({}), [hint, setHint] = useState<ReturnType<typeof meant>>(null);
   const [gate, setGate] = useState<"open" | "closed">("open"), [changed, setChanged] = useState<string | null>(null), [noted, setNoted] = useState(false);
   const [how, setHow] = useState<How>(script.how), [menu, setMenu] = useState(false);
-  const [ways, setWays] = useState({ card: true, crypto: SHOP.crypto }), [way, setWay] = useState<"card" | "crypto">("card"), [coin, setCoin] = useState<CoinId>("usdc"), [chain, setChain] = useState<{ is: Chain; ends: number } | null>(null), [sent, setSent] = useState(false);
+  const [ways, setWays] = useState({ card: takesCards(), crypto: SHOP.crypto }), [way, setWay] = useState<"card" | "crypto">(takesCards() ? "card" : "crypto"), [coin, setCoin] = useState<CoinId>("usdc"), [chain, setChain] = useState<{ is: Chain; ends: number } | null>(null), [sent, setSent] = useState(false);
   const root = useRef<HTMLDivElement>(null), walletBox = useRef<HTMLDivElement>(null), cardBox = useRef<HTMLDivElement>(null), over = useRef<HTMLDivElement>(null), email = useRef<HTMLInputElement>(null);
   const fields = useRef<MountedFields | null>(null), lock = useRef(false), touched = useRef("nothing"), pressed = useRef(false), timer = useRef<{ hold(v: boolean): void } | null>(null), alive = useRef(true);
   const [seen, setSeen] = useState<OrderView | null>(null), until = useLastDay(plan.months);
@@ -148,7 +148,7 @@ export function Checkout({ onClose, page = false }: { onClose: () => void; page?
       case "busy": return stop({ text: `${w("That was a lot of tries.")} ${safe} ${w("Wait ten minutes, then try again.")}` });
       case "closed": setGate("closed"); return stop(null);
       case "coin": return stop({ text: w("This coin can't be used for this amount. Nothing was sent. Pick another one.") });
-      case "down": return stop(method === "crypto" ? { text: w("Crypto isn't working right now. Nothing was sent. Try again in a minute, or pay another way.") } : down());
+      case "down": return stop(method === "crypto" ? { text: ways.card ? w("Crypto isn't working right now. Nothing was sent. Try again in a minute, or pay another way.") : w("Crypto isn't working right now. Nothing was sent. Try again in a minute.") } : down());
       default: return stop({ text: `${w("Something went wrong here.")} ${safe} ${w("Try once more.")}` });
     }
     const o = { id: b.id as string, token: b.token as string };

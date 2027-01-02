@@ -63,6 +63,9 @@ export const SHOP: Shop = {
   links: { terms: "/terms", refunds: "/refunds", privacy: "/privacy" },
 };
 
+/** Cards are on offer in a practice shop, and for real once a card company is connected. Until then no page speaks of them. */
+export const takesCards = () => SHOP.mode === "test" || SHOP.provider === "live";
+
 /** Accounts. Both values are public by design: the database rules decide who sees what. */
 export const SUPABASE = {
   url: "https://tqjkqhgzcxggsxnumlox.supabase.co",

@@ -98,6 +98,7 @@ In live mode a single empty value keeps checkout closed, and the server log list
 
 1. **Fill in Shop and prices at `/admin`:** a price for each plan (the current ones are drafts), then *These prices are final*; the registered business name; delivery; the refund rule; help; policies.
 2. **Connect a payment company** that has approved this business, in two files: `src/server/pay/live.server.ts` and `src/shop/pay/live.ts`. Add its domains to `CSP_PAYMENT` in `server.mjs`. Then set `LIVE_READY = true`.
+   **Crypto alone is enough to open.** Leave `provider` on "mock", set `cryptoProvider: "live"` and the two `NOWPAYMENTS_` keys, and skip `LIVE_READY`. Cards then stay hidden, and no page mentions them, until a card company is connected.
 3. **Set the environment values** in `.env.example` on the server. Never commit them.
 4. Set `provider: "live"` and `mode: "live"` in `src/config.ts`, build, and ask `/api/health` with `Authorization: Bearer` and your `JOBS_KEY`. `payments` should say `up`. Without the key it says only whether the site works.
 5. Buy one plan yourself, deliver it from the desk, and refund it.

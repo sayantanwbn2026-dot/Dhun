@@ -68,6 +68,7 @@ export function missing(): string[] {
     if ((SHOP.provider as string) === "mock") out.push("provider (still the pretend one)");
     need("LIVE_READY in src/server/pay/live.server.ts", LIVE_READY as boolean);
     for (const name of ["PAYMENT_SECRET_KEY", "PAYMENT_WEBHOOK_SECRET"]) need(name, env(name));
+    out.push("or, for crypto alone: cryptoProvider \"live\" in src/config.ts, NOWPAYMENTS_API_KEY and NOWPAYMENTS_IPN_SECRET");
   }
   for (const name of ["APP_SECRET", "SITE_URL", "DATABASE_URL", "EMAIL_API_URL", "EMAIL_API_KEY", "EMAIL_FROM", "DESK_STAFF"]) need(name, env(name));
   return out;
